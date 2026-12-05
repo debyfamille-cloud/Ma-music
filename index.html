@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Ma Musique</title>
+  <meta name="description" content="Mon lecteur de musique personnel, sans pub.">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#0f0f14">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Ma Musique">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <img src="icon.svg" alt="" width="32" height="32">
+      <h1>Ma Musique</h1>
+    </div>
+    <label class="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 3a7.5 7.5 0 0 1 5.9 12.1l4.7 4.7-1.4 1.4-4.7-4.7A7.5 7.5 0 1 1 10.5 3Zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11Z"/></svg>
+      <input id="search" type="search" placeholder="Rechercher un titre, un artiste, un album…" autocomplete="off" aria-label="Rechercher">
+    </label>
+    <button id="importBtn" class="btn primary" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg>
+      <span>Ajouter</span>
+    </button>
+    <input id="fileInput" type="file" multiple accept="audio/*,.mp3,.m4a,.aac,.flac,.ogg,.opus,.wav" hidden>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-view="songs" type="button">Titres</button>
+    <button class="tab" data-view="artists" type="button">Artistes</button>
+    <button class="tab" data-view="albums" type="button">Albums</button>
+    <button class="tab" data-view="playlists" type="button">Playlists</button>
+  </nav>
+
+  <main id="main"></main>
+
+  <footer class="player hidden" id="player">
+    <div class="p-info">
+      <img id="pCover" alt="">
+      <div class="p-text">
+        <div id="pTitle" class="p-title"></div>
+        <div id="pArtist" class="p-artist"></div>
+      </div>
+    </div>
+    <div class="p-center">
+      <div class="p-controls">
+        <button id="shuffleBtn" class="icon-btn" type="button" title="Aléatoire"></button>
+        <button id="prevBtn" class="icon-btn" type="button" title="Précédent"></button>
+        <button id="playBtn" class="icon-btn play" type="button" title="Lecture"></button>
+        <button id="nextBtn" class="icon-btn" type="button" title="Suivant"></button>
+        <button id="repeatBtn" class="icon-btn" type="button" title="Répéter"></button>
+      </div>
+      <div class="p-progress">
+        <span id="tCur">0:00</span>
+        <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Position">
+        <span id="tDur">0:00</span>
+      </div>
+    </div>
+    <div class="p-vol">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3zM16 8.5a5 5 0 0 1 0 7l-1.4-1.4a3 3 0 0 0 0-4.2z"/></svg>
+      <input type="range" id="vol" min="0" max="1" step="0.01" value="1" aria-label="Volume">
+    </div>
+  </footer>
+
+  <dialog id="sheet"></dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <div id="drop" class="drop">Dépose tes fichiers audio ici</div>
+  <audio id="audio" preload="auto"></audio>
+
+  <script src="app.js"></script>
+</body>
+</html>
