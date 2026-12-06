@@ -10,3 +10,8 @@ Télécharger : https://debyfamille-cloud.github.io/Ma-music/minecraft/JarvisPac
 Commandes : /marteau, /sethome, /home, /spawn, /jour, /nuit, /soin,
 /construire maison|tour|chateau, /jarvis (compagnon), /jarvis ta question.
 Si une commande n'est pas reconnue, ajoute le préfixe : /jarvis:home.
+
+# Jarvis Shader
+Télécharger : https://debyfamille-cloud.github.io/Ma-music/minecraft/JarvisShader.mcpack
+Paramètres → Vidéo → Mode graphique : Vibrant Visuals, puis Paramètres → Ressources globales → Jarvis Shader → Activer.
+Plus de contraste et de couleurs, levers/couchers de soleil dorés, ciel plus bleu, nuits moins noires, eau avec vagues.
