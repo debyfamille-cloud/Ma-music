@@ -265,7 +265,7 @@ if (S.apiKey && !/^sk-ant-/.test(S.apiKey)) { if (!S.geminiKey) S.geminiKey = S.
 const hasAI = () => !!(S.apiKey || S.geminiKey || S.groqKey);
 const sttKey = () => !!(S.groqKey || S.geminiKey);
 const MODEL = 'claude-opus-5-5';
-const APP_VERSION = '17';
+const APP_VERSION = '18';
 const MUSIC_URL = 'https://debyfamille-cloud.github.io/Ma-music/';
 
 const $ = s => document.querySelector(s);
@@ -1789,6 +1789,11 @@ async function command(raw, fromAI) {
   const low = frNumbers(low0), n = frNumbers(n0);            // nombres en lettres -> chiffres
   let m;
 
+  // « Gemini et Grok, rejoignez l'appel » : mode groupe + appel en une seule phrase
+  if (isJoinCall(n)) {
+    if (!groupMode) groupOn(true);
+    return startCall(namesIn(n));
+  }
   if (/\b(mode (groupe|classe|soiree|reunion)|invite (les ia|l'ia|jarvis) dans l'appel|rejoins l'appel|rejoindre l'appel)\b/.test(n)) return /\b(desactive|coupe|arrete|quitte|sors|fin)\b/.test(n) ? groupOff() : groupOn();
   if (/\b(envoie|partage|transfere|balance)\b.*\b(groupe|ca|la reponse|whatsapp|snap|potes|classe)\b/.test(n)) {
     if (!lastAnswer) return say('Je n\'ai pas encore de réponse à partager.');
@@ -2588,12 +2593,16 @@ async function callInput(raw, n) {
    (Un site ne peut pas entrer dans un appel WhatsApp/FaceTime ni écrire dans un groupe : il faut le haut-parleur,
    idéalement avec Jarvis sur un 2e appareil, et le bouton « Envoyer au groupe » pour partager une réponse.) */
 let groupMode = false;
-function groupOn() {
+function isJoinCall(n) {
+  return new RegExp(`\\b(${CALL_WORD})\\b`).test(n) && /\b(rejoignez|rejoins|rejoint|rejoindre|rejoigne|venez|viens|invite|ramene)\b/.test(n) && /\b(appel|groupe|classe|discussion|conversation|nous|rejoignez|venez)\b/.test(n);
+}
+function groupOn(quiet) {
   if (!SR && !sttKey()) return say('Ce navigateur ne peut pas écouter en continu. Utilise Chrome sur PC ou Android.');
   groupMode = true; awake = true; lastActivity = Date.now(); $('#gName').textContent = S.name;
   if (SR && !wantContinuous) startContinuous();
   document.body.classList.add('group'); $('#groupTag').classList.remove('hidden');
   addLog('atlas', '👥 <b>Mode groupe</b> : j\'écoute tout le monde, mais je ne réponds que si on dit « ' + esc(S.name) + ' »' + (inCall ? ' ou le nom d\'une IA en ligne (' + esc(namesList(callees)) + ')' : ', ou « Gemini », « Groq » après « appelle Gemini »') + '.<br><small>Préviens les autres : ce qu\'on dit en m\'appelant est envoyé à l\'IA (Google, Groq ou Anthropic) pour répondre. Astuce : mets l\'appel en haut-parleur et Jarvis sur un autre appareil (PC) à côté.</small>', true);
+  if (quiet) return;
   return say(`Bonjour à tous ! Je suis ${S.name}, l'assistant intelligent de ${S.user}. Pour me parler, dites mon nom${inCall ? `, ou celui de ${namesList(callees)}` : ''}, puis votre question.`);
 }
 function groupOff() {
@@ -2605,6 +2614,8 @@ function groupOff() {
 function groupHeard(text, alts) {
   const n = noAcc(clean(text));
   const hitJ = findWake(n);
+  // « Gemini et Grok, rejoignez l'appel » marche même sans dire « Jarvis »
+  if (!hitJ && isJoinCall(n) && namesIn(n).some(id => !inCall || !callees.some(c => c.id === id))) { lastActivity = Date.now(); addLog('me', text); command(text); return true; }
   const named = inCall ? callees.filter(c => namesIn(n).includes(c.id)) : [];
   if (!hitJ && !named.length) {
     if (inCall && text.split(' ').length > 1) conf.push({ who: 'group', text });   // contexte pour les IA
