@@ -287,7 +287,7 @@ if (S.apiKey && !/^sk-ant-/.test(S.apiKey)) { if (!S.geminiKey) S.geminiKey = S.
 const hasAI = () => !!(S.apiKey || S.geminiKey || S.groqKey || S.mistralKey || S.cerebrasKey);
 const sttKey = () => !!(S.groqKey || S.geminiKey);
 const MODEL = 'claude-opus-5-5';
-const APP_VERSION = '20';
+const APP_VERSION = '21';
 const MUSIC_URL = 'https://debyfamille-cloud.github.io/Ma-music/';
 
 const $ = s => document.querySelector(s);
@@ -1228,6 +1228,7 @@ function oaiError(P, status, d) {
   const m = d?.message || d?.error?.message || d?.detail || '';
   if (status === 401 || status === 403) return `Ma clé ${P.name} est refusée. Vérifie-la dans les réglages.`;
   if (status === 429) return `J'ai atteint la limite gratuite de ${P.name} pour le moment.`;
+  if (status === 402) return P.name === 'Mistral' ? 'Mistral demande d\'activer le plan gratuit « Experiment » : sur console.mistral.ai → Administration → Abonnement, choisis Experiment (gratuit, vérification par SMS).' : `${P.name} demande d'activer un abonnement sur ton compte.`;
   if (status >= 500) return `Les serveurs de ${P.name} sont surchargés. Réessaie dans un instant.`;
   return `${P.name} ne répond pas (${status}${m ? ' : ' + String(typeof m === 'string' ? m : JSON.stringify(m)).slice(0, 120) : ''}).`;
 }
