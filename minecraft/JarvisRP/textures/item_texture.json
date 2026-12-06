@@ -1,0 +1,24 @@
+{
+  "resource_pack_name": "jarvis",
+  "texture_name": "atlas.items",
+  "texture_data": {
+    "jarvis_pistolet": {
+      "textures": "textures/items/pistolet"
+    },
+    "jarvis_fusil_assaut": {
+      "textures": "textures/items/fusil_assaut"
+    },
+    "jarvis_fusil_pompe": {
+      "textures": "textures/items/fusil_pompe"
+    },
+    "jarvis_sniper": {
+      "textures": "textures/items/sniper"
+    },
+    "jarvis_lance_roquettes": {
+      "textures": "textures/items/lance_roquettes"
+    },
+    "jarvis_munitions": {
+      "textures": "textures/items/munitions"
+    }
+  }
+}

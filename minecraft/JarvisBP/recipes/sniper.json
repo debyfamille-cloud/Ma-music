@@ -1,0 +1,38 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "jarvis:recette_sniper"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "pattern": [
+      "LII",
+      " GS"
+    ],
+    "key": {
+      "L": {
+        "item": "minecraft:glass_pane"
+      },
+      "I": {
+        "item": "minecraft:iron_ingot"
+      },
+      "G": {
+        "item": "minecraft:gunpowder"
+      },
+      "S": {
+        "item": "minecraft:stick"
+      }
+    },
+    "unlock": [
+      {
+        "item": "minecraft:gunpowder"
+      }
+    ],
+    "result": {
+      "item": "jarvis:sniper",
+      "count": 1
+    }
+  }
+}

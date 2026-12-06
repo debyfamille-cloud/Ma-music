@@ -1,0 +1,22 @@
+{
+  "format_version": "1.21.60",
+  "minecraft:item": {
+    "description": {
+      "identifier": "jarvis:munitions",
+      "menu_category": {
+        "category": "items"
+      }
+    },
+    "components": {
+      "minecraft:icon": {
+        "textures": {
+          "default": "jarvis_munitions"
+        }
+      },
+      "minecraft:display_name": {
+        "value": "Munitions"
+      },
+      "minecraft:max_stack_size": 64
+    }
+  }
+}

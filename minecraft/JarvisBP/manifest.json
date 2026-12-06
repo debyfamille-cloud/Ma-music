@@ -2,11 +2,11 @@
   "format_version": 2,
   "header": {
     "name": "§bJarvis Pack",
-    "description": "Marteau de Thor, commandes perso, Jarvis et constructions instantanées",
+    "description": "Armes à feu, marteau de Thor, commandes perso, Jarvis et constructions",
     "uuid": "9ad1361d-d85b-480d-8bec-a96ba03214b3",
     "version": [
       1,
-      0,
+      1,
       0
     ],
     "min_engine_version": [
@@ -41,6 +41,14 @@
     {
       "module_name": "@minecraft/server",
       "version": "2.1.0"
+    },
+    {
+      "uuid": "cd8cf7ac-650c-4fe8-acf5-eca71f5dae8e",
+      "version": [
+        1,
+        0,
+        0
+      ]
     }
   ]
 }

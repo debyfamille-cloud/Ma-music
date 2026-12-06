@@ -3,6 +3,7 @@ import {
   world, system, ItemStack,
   CommandPermissionLevel, CustomCommandParamType, CustomCommandStatus,
 } from '@minecraft/server';
+import { giveGuns } from './armes.js';
 
 const J = '§b<Jarvis>§r ';
 const HAMMER = '§6Marteau de Thor';
@@ -270,6 +271,7 @@ function answer(p, q) {
     return build(p, has('chateau') ? 'chateau' : has('tour') ? 'tour' : 'maison');
   }
   if (has('marteau', 'thor', 'foudre')) return giveHammer(p);
+  if (has('arme', 'pistolet', 'fusil', 'sniper', 'munition')) return giveGuns(p);
   if (has('diamant')) return say(p, 'Les diamants : creuse vers la couche §eY -59§r, en galerie. Prends une pioche en fer minimum.');
   if (has('netherite', 'ancient', 'debris')) return say(p, 'Débris antiques : dans le Nether, vers §eY 15§r. Utilise des lits pour exploser la roche, mais pas dans l’Overworld.');
   if (has('portail', 'nether')) return say(p, "Portail du Nether : un cadre d'obsidienne de 4×5 (les coins sont facultatifs), puis allume-le avec un briquet.");
@@ -284,6 +286,7 @@ function help(p) {
   p.sendMessage([
     '§b=== Jarvis Pack ===',
     '§e/marteau§r — le Marteau de Thor',
+    '§e/armes§r — pistolet, fusils, sniper, lance-roquettes + munitions',
     '§e/sethome§r puis §e/home§r — ta maison',
     '§e/spawn§r — retour au point de départ',
     '§e/jour§r, §e/nuit§r, §e/soin§r',
@@ -311,6 +314,7 @@ system.beforeEvents.startup.subscribe(({ customCommandRegistry: R }) => {
   simple('nuit', 'Passe à la nuit', (p) => { setTime(13000); say(p, 'Il fait nuit 🌙'); });
   simple('soin', 'Soigne et nourrit', (p) => { heal(p); say(p, 'Santé et faim au maximum.'); });
   simple('aide', 'Liste des commandes du Jarvis Pack', help);
+  simple('armes', 'Donne toutes les armes et des munitions', giveGuns);
 
   R.registerEnum('jarvis:batiment', ['maison', 'tour', 'chateau']);
   R.registerCommand({
