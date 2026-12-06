@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#02060c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>ATLAS</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="atlas-192.png">
+<meta name="apple-mobile-web-app-title" content="Atlas">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%2302060c'/%3E%3Ccircle cx='50' cy='50' r='34' fill='none' stroke='%233fd0ff' stroke-width='5' stroke-dasharray='14 6'/%3E%3Ccircle cx='50' cy='50' r='14' fill='%233fd0ff'/%3E%3C/svg%3E">
+<style>
+  :root { --c: #3fd0ff; --c2: #9be8ff; --dim: #2a6f8f; --bg: #02060c; --warn: #ffb347; --bad: #ff5c6c; --ok: #4dffb0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--c2);
+    font: 14px/1.4 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+  body::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 1;
+    background:
+      radial-gradient(ellipse at center, rgba(63,208,255,.08), transparent 60%),
+      repeating-linear-gradient(0deg, rgba(63,208,255,.035) 0 1px, transparent 1px 40px),
+      repeating-linear-gradient(90deg, rgba(63,208,255,.035) 0 1px, transparent 1px 40px); }
+  body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 2;
+    background: repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 1px, transparent 1px 3px); }
+  canvas#hud { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  .mono { font-family: ui-monospace, "SF Mono", Consolas, monospace; letter-spacing: .08em; }
+
+  .corner { position: fixed; z-index: 5; padding: 14px 18px; text-transform: uppercase; }
+  .tl { top: env(safe-area-inset-top, 0); left: 0; }
+  .tr { top: env(safe-area-inset-top, 0); right: 0; text-align: right; }
+  #clock { font-size: 34px; font-weight: 200; color: var(--c); text-shadow: 0 0 12px rgba(63,208,255,.6); }
+  #date { font-size: 12px; color: var(--dim); letter-spacing: .15em; }
+  .stat { font-size: 11px; letter-spacing: .15em; color: var(--dim); display: flex; gap: 8px; justify-content: flex-end; align-items: center; margin-bottom: 4px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #234; box-shadow: none; }
+  .dot.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+  .dot.rec { background: var(--bad); box-shadow: 0 0 8px var(--bad); animation: blink 1.2s infinite; }
+  @keyframes blink { 50% { opacity: .3; } }
+
+  #stateLabel { position: fixed; z-index: 5; left: 0; right: 0; top: 64%; text-align: center; font-size: 12px;
+    letter-spacing: .3em; text-transform: uppercase; color: var(--c); text-shadow: 0 0 10px rgba(63,208,255,.5); padding: 0 16px; }
+  #interim { position: fixed; z-index: 5; left: 0; right: 0; top: calc(64% + 24px); text-align: center; color: #fff; font-size: 16px; min-height: 22px; padding: 0 20px; opacity: .85; }
+
+  #log { position: fixed; z-index: 5; left: 50%; transform: translateX(-50%); bottom: calc(86px + env(safe-area-inset-bottom, 0));
+    width: min(680px, calc(100vw - 24px)); display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+  .msg { pointer-events: auto; padding: 8px 12px; border-radius: 6px; font-size: 14px; border-left: 2px solid var(--c);
+    background: rgba(3, 20, 32, .75); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: in .25s ease; }
+  .msg.me { border-left-color: #fff; color: #fff; align-self: flex-end; border-left: 0; border-right: 2px solid #fff; }
+  .msg .who { font-size: 10px; letter-spacing: .2em; color: var(--dim); display: block; text-transform: uppercase; }
+  .msg a { color: var(--c); }
+  @keyframes in { from { opacity: 0; transform: translateY(6px); } }
+
+  .bar { position: fixed; z-index: 6; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom, 0));
+    display: flex; gap: 8px; align-items: center; width: min(680px, calc(100vw - 24px)); }
+  .bar input { flex: 1; min-width: 0; background: rgba(3,20,32,.8); border: 1px solid rgba(63,208,255,.35); color: #fff;
+    border-radius: 999px; padding: 12px 16px; font: inherit; font-size: 16px; outline: none; }
+  .bar input:focus { border-color: var(--c); box-shadow: 0 0 12px rgba(63,208,255,.35); }
+  .rb { width: 46px; height: 46px; flex: none; border-radius: 50%; border: 1px solid rgba(63,208,255,.45);
+    background: rgba(3,20,32,.8); display: grid; place-items: center; font-size: 18px; }
+  .rb:hover, .rb.on { border-color: var(--c); box-shadow: 0 0 14px rgba(63,208,255,.5); }
+  .rb.big { width: 56px; height: 56px; background: rgba(63,208,255,.15); }
+  .rb.listening { background: var(--c); color: #001; animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 0 26px var(--c); } }
+  .rb svg { width: 22px; height: 22px; fill: currentColor; }
+
+  #timers { position: fixed; z-index: 5; left: 18px; top: 110px; display: flex; flex-direction: column; gap: 6px; }
+  .timer { font-size: 13px; padding: 6px 10px; border: 1px solid rgba(63,208,255,.35); border-radius: 4px; background: rgba(3,20,32,.7); }
+  .timer b { color: #fff; font-size: 18px; font-weight: 300; margin-left: 6px; }
+
+  #camPreview { position: fixed; z-index: 5; right: 18px; top: 110px; width: 160px; border: 1px solid rgba(63,208,255,.5);
+    border-radius: 6px; overflow: hidden; display: none; background: #000; }
+  #camPreview.show { display: block; }
+  #camPreview video { width: 100%; display: block; opacity: .85; }
+  #camPreview span { position: absolute; left: 6px; top: 4px; font-size: 10px; letter-spacing: .2em; color: var(--bad); }
+
+  .overlay { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; text-align: center; padding: 24px;
+    background: radial-gradient(circle, rgba(2,10,20,.85), rgba(2,6,12,.98)); }
+  .overlay h1 { font-weight: 200; letter-spacing: .5em; color: var(--c); font-size: 42px; margin: 0 0 6px; text-shadow: 0 0 18px rgba(63,208,255,.7); }
+  .overlay p { color: var(--dim); max-width: 460px; margin: 8px auto; }
+  .go { margin-top: 22px; padding: 16px 34px; border-radius: 999px; border: 1px solid var(--c); background: rgba(63,208,255,.15);
+    color: #fff; letter-spacing: .25em; text-transform: uppercase; font-size: 14px; box-shadow: 0 0 22px rgba(63,208,255,.35); }
+
+  .panel { position: fixed; z-index: 15; inset: 0; background: rgba(2,6,12,.94); display: flex; flex-direction: column;
+    padding: calc(14px + env(safe-area-inset-top, 0)) 16px calc(14px + env(safe-area-inset-bottom, 0)); }
+  .panel.hidden { display: none; }
+  .phead { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .phead h2 { flex: 1; margin: 0; font-weight: 300; letter-spacing: .25em; text-transform: uppercase; color: var(--c); font-size: 16px; }
+  .x { background: none; border: 1px solid rgba(63,208,255,.4); border-radius: 50%; width: 38px; height: 38px; font-size: 18px; }
+  #vImgWrap { flex: 1; min-height: 0; display: grid; place-items: center; border: 1px solid rgba(63,208,255,.25); border-radius: 8px; overflow: hidden; background: #000; position: relative; }
+  #vImg { max-width: 100%; max-height: 100%; object-fit: contain; }
+  #vStamp { position: absolute; left: 10px; top: 8px; color: #fff; background: rgba(0,0,0,.55); padding: 2px 8px; border-radius: 4px; font-size: 13px; }
+  #vEmpty { color: var(--dim); padding: 30px; text-align: center; }
+  .vctl { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+  .vctl input[type=range] { flex: 1; accent-color: var(--c); }
+  #vInfo { margin-top: 8px; color: #fff; min-height: 20px; }
+  .sbtn { border: 1px solid rgba(63,208,255,.45); background: rgba(3,20,32,.8); border-radius: 999px; padding: 9px 16px; }
+  .sbtn.danger { border-color: var(--bad); color: var(--bad); }
+
+  #settings .scroll { overflow-y: auto; flex: 1; max-width: 560px; width: 100%; margin: 0 auto; }
+  .field { display: flex; flex-direction: column; gap: 4px; margin: 0 0 14px; }
+  .field > span { font-size: 11px; letter-spacing: .2em; text-transform: uppercase; color: var(--dim); }
+  .field small { color: #6d9cb3; }
+  .field input[type=text], .field input[type=password], .field select { background: rgba(3,20,32,.9); border: 1px solid rgba(63,208,255,.35);
+    border-radius: 6px; padding: 10px 12px; color: #fff; font: inherit; font-size: 16px; }
+  .field input[type=range] { accent-color: var(--c); }
+  .chk { display: flex; gap: 10px; align-items: center; margin: 0 0 14px; }
+  .chk input { width: 20px; height: 20px; accent-color: var(--c); }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 16px; }
+  hr { border: 0; border-top: 1px solid rgba(63,208,255,.2); margin: 18px 0; }
+
+  @media (max-width: 640px) {
+    #clock { font-size: 26px; }
+    #stateLabel { top: 60%; font-size: 11px; letter-spacing: .2em; }
+    #interim { top: calc(60% + 22px); }
+    #camPreview { width: 110px; top: 96px; right: 12px; }
+    #timers { top: 96px; left: 12px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="hud"></canvas>
+
+<div class="corner tl"><div id="clock" class="mono">00:00</div><div id="date"></div></div>
+<div class="corner tr">
+  <div class="stat">Micro <span id="sMic" class="dot"></span></div>
+  <div class="stat">Caméra <span id="sCam" class="dot"></span></div>
+  <div class="stat">Mémoire <b id="sMem" class="mono" style="color:var(--c)">0</b></div>
+  <div class="stat">IA <span id="sAI" class="dot"></span></div>
+</div>
+
+<div id="stateLabel">Initialisation…</div>
+<div id="interim"></div>
+<div id="timers"></div>
+<div id="camPreview"><video id="cam" playsinline muted autoplay></video><span>● REC</span></div>
+<div id="log"></div>
+
+<div class="bar">
+  <button class="rb" id="setBtn" title="Réglages">⚙</button>
+  <button class="rb" id="memBtn" title="Mémoire caméra">🕘</button>
+  <input id="txt" placeholder="Écris une commande… (ou « aide »)" autocomplete="off" enterkeyhint="send">
+  <button class="rb" id="camBtn" title="Caméra">📷</button>
+  <button class="rb big" id="micBtn" title="Parler"><svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-2.1A7 7 0 0 0 19 12z"/></svg></button>
+</div>
+
+<div class="overlay" id="start">
+  <div>
+    <h1 id="startName">ATLAS</h1>
+    <p>Assistant vocal personnel</p>
+    <p>Il va demander l'accès au <b>micro</b> (pour t'écouter et détecter quand tu tapes dans tes mains). La caméra ne s'allume que si tu le demandes.</p>
+    <button class="go" id="goBtn">Activer</button>
+    <p style="margin-top:18px;font-size:12px">Tout reste sur cet appareil. Rien n'est envoyé en ligne, sauf vers l'IA si tu ajoutes une clé dans les réglages.</p>
+  </div>
+</div>
+
+<section class="panel hidden" id="viewer">
+  <div class="phead"><h2>Mémoire caméra</h2><button class="x" data-close="viewer">✕</button></div>
+  <div id="vImgWrap"><img id="vImg" alt=""><div id="vStamp" class="mono"></div><div id="vEmpty">Aucun souvenir pour l'instant. Active la caméra (📷) pour que je commence à observer.</div></div>
+  <div class="vctl">
+    <button class="sbtn" id="vPrev">◀</button>
+    <button class="sbtn" id="vPlay">▶ Lecture</button>
+    <button class="sbtn" id="vNext">▶</button>
+    <input type="range" id="vSlider" min="0" max="0" value="0">
+  </div>
+  <div id="vInfo"></div>
+</section>
+
+<section class="panel hidden" id="settings">
+  <div class="phead"><h2>Réglages</h2><button class="x" data-close="settings">✕</button></div>
+  <div class="scroll">
+    <label class="field"><span>Nom de l'assistant (mot de réveil)</span><input type="text" id="oName"><small>C'est le mot à dire pour le réveiller.</small></label>
+    <label class="field"><span>Comment il t'appelle</span><input type="text" id="oUser" placeholder="Monsieur"></label>
+    <label class="field"><span>Voix</span><select id="oVoice"></select></label>
+    <div class="row"><button class="sbtn" id="oTest">🔊 Tester la voix</button></div>
+    <hr>
+    <label class="chk"><input type="checkbox" id="oClap"> Réveil en tapant deux fois dans les mains</label>
+    <label class="field"><span>Sensibilité du clap</span><input type="range" id="oClapSens" min="0" max="1" step="0.05"><small>Plus à droite = plus sensible.</small></label>
+    <label class="chk"><input type="checkbox" id="oHands"> Écoute en continu (PC — sinon appuie sur le micro)</label>
+    <hr>
+    <label class="field"><span>Caméra</span><select id="oFacing"><option value="user">Avant / webcam</option><option value="environment">Arrière (téléphone)</option></select></label>
+    <label class="field"><span>Photo toutes les (secondes)</span><input type="text" id="oInterval" inputmode="numeric"></label>
+    <label class="field"><span>Garder les souvenirs pendant (heures)</span><input type="text" id="oHours" inputmode="numeric"></label>
+    <label class="chk"><input type="checkbox" id="oCamAuto"> Allumer la caméra automatiquement au démarrage</label>
+    <div class="row"><button class="sbtn danger" id="oWipe">Effacer la mémoire caméra</button></div>
+    <hr>
+    <label class="field"><span>Clé API Claude (optionnel)</span><input type="password" id="oKey" placeholder="sk-ant-…" autocomplete="off">
+      <small>Active l'IA : discuter de tout, « qu'est-ce que tu vois ? », et surtout « où sont mes clés ? ». Crée une clé sur console.anthropic.com (payant à l'usage : environ 1 à 5 centimes par recherche d'objet). La clé reste enregistrée dans ce navigateur uniquement.</small></label>
+    <div class="row"><button class="sbtn" id="oSave">💾 Enregistrer</button></div>
+  </div>
+</section>
+
+<script>
+'use strict';
+/* =====================================================================
+   ATLAS — assistant vocal personnel (fichier unique, tout reste local)
+   ===================================================================== */
+
+/* ---------- Réglages ---------- */
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isMobile = isIOS || /Android|Mobi/i.test(navigator.userAgent);
+const DEFAULTS = {
+  name: 'ATLAS', user: 'Monsieur', voice: '', clap: !isMobile, clapSens: 0.5, handsFree: !isMobile,
+  facing: isMobile ? 'environment' : 'user', interval: 5, hours: 24, camAuto: false, apiKey: ''
+};
+let S = Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem('atlas-settings') || '{}'));
+const saveSettings = () => localStorage.setItem('atlas-settings', JSON.stringify(S));
+const MODEL = 'claude-opus-5-5';
+const MUSIC_URL = 'https://debyfamille-cloud.github.io/Ma-music/';
+
+const $ = s => document.querySelector(s);
+const pad = n => String(n).padStart(2, '0');
+const hm = t => { const d = new Date(t); return `${d.getHours()}h${pad(d.getMinutes())}`; };
+const hms = t => { const d = new Date(t); return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
+const dayLabel = t => { const d = new Date(t), n = new Date(); return d.toDateString() === n.toDateString() ? "aujourd'hui" : d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }); };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// Texte "propre" (minuscules, apostrophes, sans ponctuation) puis version sans accents de même longueur
+const clean = s => s.normalize('NFC').toLowerCase().replace(/[’`]/g, "'").replace(/[?!.,;«»"]/g, ' ').replace(/\s+/g, ' ').trim();
+const noAcc = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
+const wakeWord = () => noAcc(clean(S.name)).replace(/[^a-z0-9 ]/g, '');
+
+/* ---------- Affichage ---------- */
+let mode = 'boot', awake = false, lastActivity = Date.now();
+const LABELS = {
+  boot: 'Initialisation…',
+  sleep: () => S.clap ? `En veille — tape deux fois dans tes mains ou dis « ${S.name} »` : (S.handsFree ? `En veille — dis « ${S.name} »` : 'Appuie sur le micro pour parler'),
+  listen: 'À l\'écoute…', idle: 'Prêt', think: 'Analyse en cours…', speak: ''
+};
+function setMode(m) {
+  mode = m;
+  const l = LABELS[m]; $('#stateLabel').textContent = typeof l === 'function' ? l() : l;
+  $('#micBtn').classList.toggle('listening', m === 'listen' && !S.handsFree);
+}
+function addLog(who, html, isHTML) {
+  const log = $('#log');
+  const div = document.createElement('div');
+  div.className = 'msg' + (who === 'me' ? ' me' : '');
+  div.innerHTML = `<span class="who">${who === 'me' ? 'Toi' : esc(S.name)}</span>` + (isHTML ? html : esc(html));
+  log.append(div);
+  while (log.children.length > 4) log.firstChild.remove();
+  clearTimeout(div._t);
+  setTimeout(() => { div.style.transition = 'opacity 1s'; div.style.opacity = '0'; setTimeout(() => div.remove(), 1000); }, 25000);
+}
+function tickClock() {
+  const d = new Date();
+  $('#clock').textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  $('#date').textContent = d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+}
+setInterval(tickClock, 1000); tickClock();
+function updateStatus() {
+  $('#sMic').className = 'dot' + (micReady || recRunning ? ' on' : '');
+  $('#sCam').className = 'dot' + (camStream ? ' rec' : '');
+  $('#sAI').className = 'dot' + (S.apiKey ? ' on' : '');
+  $('#sMem').textContent = frames.length;
+  $('#camBtn').classList.toggle('on', !!camStream);
+}
+
+/* ---------- HUD animé (canvas) ---------- */
+const cv = $('#hud'), g = cv.getContext('2d');
+let W, H, DPR, level = 0, smooth = 0, scale = 0.6;
+function resize() { DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; g.setTransform(DPR, 0, 0, DPR, 0, 0); }
+addEventListener('resize', resize); resize();
+let freq = null;
+function draw(now) {
+  requestAnimationFrame(draw);
+  if (micReady) clapTick(now);
+  const t = now / 1000;
+  const target = mode === 'sleep' ? 0.62 : 1;
+  scale += (target - scale) * 0.06;
+  let lv = level;
+  if (mode === 'speak') lv = 0.25 + 0.2 * Math.abs(Math.sin(t * 9)) * Math.abs(Math.sin(t * 3.3));
+  if (mode === 'think') lv = 0.12 + 0.08 * Math.sin(t * 6);
+  smooth += (lv - smooth) * 0.2;
+
+  const col = mode === 'think' ? '180,140,255' : mode === 'sleep' ? '40,120,170' : mode === 'speak' ? '160,235,255' : '63,208,255';
+  const a = mode === 'sleep' ? 0.55 : 1;
+  g.clearRect(0, 0, W, H);
+  const cx = W / 2, cy = H * (W < 640 ? 0.36 : 0.40);
+  const R = Math.min(W, H) * (W < 640 ? 0.36 : 0.26) * scale;
+  g.lineCap = 'round';
+
+  // anneau extérieur gradué
+  g.save(); g.translate(cx, cy); g.rotate(t * 0.05);
+  for (let i = 0; i < 120; i++) {
+    const ang = i / 120 * Math.PI * 2, long = i % 5 === 0;
+    g.strokeStyle = `rgba(${col},${(long ? 0.7 : 0.3) * a})`; g.lineWidth = long ? 2 : 1;
+    g.beginPath(); g.moveTo(Math.cos(ang) * R * 1.12, Math.sin(ang) * R * 1.12);
+    g.lineTo(Math.cos(ang) * R * (long ? 1.2 : 1.16), Math.sin(ang) * R * (long ? 1.2 : 1.16)); g.stroke();
+  }
+  g.restore();
+
+  // arcs tournants
+  const arcs = [[1.02, 0.35, 0.0, 6, 1.1], [1.02, 0.12, 2.1, 6, 1.1], [1.02, 0.55, 3.6, 6, 1.1], [0.9, 0.8, 1.0, 2, -0.6], [0.9, 0.3, 4.2, 2, -0.6], [0.78, 1.6, 0.5, 3, 0.35]];
+  for (const [rr, len, off, w, sp] of arcs) {
+    g.strokeStyle = `rgba(${col},${0.85 * a})`; g.lineWidth = w;
+    g.shadowColor = `rgba(${col},.8)`; g.shadowBlur = 12;
+    g.beginPath(); g.arc(cx, cy, R * rr, off + t * sp, off + t * sp + len); g.stroke();
+  }
+  g.shadowBlur = 0;
+
+  // anneau pointillé
+  g.save(); g.setLineDash([4, 10]); g.strokeStyle = `rgba(${col},${0.45 * a})`; g.lineWidth = 1.5;
+  g.beginPath(); g.arc(cx, cy, R * 0.68, t * -0.4, t * -0.4 + Math.PI * 2); g.stroke(); g.restore();
+
+  // barres audio
+  const N = 72;
+  if (micReady && analyser) { if (!freq) freq = new Uint8Array(analyser.frequencyBinCount); analyser.getByteFrequencyData(freq); }
+  for (let i = 0; i < N; i++) {
+    const ang = i / N * Math.PI * 2 - Math.PI / 2;
+    let v = smooth * (0.6 + 0.4 * Math.sin(i * 1.7 + t * 5));
+    if (freq && (mode === 'listen' || mode === 'idle' || mode === 'sleep')) v = Math.max(v, (freq[(i % (N / 2)) * 3 + 2] / 255) * 0.8);
+    const r0 = R * 0.5, r1 = r0 + R * (0.03 + v * 0.22);
+    g.strokeStyle = `rgba(${col},${(0.35 + v) * a})`; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(cx + Math.cos(ang) * r0, cy + Math.sin(ang) * r0); g.lineTo(cx + Math.cos(ang) * r1, cy + Math.sin(ang) * r1); g.stroke();
+  }
+
+  // noyau
+  const pulse = 1 + Math.sin(t * 2) * 0.04 + smooth * 0.5;
+  const rc = R * 0.3 * pulse;
+  const grd = g.createRadialGradient(cx, cy, 0, cx, cy, rc * 1.9);
+  grd.addColorStop(0, `rgba(255,255,255,${0.95 * a})`); grd.addColorStop(0.25, `rgba(${col},${0.9 * a})`);
+  grd.addColorStop(0.6, `rgba(${col},${0.25 * a})`); grd.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = grd; g.beginPath(); g.arc(cx, cy, rc * 1.9, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = `rgba(${col},${0.9 * a})`; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, rc, 0, Math.PI * 2); g.stroke();
+
+  // nom
+  g.fillStyle = `rgba(${col},${0.9 * a})`; g.font = `300 ${Math.max(12, R * 0.09)}px ui-monospace, Consolas, monospace`;
+  g.textAlign = 'center'; g.fillText(S.name.toUpperCase().split('').join(' '), cx, cy + R * 1.38);
+}
+requestAnimationFrame(draw);
+
+/* ---------- Voix (synthèse) ---------- */
+let speaking = false, speakEnd = 0, voices = [];
+function loadVoices() {
+  voices = (speechSynthesis.getVoices() || []).filter(v => v.lang && v.lang.toLowerCase().startsWith('fr'));
+  const sel = $('#oVoice');
+  sel.innerHTML = '<option value="">Automatique</option>' + voices.map(v => `<option value="${esc(v.name)}">${esc(v.name)} (${v.lang})</option>`).join('');
+  sel.value = S.voice;
+}
+if ('speechSynthesis' in window) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
+function pickVoice() {
+  if (S.voice) { const v = voices.find(v => v.name === S.voice); if (v) return v; }
+  const pref = ['Thomas', 'Google français', 'Microsoft Paul', 'Microsoft Henri', 'Microsoft Claude', 'Daniel'];
+  for (const p of pref) { const v = voices.find(v => v.name.includes(p)); if (v) return v; }
+  return voices[0] || null;
+}
+function say(text, logIt = true) {
+  if (logIt) addLog('atlas', text);
+  return new Promise(res => {
+    if (!('speechSynthesis' in window)) return res();
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text.replace(/\bh(\d\d)\b/g, ' heures $1'));
+    u.lang = 'fr-FR'; const v = pickVoice(); if (v) u.voice = v;
+    u.rate = 1.03; u.pitch = 0.92;
+    u.onstart = () => { speaking = true; setMode('speak'); };
+    u.onend = u.onerror = () => { speaking = false; speakEnd = Date.now(); setMode(awake ? (S.handsFree ? 'listen' : 'idle') : 'sleep'); res(); };
+    speechSynthesis.speak(u);
+    setTimeout(() => { if (speaking && !speechSynthesis.speaking) u.onend(); }, 20000);
+  });
+}
+function beep(f = 880, d = 0.15, times = 1) {
+  try {
+    const ctx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    for (let i = 0; i < times; i++) {
+      const o = ctx.createOscillator(), gn = ctx.createGain(), st = ctx.currentTime + i * (d + 0.12);
+      o.frequency.value = f; o.connect(gn); gn.connect(ctx.destination);
+      gn.gain.setValueAtTime(0.0001, st); gn.gain.exponentialRampToValueAtTime(0.3, st + 0.02); gn.gain.exponentialRampToValueAtTime(0.0001, st + d);
+      o.start(st); o.stop(st + d + 0.02);
+    }
+  } catch {}
+}
+
+/* ---------- Micro + détection du clap ---------- */
+let actx, analyser, micReady = false, td, bgLevel = 0.01, lastClap = 0, clapCount = 0, clapCooldown = 0;
+async function initMic() {
+  if (micReady || !navigator.mediaDevices?.getUserMedia) return;
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+  actx = new (window.AudioContext || window.webkitAudioContext)();
+  const src = actx.createMediaStreamSource(stream);
+  analyser = actx.createAnalyser(); analyser.fftSize = 1024; analyser.smoothingTimeConstant = 0.6;
+  src.connect(analyser);
+  td = new Float32Array(analyser.fftSize);
+  micReady = true; updateStatus();
+}
+function clapTick(now) {
+  analyser.getFloatTimeDomainData(td);
+  let peak = 0, sum = 0;
+  for (let i = 0; i < td.length; i++) { const v = td[i], av = v < 0 ? -v : v; if (av > peak) peak = av; sum += v * v; }
+  const rms = Math.sqrt(sum / td.length);
+  level = Math.min(1, rms * 6);
+  if (!S.clap || speaking || now < clapCooldown) { bgLevel = bgLevel * 0.98 + rms * 0.02; return; }
+  const thr = 0.12 + (1 - S.clapSens) * 0.55;
+  // Un clap = pic soudain dans le calme, qui retombe en moins de ~150 ms (la voix ou la musique durent plus)
+  if (pending) {
+    if (rms < pending.rms * 0.3) { pending = null; registerClap(now); }
+    else if (now - pending.t > 150) { pending = null; clapCooldown = now + 400; }
+    return;
+  }
+  if (peak > thr && peak > bgLevel * 10 && now - lastClap > 120) pending = { t: now, rms };
+  else bgLevel = bgLevel * 0.98 + rms * 0.02;
+}
+let pending = null;
+function registerClap(now) {
+  clapCount = now - lastClap < 800 ? clapCount + 1 : 1;
+  lastClap = now;
+  if (clapCount >= 2) { clapCount = 0; clapCooldown = now + 1500; onDoubleClap(); }
+}
+function onDoubleClap() { if (!awake) wake(); }
+
+/* ---------- Reconnaissance vocale ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, recRunning = false, wantContinuous = false;
+function makeRec(continuous) {
+  const r = new SR();
+  r.lang = 'fr-FR'; r.continuous = continuous; r.interimResults = true; r.maxAlternatives = 1;
+  r.onstart = () => { recRunning = true; updateStatus(); if (!continuous) setMode('listen'); };
+  r.onresult = e => {
+    let interim = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const res = e.results[i];
+      if (res.isFinal) { $('#interim').textContent = ''; onHeard(res[0].transcript, !continuous); }
+      else interim += res[0].transcript;
+    }
+    if (interim && !speaking) $('#interim').textContent = interim;
+  };
+  r.onerror = e => {
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+      wantContinuous = false;
+      addLog('atlas', 'Le micro est bloqué pour la reconnaissance vocale. Autorise-le dans le navigateur, ou écris tes commandes.');
+    }
+  };
+  r.onend = () => {
+    recRunning = false; updateStatus(); $('#interim').textContent = '';
+    if (continuous && wantContinuous) setTimeout(() => { try { r.start(); } catch {} }, 250);
+    else if (!continuous && mode === 'listen') setMode(awake ? 'idle' : 'sleep');
+  };
+  return r;
+}
+function startContinuous() {
+  if (!SR) return;
+  wantContinuous = true;
+  rec = makeRec(true);
+  try { rec.start(); } catch {}
+}
+function stopContinuous() { wantContinuous = false; try { rec && rec.stop(); } catch {} }
+function pushToTalk() {
+  if (!SR) { addLog('atlas', 'Ce navigateur ne gère pas la reconnaissance vocale. Utilise Chrome, Edge ou Safari, ou écris ta commande.'); return; }
+  speechSynthesis.cancel();
+  if (S.handsFree) { wake(true); return; }
+  if (recRunning) { try { rec.stop(); } catch {} return; }
+  awake = true; lastActivity = Date.now();
+  rec = makeRec(false);
+  try { rec.start(); } catch {}
+}
+function onHeard(text, direct) {
+  text = text.trim(); if (!text) return;
+  if (speaking || Date.now() - speakEnd < 700) return; // évite qu'il s'entende parler
+  const w = wakeWord(), n = noAcc(clean(text));
+  const idx = w ? n.indexOf(w) : -1;
+  if (!awake && !direct) {
+    if (idx === -1) return;
+    const rest = text.slice(idx + w.length).replace(/^[\s,]+/, '');
+    awake = true; lastActivity = Date.now(); beep(1200, 0.08);
+    if (rest.length > 2) { addLog('me', text); command(rest); }
+    else { addLog('me', text); say(`Oui, ${S.user} ?`); }
+    return;
+  }
+  lastActivity = Date.now();
+  addLog('me', text);
+  // enlève le mot de réveil s'il est en tête de phrase
+  const cmd = idx === 0 ? text.slice(w.length).replace(/^[\s,]+/, '') || text : text;
+  command(cmd);
+}
+function wake(silent) {
+  awake = true; lastActivity = Date.now();
+  beep(1200, 0.08);
+  setMode(S.handsFree ? 'listen' : 'idle');
+  if (!silent) say(pickOne([`Je suis là, ${S.user}.`, `À votre service, ${S.user}.`, `Oui, ${S.user} ?`, `En ligne. Que puis-je faire pour vous ?`]));
+}
+function goSleep(msg) {
+  awake = false;
+  const done = () => setMode('sleep');
+  if (msg !== false) say(msg || pickOne([`Je me mets en veille, ${S.user}.`, 'Très bien. Je reste à l\'écoute.', 'Mise en veille.'])).then(done); else done();
+}
+setInterval(() => { if (awake && S.handsFree && !speaking && mode !== 'think' && Date.now() - lastActivity > 60000) goSleep(false); }, 5000);
+
+/* ---------- Mémoire (IndexedDB) ---------- */
+let db, frames = [];
+function openDB() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('atlas', 1);
+    r.onupgradeneeded = () => { const s = r.result.createObjectStore('frames', { keyPath: 'id', autoIncrement: true }); s.createIndex('t', 't'); };
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+}
+function dbAll() { return new Promise((res, rej) => { const q = db.transaction('frames').objectStore('frames').getAll(); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); }
+function dbAdd(f) { return new Promise((res, rej) => { const q = db.transaction('frames', 'readwrite').objectStore('frames').add(f); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); }
+function dbDeleteBefore(t) {
+  return new Promise(res => {
+    const tx = db.transaction('frames', 'readwrite');
+    tx.objectStore('frames').index('t').openCursor(IDBKeyRange.upperBound(t)).onsuccess = e => { const c = e.target.result; if (c) { c.delete(); c.continue(); } };
+    tx.oncomplete = res; tx.onerror = res;
+  });
+}
+function dbClear() { return new Promise(res => { const tx = db.transaction('frames', 'readwrite'); tx.objectStore('frames').clear(); tx.oncomplete = res; }); }
+async function prune() {
+  const limit = Date.now() - S.hours * 3600e3;
+  if (frames.length && frames[0].t < limit) { await dbDeleteBefore(limit); frames = frames.filter(f => f.t >= limit); updateStatus(); }
+}
+
+/* ---------- Caméra ---------- */
+let camStream = null, camTimer = null, lastSmall = null, lastSave = 0;
+const video = $('#cam');
+const small = document.createElement('canvas'); small.width = 64; small.height = 48;
+const sctx = small.getContext('2d', { willReadFrequently: true });
+const big = document.createElement('canvas');
+async function startCam() {
+  if (camStream) return true;
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: S.facing, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+  } catch (e) {
+    camStream = null; updateStatus();
+    say('Je n\'ai pas accès à la caméra. Autorise-la dans le navigateur.');
+    return false;
+  }
+  video.srcObject = camStream; await video.play().catch(() => {});
+  $('#camPreview').classList.add('show');
+  camTimer = setInterval(captureTick, Math.max(1, +S.interval || 5) * 1000);
+  updateStatus();
+  return true;
+}
+function stopCam() {
+  clearInterval(camTimer); camTimer = null;
+  if (camStream) camStream.getTracks().forEach(t => t.stop());
+  camStream = null; video.srcObject = null; lastSmall = null;
+  $('#camPreview').classList.remove('show'); updateStatus();
+}
+function grabJPEG(maxW = 640, q = 0.62) {
+  return new Promise(res => {
+    const vw = video.videoWidth, vh = video.videoHeight; if (!vw) return res(null);
+    const w = Math.min(maxW, vw), h = Math.round(vh * w / vw);
+    big.width = w; big.height = h; big.getContext('2d').drawImage(video, 0, 0, w, h);
+    big.toBlob(b => res(b), 'image/jpeg', q);
+  });
+}
+async function captureTick() {
+  if (!video.videoWidth || document.hidden) return;
+  sctx.drawImage(video, 0, 0, 64, 48);
+  const d = sctx.getImageData(0, 0, 64, 48).data, gray = new Uint8Array(64 * 48);
+  for (let i = 0; i < gray.length; i++) gray[i] = (d[i * 4] * 3 + d[i * 4 + 1] * 6 + d[i * 4 + 2]) / 10;
+  let motion = 0;
+  if (lastSmall) { for (let i = 0; i < gray.length; i++) motion += Math.abs(gray[i] - lastSmall[i]); motion /= gray.length; } else motion = 99;
+  lastSmall = gray;
+  const now = Date.now();
+  if (motion > 4 || now - lastSave > 60000) {   // on garde ce qui bouge + 1 image/minute
+    const blob = await grabJPEG(); if (!blob) return;
+    try {
+      const f = { t: now, motion: Math.round(motion * 10) / 10, blob };
+      f.id = await dbAdd(f); frames.push(f); lastSave = now;
+      if (frames.length % 50 === 0) prune();
+      updateStatus();
+      if ($('#viewer').classList.contains('hidden') === false && vFollow) showFrame(frames.length - 1);
+    } catch (e) {
+      if (e && e.name === 'QuotaExceededError') { await dbDeleteBefore(frames[Math.floor(frames.length / 3)]?.t || now); frames = await dbAll(); }
+    }
+  }
+}
+
+/* ---------- Visionneuse de la mémoire ---------- */
+let vIdx = 0, vURL = null, vPlayTimer = null, vFollow = true;
+function openViewer(i, info = '') {
+  $('#viewer').classList.remove('hidden');
+  $('#vInfo').textContent = info;
+  $('#vSlider').max = Math.max(0, frames.length - 1);
+  if (!frames.length) { $('#vEmpty').style.display = ''; $('#vImg').style.display = 'none'; $('#vStamp').textContent = ''; return; }
+  $('#vEmpty').style.display = 'none'; $('#vImg').style.display = '';
+  showFrame(i == null ? frames.length - 1 : i);
+}
+function showFrame(i) {
+  if (!frames.length) return;
+  vIdx = Math.max(0, Math.min(frames.length - 1, i));
+  vFollow = vIdx === frames.length - 1;
+  if (vURL) URL.revokeObjectURL(vURL);
+  vURL = URL.createObjectURL(frames[vIdx].blob);
+  $('#vImg').src = vURL;
+  $('#vSlider').max = frames.length - 1; $('#vSlider').value = vIdx;
+  $('#vStamp').textContent = `${dayLabel(frames[vIdx].t)} · ${hms(frames[vIdx].t)}  (${vIdx + 1}/${frames.length})`;
+}
+function nearestIndex(t) {
+  let best = 0, bd = Infinity;
+  frames.forEach((f, i) => { const d = Math.abs(f.t - t); if (d < bd) { bd = d; best = i; } });
+  return best;
+}
+function togglePlayback() {
+  if (vPlayTimer) { clearInterval(vPlayTimer); vPlayTimer = null; $('#vPlay').textContent = '▶ Lecture'; return; }
+  $('#vPlay').textContent = '❚❚ Pause';
+  vPlayTimer = setInterval(() => { if (vIdx >= frames.length - 1) return togglePlayback(); showFrame(vIdx + 1); }, 220);
+}
+$('#vSlider').oninput = e => showFrame(+e.target.value);
+$('#vPrev').onclick = () => showFrame(vIdx - 1);
+$('#vNext').onclick = () => showFrame(vIdx + 1);
+$('#vPlay').onclick = togglePlayback;
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => {
+  $('#' + b.dataset.close).classList.add('hidden');
+  if (vPlayTimer) togglePlayback();
+});
+
+/* ---------- IA (Claude) ---------- */
+let chatHist = [];
+async function claude(messages, system, maxTokens = 2000) {
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-api-key': S.apiKey,
+      'anthropic-version': '2026-10-21',
+      'anthropic-beta': 'server-side-fallback-2026-07-01',
+      'anthropic-dangerous-direct-browser-access': 'true'
+    },
+    body: JSON.stringify({ model: MODEL, max_tokens: maxTokens, system, messages, output_config: { effort: 'low' }, fallbacks: 'default' })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const m = data?.error?.message || '';
+    if (res.status === 401) throw new Error('Ma clé API est refusée. Vérifie-la dans les réglages.');
+    if (res.status === 429) throw new Error('Trop de demandes d\'un coup. Réessaie dans un instant.');
+    if (/credit|billing|balance/i.test(m)) throw new Error('Il n\'y a plus de crédit sur le compte de l\'IA.');
+    throw new Error('L\'IA ne répond pas (' + res.status + ').');
+  }
+  if (data.stop_reason === 'refusal') return 'Désolé, je ne peux pas répondre à ça.';
+  return (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('').trim();
+}
+const SYSTEM = () => `Tu es ${S.name}, l'assistant vocal personnel de l'utilisateur, façon majordome IA futuriste : poli, efficace, une pointe d'humour. Tu appelles l'utilisateur « ${S.user} ». Tu réponds en français, en 1 à 3 phrases courtes faites pour être lues à voix haute : pas de listes, pas de markdown, pas d'émojis. Date et heure actuelles : ${new Date().toLocaleString('fr-FR')}.`;
+const blobB64 = b => new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result.split(',')[1]); fr.readAsDataURL(b); });
+
+async function aiChat(text, withImage) {
+  if (!S.apiKey) return say(`Je n'ai pas compris, ${S.user}. Dis « aide » pour voir mes commandes. Pour discuter de tout, ajoute une clé d'IA dans les réglages.`);
+  setMode('think');
+  try {
+    let content = text;
+    if (withImage) {
+      const blob = await grabJPEG(800, 0.7);
+      if (blob) content = [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: await blobB64(blob) } }, { type: 'text', text: text + ' (Image : ce que voit ma caméra en ce moment.)' }];
+    }
+    chatHist.push({ role: 'user', content });
+    const reply = await claude(chatHist.slice(-12), SYSTEM(), 1500);
+    chatHist.push({ role: 'assistant', content: reply });
+    if (withImage) chatHist[chatHist.length - 2] = { role: 'user', content: text + ' [image de la caméra]' }; // ne garde pas l'image dans l'historique
+    await say(reply || '…');
+  } catch (e) { chatHist.pop(); setMode(awake ? 'idle' : 'sleep'); say(e.message); }
+}
+
+function selectFrames(n) {
+  if (frames.length <= n) return frames.map((f, i) => i);
+  const set = new Set();
+  for (let k = 1; k <= 4; k++) set.add(frames.length - k);                 // les plus récentes
+  const moving = frames.map((f, i) => [f.motion, i]).sort((a, b) => b[0] - a[0]);
+  for (const [, i] of moving.slice(0, Math.floor(n / 3))) set.add(i);      // les moments où ça bouge
+  const rest = n - set.size;
+  for (let k = 0; k < rest; k++) set.add(Math.round(k * (frames.length - 5) / Math.max(1, rest - 1))); // réparties dans le temps
+  return [...set].sort((a, b) => a - b).slice(-n);
+}
+async function findObject(obj) {
+  if (!frames.length) return say(`Je n'ai encore aucun souvenir, ${S.user}. Dis « active la caméra » et je commencerai à observer.`);
+  if (!S.apiKey) {
+    openViewer(frames.length - 1, `Tu cherches : ${obj}. Fais glisser la barre pour remonter le temps.`);
+    return say(`Sans clé d'IA, je ne peux pas analyser les images moi-même. Je t'ouvre ma mémoire caméra : remonte le temps pour retrouver ${obj}.`);
+  }
+  setMode('think');
+  say(`Je fouille mes souvenirs pour ${obj}…`);
+  try {
+    const idxs = selectFrames(24);
+    const content = [];
+    for (let k = 0; k < idxs.length; k++) {
+      const f = frames[idxs[k]];
+      content.push({ type: 'text', text: `Image ${k + 1} — ${dayLabel(f.t)} à ${hms(f.t)}` });
+      content.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: await blobB64(f.blob) } });
+    }
+    content.push({ type: 'text', text:
+      `Ces images viennent de la caméra de la pièce, dans l'ordre chronologique. L'utilisateur cherche : « ${obj} ».\n` +
+      `Trouve la DERNIÈRE image où cet objet est visible, ou le moment où quelqu'un l'a posé ou rangé, et dis précisément où il se trouve.\n` +
+      `Réponds UNIQUEMENT avec ce JSON, sans rien autour : {"trouve": true ou false, "image": numéro de l'image, "endroit": "où il est", "phrase": "réponse courte à lire à voix haute, qui donne l'heure et l'endroit, en appelant l'utilisateur ${S.user}"}` });
+    const txt = await claude([{ role: 'user', content }], SYSTEM(), 3000);
+    let r = null; try { r = JSON.parse((txt.match(/\{[\s\S]*\}/) || ['null'])[0]); } catch {}
+    if (r && r.trouve && r.image >= 1 && r.image <= idxs.length) {
+      const fi = idxs[r.image - 1];
+      openViewer(fi, `📍 ${r.endroit || ''}`);
+      await say(r.phrase || `Je l'ai vu à ${hm(frames[fi].t)} : ${r.endroit}.`);
+    } else {
+      openViewer(frames.length - 1, `Pas trouvé : ${obj}.`);
+      await say((r && r.phrase) || `Je ne retrouve pas ${obj} dans mes souvenirs, ${S.user}. Il n'est peut-être pas passé devant la caméra.`);
+    }
+  } catch (e) { setMode(awake ? 'idle' : 'sleep'); say(e.message); }
+}
+
+/* ---------- Météo (open-meteo, gratuit) ---------- */
+const WMO = { 0: 'ciel dégagé', 1: 'plutôt dégagé', 2: 'partiellement nuageux', 3: 'couvert', 45: 'brouillard', 48: 'brouillard givrant', 51: 'bruine légère', 53: 'bruine', 55: 'forte bruine', 61: 'pluie faible', 63: 'pluie', 65: 'forte pluie', 66: 'pluie verglaçante', 67: 'pluie verglaçante', 71: 'neige faible', 73: 'neige', 75: 'forte neige', 77: 'grésil', 80: 'averses', 81: 'averses', 82: 'fortes averses', 85: 'averses de neige', 86: 'averses de neige', 95: 'orages', 96: 'orages avec grêle', 99: 'orages avec grêle' };
+function weather() {
+  if (!navigator.geolocation) return say('Je n\'ai pas accès à ta position.');
+  setMode('think');
+  navigator.geolocation.getCurrentPosition(async p => {
+    try {
+      const { latitude: la, longitude: lo } = p.coords;
+      const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&current=temperature_2m,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1`);
+      const d = await r.json();
+      const c = d.current, dl = d.daily;
+      say(`Il fait ${Math.round(c.temperature_2m)} degrés, ${WMO[c.weather_code] || 'temps variable'}, vent à ${Math.round(c.wind_speed_10m)} kilomètres heure. Aujourd'hui, entre ${Math.round(dl.temperature_2m_min[0])} et ${Math.round(dl.temperature_2m_max[0])} degrés.`);
+    } catch { say('Le service météo ne répond pas.'); }
+  }, () => say('Je n\'ai pas accès à ta position. Autorise la localisation pour la météo.'), { timeout: 10000 });
+}
+
+/* ---------- Minuteurs ---------- */
+const NUM = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12, quinze: 15, vingt: 20, trente: 30, quarante: 40, cinquante: 50, soixante: 60 };
+function parseDuration(n) {
+  let total = 0, found = false;
+  const re = /(\d+(?:[.,]\d+)?|un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|quinze|vingt|trente|quarante|cinquante|soixante)\s*(h\b|heures?|min\b|minutes?|mn|s\b|sec|secondes?)/g;
+  let m; while ((m = re.exec(n))) { found = true; const v = NUM[m[1]] ?? parseFloat(m[1].replace(',', '.')); const u = m[2][0]; total += v * (u === 'h' ? 3600 : u === 'm' ? 60 : 1); }
+  if (/et demie?/.test(n) && found) total += /heure/.test(n) ? 1800 : 30;
+  return found ? total : 0;
+}
+function durLabel(s) { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = Math.round(s % 60); return [h && `${h} heure${h > 1 ? 's' : ''}`, m && `${m} minute${m > 1 ? 's' : ''}`, sec && `${sec} seconde${sec > 1 ? 's' : ''}`].filter(Boolean).join(' '); }
+function startTimer(sec) {
+  const end = Date.now() + sec * 1000, label = durLabel(sec);
+  const el = document.createElement('div'); el.className = 'timer mono';
+  $('#timers').append(el);
+  const iv = setInterval(() => {
+    const left = Math.max(0, Math.round((end - Date.now()) / 1000));
+    el.innerHTML = `⏱ ${esc(label)}<b>${Math.floor(left / 60)}:${pad(left % 60)}</b>`;
+    if (!left) { clearInterval(iv); el.remove(); beep(880, 0.25, 4); setTimeout(() => say(`${S.user}, le minuteur de ${label} est terminé.`), 1200); }
+  }, 250);
+  say(`Minuteur de ${label} lancé.`);
+}
+
+/* ---------- Commandes ---------- */
+const pickOne = a => a[Math.floor(Math.random() * a.length)];
+const JOKES = [
+  'Pourquoi les plongeurs plongent-ils toujours en arrière ? Parce que sinon ils tombent dans le bateau.',
+  'Que dit une imprimante dans l\'eau ? J\'ai papier.',
+  'Quel est le comble pour un électricien ? De ne pas être au courant.',
+  'Pourquoi les poissons détestent l\'ordinateur ? À cause du net.',
+  'Que fait une fraise sur un cheval ? Tagada, tagada.',
+  'Quel est le sport le plus fruité ? La boxe : on s\'y prend des pêches et on tombe dans les pommes.'
+];
+function link(url, label) { addLog('atlas', `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(label)} ↗</a>`, true); const w = window.open(url, '_blank'); return !!w; }
+function parseWhen(n) {
+  let m = n.match(/il y a (\d+|une?|deux|trois|quatre|cinq|dix|quinze|vingt|trente) (minutes?|heures?)/);
+  if (m) { const v = NUM[m[1]] ?? +m[1]; return Date.now() - v * (m[2][0] === 'h' ? 3600e3 : 60e3); }
+  m = n.match(/(\d{1,2})\s*(?:h|heures?|:)\s*(\d{1,2})?/);
+  if (m) { const d = new Date(); d.setHours(+m[1], +(m[2] || 0), 0, 0); if (d > new Date()) d.setDate(d.getDate() - 1); return d.getTime(); }
+  if (/ce matin/.test(n)) { const d = new Date(); d.setHours(9, 0, 0, 0); return d.getTime(); }
+  return null;
+}
+function helpText() {
+  return `Voici ce que je sais faire : l'heure et la date ; « minuteur de 10 minutes » ; « météo » ; « active la caméra » pour que je garde des souvenirs ; « où sont mes clés ? » ; « montre-moi ce qui s'est passé à 15 heures » ; « qu'est-ce que tu vois ? » ; « mets de la musique » ; « cherche » suivi d'un mot sur Google ; « raconte une blague » ; et « dors » pour la veille.`;
+}
+
+async function command(raw) {
+  lastActivity = Date.now();
+  const low = clean(raw), n = noAcc(low);
+  let m;
+
+  if (/^(dors|veille|mets toi en veille|au revoir|bonne nuit|c'est tout|tais toi|silence|stop)\b/.test(n)) return goSleep();
+  if (/\b(aide|que sais tu faire|qu'est ce que tu sais faire|tes commandes)\b/.test(n)) return say(helpText());
+  if (/\b(quelle heure|l'heure)\b/.test(n)) { const d = new Date(), h = d.getHours(), mi = d.getMinutes(); const hs = h === 0 ? 'minuit' : h === 12 ? 'midi' : `${h} heure${h > 1 ? 's' : ''}`; return say(`Il est ${hs}${mi ? ' ' + mi : ''}.`); }
+  if (/\b(quel jour|la date|on est le combien|on est quel)\b/.test(n)) return say(`Nous sommes le ${new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}.`);
+  if (/\b(minuteur|timer|chrono|compte a rebours|rappelle moi dans|reveille moi dans)\b/.test(n)) {
+    const s = parseDuration(n); return s ? startTimer(s) : say('Pour combien de temps ? Dis par exemple : minuteur de 5 minutes.');
+  }
+  if (/\b(meteo|quel temps|il fait combien|temperature dehors|va t il pleuvoir|il va pleuvoir)\b/.test(n)) return weather();
+
+  if (/\b(active|allume|demarre|lance|ouvre)\b.*\b(camera|surveillance|observation|yeux)\b/.test(n)) {
+    if (await startCam()) say(`Caméra activée. Je garde en mémoire ce qui se passe pendant ${S.hours} heures.`); return;
+  }
+  if (/\b(coupe|eteins|arrete|desactive|ferme)\b.*\b(camera|surveillance|observation)\b/.test(n)) { stopCam(); return say('Caméra coupée.'); }
+
+  if ((m = n.match(/(?:ou (?:est|sont|se trouve|se trouvent|ai je (?:mis|pose|laisse|range)|j'ai (?:mis|pose|laisse|range))|tu te souviens ou (?:j'ai (?:mis|pose|laisse|range)|est|sont)?|retrouve(?:-moi)?|j'ai perdu|tu as vu)\s+(.+)/))) {
+    const start = n.indexOf(m[1]);
+    let obj = low.slice(start, start + m[1].length)
+      .replace(/\b(la derniere fois|la dernière fois|en dernier|aujourd'hui|tout a l'heure|tout à l'heure|s'il te plait|s'il te plaît|stp)\b.*$/, '').trim();
+    if (obj) return findObject(obj);
+  }
+  if (/\b(montre|affiche|ouvre|rejoue)\b.*\b(memoire|souvenirs?|camera|enregistrements?|passe)\b|qu'est ce qui s'est passe/.test(n)) {
+    if (!frames.length) return say('Je n\'ai encore aucun souvenir. Active la caméra d\'abord.');
+    const t = parseWhen(n);
+    const i = t ? nearestIndex(t) : frames.length - 1;
+    openViewer(i);
+    return say(t ? `Voici ce que j'ai vu vers ${hm(frames[i].t)}.` : 'Voici ma mémoire caméra.');
+  }
+  if (/\b(qu'est ce que tu vois|que vois tu|tu vois quoi|regarde|decris ce que)\b/.test(n)) {
+    if (!camStream) { if (!(await startCam())) return; await new Promise(r => setTimeout(r, 1200)); }
+    if (!S.apiKey) return say('La caméra est allumée, mais il me faut une clé d\'IA pour comprendre les images. Ajoute-la dans les réglages.');
+    return aiChat(raw, true);
+  }
+
+  if (/\b(musique|chanson|playlist|du son)\b/.test(n) && /\b(mets|lance|joue|ouvre|envoie|met)\b/.test(n)) {
+    say('Je lance ta musique.'); return link(MUSIC_URL, 'Ouvrir Ma Musique');
+  }
+  if ((m = n.match(/\bouvre\s+(youtube|google|gmail|spotify|netflix|deezer|instagram|tiktok|snapchat|whatsapp|twitter|x)\b/))) {
+    const urls = { youtube: 'https://www.youtube.com', google: 'https://www.google.com', gmail: 'https://mail.google.com', spotify: 'https://open.spotify.com', netflix: 'https://www.netflix.com', deezer: 'https://www.deezer.com', instagram: 'https://www.instagram.com', tiktok: 'https://www.tiktok.com', snapchat: 'https://web.snapchat.com', whatsapp: 'https://web.whatsapp.com', twitter: 'https://x.com', x: 'https://x.com' };
+    say(`J'ouvre ${m[1]}.`); return link(urls[m[1]], m[1]);
+  }
+  let q = null;
+  if ((m = low.match(/^(?:cherche|recherche|google)\s+(?:sur (?:internet|google)\s+)?(.+)/))) q = m[1];
+  else if (!S.apiKey && /^(qui est|c'est quoi|qu'est-ce que|qu'est ce que)\s/.test(low)) q = low;
+  if (q) { say(`Je cherche ${q}.`); return link('https://www.google.com/search?q=' + encodeURIComponent(q), 'Résultats pour « ' + q + ' »'); }
+  if (/\b(blague|fais moi rire|un truc drole)\b/.test(n)) return say(pickOne(JOKES));
+  if (/^(merci|super|parfait|genial|nickel)\b/.test(n)) return say(pickOne([`Avec plaisir, ${S.user}.`, 'Toujours à votre service.', 'Je vous en prie.']));
+  if (/^(bonjour|salut|hello|coucou|yo|wesh|bonsoir|hey)\b/.test(n) && n.split(' ').length <= 3) {
+    const h = new Date().getHours();
+    return say(`${h < 18 ? 'Bonjour' : 'Bonsoir'}, ${S.user}. Il est ${h} heures ${pad(new Date().getMinutes())}. Que puis-je faire pour vous ?`);
+  }
+  if (/\b(comment tu t'appelles|qui es tu|t'es qui)\b/.test(n)) return say(`Je suis ${S.name}, votre assistant personnel.`);
+  if (/\b(ca va|comment vas tu|tu vas bien)\b/.test(n) && !S.apiKey) return say(`Tous mes systèmes sont opérationnels, ${S.user}. Et vous ?`);
+
+  return aiChat(raw, false);
+}
+
+/* ---------- Boutons ---------- */
+$('#micBtn').onclick = pushToTalk;
+$('#camBtn').onclick = async () => { if (camStream) { stopCam(); say('Caméra coupée.'); } else if (await startCam()) say('Caméra activée. Je garde en mémoire ce qui se passe.'); };
+$('#memBtn').onclick = () => openViewer(frames.length - 1, frames.length ? 'Fais glisser la barre pour remonter le temps.' : '');
+$('#txt').addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  const v = e.target.value.trim(); if (!v) return;
+  e.target.value = ''; awake = true; addLog('me', v); command(v);
+});
+
+/* ---------- Réglages ---------- */
+function fillSettings() {
+  $('#oName').value = S.name; $('#oUser').value = S.user; $('#oVoice').value = S.voice;
+  $('#oClap').checked = S.clap; $('#oClapSens').value = S.clapSens; $('#oHands').checked = S.handsFree;
+  $('#oFacing').value = S.facing; $('#oInterval').value = S.interval; $('#oHours').value = S.hours;
+  $('#oCamAuto').checked = S.camAuto; $('#oKey').value = S.apiKey;
+}
+$('#setBtn').onclick = () => { fillSettings(); $('#settings').classList.remove('hidden'); };
+$('#oTest').onclick = () => { S.voice = $('#oVoice').value; say(`Bonjour ${$('#oUser').value || 'Monsieur'}, voici ma voix.`, false); };
+$('#oWipe').onclick = async () => { if (!confirm('Effacer tous les souvenirs de la caméra ?')) return; await dbClear(); frames = []; updateStatus(); say('Mémoire caméra effacée.'); };
+$('#oSave').onclick = async () => {
+  const prevHands = S.handsFree, prevFacing = S.facing, prevInterval = S.interval;
+  S.name = $('#oName').value.trim() || 'ATLAS';
+  S.user = $('#oUser').value.trim() || 'Monsieur';
+  S.voice = $('#oVoice').value;
+  S.clap = $('#oClap').checked; S.clapSens = +$('#oClapSens').value;
+  S.handsFree = $('#oHands').checked && !!SR;
+  S.facing = $('#oFacing').value;
+  S.interval = Math.max(1, parseInt($('#oInterval').value, 10) || 5);
+  S.hours = Math.max(1, parseInt($('#oHours').value, 10) || 24);
+  S.camAuto = $('#oCamAuto').checked;
+  S.apiKey = $('#oKey').value.trim();
+  saveSettings(); updateStatus();
+  document.title = S.name;
+  if (S.clap && !micReady) initMic().catch(() => {});
+  if (S.handsFree && !prevHands) startContinuous(); else if (!S.handsFree && prevHands) stopContinuous();
+  if (camStream && (prevFacing !== S.facing || prevInterval !== S.interval)) { stopCam(); await startCam(); }
+  prune();
+  $('#settings').classList.add('hidden');
+  setMode(awake ? 'idle' : 'sleep');
+  say('Réglages enregistrés.');
+};
+
+/* ---------- Démarrage ---------- */
+document.title = S.name; $('#startName').textContent = S.name.toUpperCase();
+if (!SR) S.handsFree = false;
+$('#goBtn').onclick = async () => {
+  $('#start').remove();
+  // débloque la synthèse vocale (iPhone) dans le geste utilisateur
+  try { speechSynthesis.speak(new SpeechSynthesisUtterance('')); } catch {}
+  if (S.clap) { try { await initMic(); } catch { S.clap = false; } }
+  if (actx && actx.state === 'suspended') actx.resume();
+  if (S.handsFree) startContinuous();
+  if (S.camAuto) await startCam();
+  setMode('sleep'); updateStatus();
+  const how = S.clap ? `Tape deux fois dans tes mains ou dis « ${S.name} » pour me réveiller.`
+    : S.handsFree ? `Dis « ${S.name} » pour me réveiller.` : 'Appuie sur le micro pour me parler.';
+  say(`${S.name} en ligne. ${how}`);
+};
+(async () => {
+  try { db = await openDB(); frames = (await dbAll()).sort((a, b) => a.t - b.t); await prune(); }
+  catch { addLog('atlas', 'La mémoire locale est indisponible (navigation privée ?). La caméra ne pourra rien garder.'); }
+  updateStatus(); setMode('boot');
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+  $('#stateLabel').textContent = '';
+})();
+</script>
+</body>
+</html>
