@@ -167,7 +167,7 @@
 </section>
 
 <section class="panel hidden" id="settings">
-  <div class="phead"><h2>Réglages</h2><button class="x" data-close="settings">✕</button></div>
+  <div class="phead"><h2>Réglages <small id="verTag" style="font-size:11px;color:var(--dim)"></small></h2><button class="x" data-close="settings">✕</button></div>
   <div class="scroll">
     <label class="field"><span>Nom de l'assistant (mot de réveil)</span><input type="text" id="oName"><small>C'est le mot à dire pour le réveiller.</small></label>
     <label class="field"><span>Comment il t'appelle</span><input type="text" id="oUser" placeholder="Monsieur"></label>
@@ -218,6 +218,7 @@ const saveSettings = () => localStorage.setItem('atlas-settings', JSON.stringify
 if (S.apiKey && !/^sk-ant-/.test(S.apiKey)) { if (!S.geminiKey) S.geminiKey = S.apiKey; S.apiKey = ''; saveSettings(); }
 const hasAI = () => !!(S.apiKey || S.geminiKey);
 const MODEL = 'claude-opus-5-5';
+const APP_VERSION = '5';
 const MUSIC_URL = 'https://debyfamille-cloud.github.io/Ma-music/';
 
 const $ = s => document.querySelector(s);
@@ -269,7 +270,7 @@ function updateStatus() {
 
 /* ---------- HUD animé (canvas) ---------- */
 const cv = $('#hud'), g = cv.getContext('2d');
-let W, H, DPR, level = 0, smooth = 0, scale = 0.6, partyUntil = 0, pfreq = null;
+let lastLblTop = 0, W, H, DPR, level = 0, smooth = 0, scale = 0.6, partyUntil = 0, pfreq = null;
 function resize() { DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; g.setTransform(DPR, 0, 0, DPR, 0, 0); }
 addEventListener('resize', resize); resize();
 let freq = null;
@@ -345,6 +346,8 @@ function draw(now) {
   // nom
   g.fillStyle = `rgba(${col},${0.9 * a})`; g.font = `300 ${Math.max(12, R * 0.09)}px ui-monospace, Consolas, monospace`;
   g.textAlign = 'center'; g.fillText(S.name.toUpperCase().split('').join(' '), cx, cy + R * 1.38);
+  const lblTop = Math.round(cy + R * 1.38 + 16);
+  if (lblTop !== lastLblTop) { lastLblTop = lblTop; $('#stateLabel').style.top = lblTop + 'px'; $('#interim').style.top = (lblTop + 24) + 'px'; }
 }
 requestAnimationFrame(draw);
 
@@ -1427,7 +1430,7 @@ async function command(raw, fromAI) {
   }
   if (/\b(coupe|eteins|arrete|desactive|ferme)\b.*\b(camera|surveillance|observation)\b/.test(n)) { stopCam(); return say('Caméra coupée.'); }
 
-  if ((m = n0.match(/(?:ou (?:est|sont|se trouve|se trouvent|ai je (?:mis|pose|laisse|range)|j'ai (?:mis|pose|laisse|range))|tu te souviens ou (?:j'ai (?:mis|pose|laisse|range)|est|sont)?|retrouve(?: moi)?|j'ai perdu|tu as vu)\s+(.+)/))) {
+  if ((m = n0.match(/(?:ou (?:est|sont|etait|etaient|etais|etai|se trouve|se trouvent|se trouvait|ai je (?:mis|pose|laisse|range)|j'ai (?:mis|pose|laisse|range)|j'avais (?:mis|pose|laisse|range))|t'as vu|tu te souviens ou (?:j'ai (?:mis|pose|laisse|range)|est|sont)?|retrouve(?: moi)?|j'ai perdu|tu as vu)\s+(.+)/))) {
     const start = n0.indexOf(m[1]);
     let obj = low0.slice(start, start + m[1].length)
       .replace(/\b(la derniere fois|la dernière fois|en dernier|aujourd'hui|tout a l'heure|tout à l'heure|s'il te plait|s'il te plaît|stp)\b.*$/, '').trim();
@@ -1542,6 +1545,8 @@ $('#oSave').onclick = async () => {
 
 /* ---------- Démarrage ---------- */
 document.title = S.name; $('#startName').textContent = S.name.toUpperCase();
+$('#verTag').textContent = 'v' + APP_VERSION;
+$('#goBtn').insertAdjacentHTML('afterend', `<p style="font-size:11px;margin-top:10px">Version ${APP_VERSION}</p>`);
 if (!SR) S.handsFree = false;
 $('#goBtn').onclick = async () => {
   $('#start').remove();
@@ -1561,7 +1566,11 @@ $('#goBtn').onclick = async () => {
   try { db = await openDB(); frames = (await dbAll()).sort((a, b) => a.t - b.t); await prune(); }
   catch { addLog('atlas', 'La mémoire locale est indisponible (navigation privée ?). La caméra ne pourra rien garder.'); }
   updateStatus(); setMode('boot');
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
+  if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloaded && document.getElementById('start')) { reloaded = true; location.reload(); } });
+  }
   $('#stateLabel').textContent = '';
 })();
 </script>
