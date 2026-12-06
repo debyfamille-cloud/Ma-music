@@ -1,0 +1,70 @@
+name: Jeu iPhone Zombloc
+
+on:
+  push:
+    branches: [main]
+    paths: ['jeu/**', 'zombloc-ios/**', '.github/workflows/zombloc-ios.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Outils
+        run: brew install xcodegen
+
+      - name: Copier le jeu dans l'appli
+        run: cp jeu/index.html zombloc-ios/Zombloc/index.html
+
+      - name: Générer le projet Xcode
+        working-directory: zombloc-ios
+        run: xcodegen generate
+
+      - name: "Compiler (sans signature, AltStore ou Sideloadly signent avec ton compte Apple)"
+        working-directory: zombloc-ios
+        run: |
+          set -o pipefail
+          xcodebuild -project Zombloc.xcodeproj -scheme Zombloc -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build 2>&1 | tee build.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
+          grep -q "BUILD SUCCEEDED" build.log
+
+      - name: Erreurs de compilation
+        if: failure()
+        working-directory: zombloc-ios
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          grep -E "error:" build.log | sed 's/^/::error::/' | head -30 || true
+          grep -E "error:|warning:" build.log | head -200 > erreurs.txt || true
+          tail -n 120 build.log >> erreurs.txt || true
+          gh release delete zombloc-ios-erreurs --yes --cleanup-tag || true
+          gh release create zombloc-ios-erreurs erreurs.txt --title "Zombloc iPhone : erreurs de compilation" --notes "Journal de la dernière compilation ratée." --prerelease
+
+      - name: Fabriquer le fichier .ipa
+        working-directory: zombloc-ios
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/Zombloc.app Payload/
+          zip -qr Zombloc.ipa Payload
+          ls -la Zombloc.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Zombloc-ipa
+          path: zombloc-ios/Zombloc.ipa
+
+      - name: Publier le téléchargement
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete zombloc-ios-erreurs --yes --cleanup-tag || true
+          mkdir -p pc && cp jeu/index.html pc/Zombloc.html && (cd pc && zip -q ../Zombloc-PC.zip Zombloc.html)
+          gh release delete zombloc --yes --cleanup-tag || true
+          gh release create zombloc zombloc-ios/Zombloc.ipa Zombloc-PC.zip --title "Zombloc (iPhone et PC)" --latest=false \
+            --notes "Jeu Zombloc. iPhone : Zombloc.ipa avec Sideloadly. PC : Zombloc-PC.zip, décompresser puis double-cliquer sur Zombloc.html. Fabriqué le $(date -u '+%d/%m/%Y à %H:%M UTC')."
