@@ -57,6 +57,17 @@
   #groupTag { position: fixed; z-index: 7; top: calc(150px + env(safe-area-inset-top, 0)); left: 50%; transform: translateX(-50%); font-size: 11px; letter-spacing: .15em; color: var(--ok); border: 1px solid rgba(77,255,176,.5); border-radius: 20px; padding: 4px 12px; background: rgba(0,20,12,.7); white-space: nowrap; }
   #callBar button { border: 0; border-radius: 20px; background: var(--bad); color: #fff; padding: 7px 14px; font-size: 13px; cursor: pointer; }
   @keyframes in { from { opacity: 0; transform: translateY(6px); } }
+  #veil { position: fixed; inset: 0; z-index: 30; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; opacity: 0; pointer-events: none; transition: opacity 1.4s ease; }
+  #veil.on { opacity: 1; pointer-events: auto; }
+  #veil .vclock { font-size: 64px; font-weight: 200; color: rgba(63,208,255,.45); text-shadow: 0 0 18px rgba(63,208,255,.25); }
+  #veil .vhint { font-size: 12px; letter-spacing: .3em; text-transform: uppercase; color: rgba(63,208,255,.4); }
+  #veil .vorb { width: 14px; height: 14px; border-radius: 50%; background: var(--c); box-shadow: 0 0 18px var(--c); animation: breathe 3.2s ease-in-out infinite; }
+  #veil .vorb.off { background: #345; box-shadow: none; animation: none; }
+  @keyframes breathe { 50% { transform: scale(1.9); opacity: .35; } }
+  body.appear canvas#hud { animation: appear 1.1s cubic-bezier(.2,.9,.3,1.25); }
+  body.appear .corner, body.appear .bar, body.appear #log, body.appear #stateLabel { animation: fadeIn .9s ease; }
+  @keyframes appear { 0% { transform: scale(.2); opacity: 0; filter: brightness(3); } 60% { transform: scale(1.06); opacity: 1; filter: brightness(1.8); } 100% { transform: scale(1); filter: none; } }
+  @keyframes fadeIn { from { opacity: 0; } }
 
   .bar { position: fixed; z-index: 6; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom, 0));
     display: flex; gap: 8px; align-items: center; width: min(680px, calc(100vw - 24px)); }
@@ -128,6 +139,7 @@
 </head>
 <body>
 <canvas id="hud"></canvas>
+<div id="veil"><div id="vOrb" class="vorb"></div><div id="vClock" class="vclock mono"></div><div id="vHint" class="vhint"></div></div>
 
 <div class="corner tl"><div id="clock" class="mono">00:00</div><div id="date"></div></div>
 <div class="corner tr">
@@ -204,12 +216,15 @@
     <hr>
     <label class="chk"><input type="checkbox" id="oClap"> Réveil en tapant deux fois dans les mains</label>
     <label class="field"><span>Sensibilité du clap</span><input type="range" id="oClapSens" min="0" max="1" step="0.05"><small>Plus à droite = plus sensible.</small></label>
-    <label class="chk"><input type="checkbox" id="oHands"> Écoute en continu (PC — sinon appuie sur le micro)</label>
+    <label class="chk"><input type="checkbox" id="oHands"> Écoute en permanence : dis « Jarvis » à tout moment, sans toucher l'écran</label>
+    <label class="chk"><input type="checkbox" id="oStandby"> Écran de veille : l'écran reste allumé en noir, et Jarvis apparaît quand tu dis son nom</label>
     <label class="field"><span>Reconnaissance de ta voix</span><select id="oStt"><option value="browser">Navigateur (rapide, gratuite)</option><option value="gemini">IA : Groq Whisper ou Gemini (comprend mieux, plus stable sur iPhone)</option></select>
       <small>Si je comprends mal ou si le micro se coupe souvent, choisis Gemini.</small></label>
     <label class="field"><span>Attendre la fin de ta phrase : <b id="oSilV"></b></span><input type="range" id="oSilence" min="0.8" max="4" step="0.2"><small>Plus à droite = je te laisse plus de temps avant de couper (si je te coupe au milieu des phrases).</small></label>
     <label class="chk"><input type="checkbox" id="oFollow"> Mode conversation : après ma réponse, je réécoute tout seul quelques secondes</label>
     <div class="row"><button class="sbtn" id="oMicTest">🎤 Tester le micro</button></div>
+    <hr>
+    <label class="field"><span>📚 Mon emploi du temps</span><textarea id="oEdt" rows="5" placeholder="Lundi : maths, français, sport&#10;Mardi : anglais, histoire, SVT" style="width:100%;font:inherit;color:inherit;background:rgba(0,0,0,.35);border:1px solid rgba(63,208,255,.35);border-radius:8px;padding:8px"></textarea><small>Une ligne par jour. Ensuite demande « j'ai quoi demain ? ». Tu peux aussi dire « le lundi j'ai maths, français et sport ».</small></label>
     <div id="oMicResult" style="margin:-8px 0 14px;color:#fff;font-size:13px"></div>
     <hr>
     <label class="field"><span>Caméra</span><select id="oFacing"><option value="user">Avant / webcam</option><option value="environment">Arrière (téléphone)</option></select></label>
@@ -256,7 +271,7 @@ const isMobile = isIOS || /Android|Mobi/i.test(navigator.userAgent);
 const DEFAULTS = {
   name: 'JARVIS', user: 'Monsieur', voice: '', clap: !isMobile, clapSens: 0.5, handsFree: !isMobile,
   facing: isMobile ? 'environment' : 'user', interval: 5, hours: 24, camAuto: false, apiKey: '', geminiKey: '', realVoice: true, gVoice: 'Charon', fx: true, vol: 1, rate: 1.03, spClient: '',
-  groqKey: '', cVoices: { claude: 'Sulafat', gemini: 'Kore', groq: 'Fenrir' }, realEco: false, stt: 'browser', silence: 1.6, followUp: true
+  groqKey: '', cVoices: { claude: 'Sulafat', gemini: 'Kore', groq: 'Fenrir' }, realEco: false, stt: 'browser', silence: 1.6, followUp: true, standby: true
 };
 let S = Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem('atlas-settings') || '{}'));
 const saveSettings = () => localStorage.setItem('atlas-settings', JSON.stringify(S));
@@ -265,7 +280,7 @@ if (S.apiKey && !/^sk-ant-/.test(S.apiKey)) { if (!S.geminiKey) S.geminiKey = S.
 const hasAI = () => !!(S.apiKey || S.geminiKey || S.groqKey);
 const sttKey = () => !!(S.groqKey || S.geminiKey);
 const MODEL = 'claude-opus-5-5';
-const APP_VERSION = '18';
+const APP_VERSION = '19';
 const MUSIC_URL = 'https://debyfamille-cloud.github.io/Ma-music/';
 
 const $ = s => document.querySelector(s);
@@ -280,7 +295,7 @@ const noAcc = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
 const wakeWord = () => noAcc(clean(S.name)).replace(/[^a-z0-9 ]/g, '');
 
 /* ---------- Affichage ---------- */
-let mode = 'boot', awake = false, lastActivity = Date.now();
+let mode = 'boot', awake = false, lastActivity = Date.now(), veilT = 0;
 const LABELS = {
   boot: 'Initialisation…',
   sleep: () => S.clap ? `En veille — tape deux fois dans tes mains ou dis « ${S.name} »` : (S.handsFree ? `En veille — dis « ${S.name} »` : 'Appuie sur le micro pour parler'),
@@ -288,6 +303,7 @@ const LABELS = {
 };
 function setMode(m) {
   mode = m;
+  if (m === 'sleep') { clearTimeout(veilT); veilT = setTimeout(showVeil, 6000); } else if (m !== 'boot') hideVeil();
   try { musicDuck(m === 'speak' || (m === 'listen' && !S.handsFree)); } catch {}
   const l = LABELS[m]; $('#stateLabel').textContent = typeof l === 'function' ? l() : l;
   $('#micBtn').classList.toggle('listening', m === 'listen' && !S.handsFree);
@@ -1193,10 +1209,11 @@ async function ai(messages, system, maxTokens) {
   if (S.apiKey) return claude(messages, system, maxTokens);
   throw err || new Error('Aucune clé d\'IA.');
 }
-const SYSTEM = () => `Tu es ${S.name}, l'assistant vocal personnel de l'utilisateur, façon majordome IA futuriste : poli, efficace, une pointe d'humour. Tu appelles l'utilisateur « ${S.user} ». Tu réponds en français, en 1 à 3 phrases courtes faites pour être lues à voix haute : pas de listes, pas de markdown, pas d'émojis, pas d'abréviations. Date et heure actuelles : ${new Date().toLocaleString('fr-FR')}.${nowPlayingCtx()}${typeof groupMode !== 'undefined' && groupMode ? ' Mode groupe : plusieurs personnes (des amis ou camarades de classe, des ados) te parlent en même temps ; sois sympa et bienveillant, et ne demande jamais d\'informations personnelles.' : ''}`;
+const JARVIS_CAN = 'répondre à la voix, se réveiller quand on dit son nom ou qu\'on tape dans les mains, minuteurs, chrono, rappels et réveils, notes, liste de courses, météo, calculs, Wikipédia, mémoire caméra (retrouver où on a posé un objet), décrire ce que voit la caméra, musique (sa bibliothèque Ma Musique, Spotify, YouTube), ouvrir des applis et ses autres projets, lampe torche, blagues, appels vocaux avec Gemini, Groq et Claude (aussi à plusieurs), mode groupe en haut-parleur pour ses potes, aide aux devoirs en photo, emploi du temps et contrôles, révisions, jeux (quiz, qui suis-je, action ou vérité, devinettes, vrai ou faux), traduction';
+const SYSTEM = () => `Tu es ${S.name}, l'assistant vocal personnel de l'utilisateur, façon majordome IA futuriste : poli, efficace, une pointe d'humour. Tu appelles l'utilisateur « ${S.user} ». Tu réponds en français, en 1 à 3 phrases courtes faites pour être lues à voix haute : pas de listes, pas de markdown, pas d'émojis, pas d'abréviations. Date et heure actuelles : ${new Date().toLocaleString('fr-FR')}.${nowPlayingCtx()}${typeof groupMode !== 'undefined' && groupMode ? ' Mode groupe : plusieurs personnes (des amis ou camarades de classe, des ados) te parlent en même temps ; sois sympa et bienveillant, et ne demande jamais d\'informations personnelles.' : ''} Tu es une appli web faite maison, et tu sais faire : ${JARVIS_CAN}. Si on te demande des idées d\'amélioration, propose des choses réalistes pour une appli web sur téléphone.${typeof gameSys === 'function' ? gameSys() : ''}${typeof tutorUntil !== 'undefined' && tutorUntil > Date.now() ? TUTOR : ''}`;
 const ROUTER = `
 Tu pilotes aussi une application. Si la demande de l'utilisateur correspond clairement à l'une de ces actions, réponds UNIQUEMENT par « CMD: » suivi de la commande, sans rien d'autre (adapte les valeurs entre crochets) :
-quelle heure est-il | quel jour on est | minuteur de [durée] | annule le minuteur | lance le chrono | arrête le chrono | rappelle-moi de [chose] à [heure]h[minutes] | rappelle-moi dans [durée] de [chose] | réveille-moi à [heure]h[minutes] | mes rappels | note que [texte] | lis mes notes | ajoute [articles] à la liste | ma liste de courses | enlève [article] de la liste | météo | météo demain | briefing | active la caméra | coupe la caméra | où sont mes [objet] | montre-moi ce qui s'est passé à [heure]h | qu'est-ce que tu vois | mets de la musique | joue [titre ou artiste] | mets [titre ou artiste] sur spotify | mets [titre ou artiste] sur youtube | c'est quoi cette musique | pause la musique | reprends la musique | chanson suivante | chanson précédente | monte la musique | baisse la musique | ouvre ma musique | connecte spotify | mode fête | mode groupe | envoie ça au groupe | appelle claude | appelle gemini | appelle groq | appelle gemini et groq | ouvre [nom d'une appli] | mes projets | ouvre wikirésumé | ouvre le créateur de sonneries | ouvre la bibliothèque des poètes | ouvre les réglages | ferme | change de voix | voix d'homme | voix de femme | parle plus fort | parle moins fort | parle plus vite | parle plus lentement | appelle-moi [nom] | allume la lampe | batterie | raconte une blague | pile ou face | dors
+quelle heure est-il | quel jour on est | minuteur de [durée] | annule le minuteur | lance le chrono | arrête le chrono | rappelle-moi de [chose] à [heure]h[minutes] | rappelle-moi dans [durée] de [chose] | réveille-moi à [heure]h[minutes] | mes rappels | note que [texte] | lis mes notes | ajoute [articles] à la liste | ma liste de courses | enlève [article] de la liste | météo | météo demain | briefing | active la caméra | coupe la caméra | où sont mes [objet] | montre-moi ce qui s'est passé à [heure]h | qu'est-ce que tu vois | mets de la musique | joue [titre ou artiste] | mets [titre ou artiste] sur spotify | mets [titre ou artiste] sur youtube | c'est quoi cette musique | pause la musique | reprends la musique | chanson suivante | chanson précédente | monte la musique | baisse la musique | ouvre ma musique | connecte spotify | mode fête | mode groupe | envoie ça au groupe | aide-moi pour mon exercice | j'ai un contrôle de [matière] [jour] | j'ai quoi demain | mes contrôles | le [jour] j'ai [cours] | interroge-moi sur [sujet] | lance un quiz sur [thème] | on joue à qui suis-je | action ou vérité | des devinettes | vrai ou faux | arrête le jeu | traduis en [langue] [texte] | écoute en permanence | appelle claude | appelle gemini | appelle groq | appelle gemini et groq | ouvre [nom d'une appli] | mes projets | ouvre wikirésumé | ouvre le créateur de sonneries | ouvre la bibliothèque des poètes | ouvre les réglages | ferme | change de voix | voix d'homme | voix de femme | parle plus fort | parle moins fort | parle plus vite | parle plus lentement | appelle-moi [nom] | allume la lampe | batterie | raconte une blague | pile ou face | dors
 Pour toute autre demande (question, discussion, conseil), réponds normalement.`;
 const blobB64 = b => new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result.split(',')[1]); fr.readAsDataURL(b); });
 
@@ -1210,7 +1227,7 @@ async function aiChat(text, withImage, fromAI) {
     if (/musique|chanson|\bson\b|titre|artiste|chant|ecout|album|rappeur|groupe|morceau|parole|clip/.test(noAcc(text.toLowerCase())))
       await Promise.race([whatsPlaying().catch(() => {}), new Promise(r => setTimeout(r, 1500))]);
     const msgs = [...chatHist.slice(-12), { role: 'user', parts }];
-    let reply = await ai(msgs, SYSTEM() + (withImage || fromAI ? '' : ROUTER), 1500);
+    let reply = await ai(msgs, SYSTEM() + (withImage || fromAI || game ? '' : ROUTER), 1500);
     const cm = reply.match(/^\s*CMD\s*:\s*(.+)$/im);
     if (cm && !fromAI) { setMode(awake ? 'idle' : 'sleep'); return command(cm[1].trim(), true); }
     reply = reply.replace(/^\s*CMD\s*:.*$/gim, '').trim();
@@ -1694,11 +1711,11 @@ async function uiCommands(raw, low, n) {
     const up = /plus sensible/.test(n);
     return setAndSay(() => { S.clapSens = Math.max(0, Math.min(1, S.clapSens + (up ? 0.15 : -0.15))); }, up ? 'Je serai plus sensible aux claps.' : 'Je serai moins sensible aux claps.');
   }
-  if (/\becoute?r? en (continu|permanence)\b|\bmains libres\b/.test(n)) {
+  if (/\becoute?r? (en (continu|permanence)|tout le temps|toujours)\b|\bmains libres\b|\breste a l'ecoute\b/.test(n)) {
     if (!SR) return say('Ce navigateur ne gère pas l\'écoute vocale.'), true;
     const on = !/\b(desactive|arrete|coupe|stop|plus)\b/.test(n);
     if (on && !S.handsFree) startContinuous(); else if (!on && S.handsFree) stopContinuous();
-    return setAndSay(() => { S.handsFree = on; }, on ? `Écoute continue activée. Dis « ${S.name} » pour m'appeler.` : 'Écoute continue désactivée. Appuie sur le micro pour me parler.');
+    return setAndSay(() => { S.handsFree = on; if (on) S.standby = true; keepAwake(); }, on ? `J'écoute en permanence. Dis « ${S.name} » quand tu veux, et j'apparais. Laisse la page ouverte, de préférence branché sur le chargeur.` : 'Écoute permanente désactivée. Appuie sur le micro pour me parler.');
   }
   if (/\bcamera (arriere|de derriere|du dos)\b/.test(n) || /\bcamera (avant|de devant|selfie|frontale)\b/.test(n)) {
     const f = /arriere|derriere|dos/.test(n) ? 'environment' : 'user';
@@ -1760,7 +1777,7 @@ function parseWhen(n) {
   return null;
 }
 function helpText() {
-  return `Je sais faire beaucoup de choses : l'heure, la météo, les minuteurs, le chrono, les rappels et le réveil, les notes, la liste de courses, les calculs, la caméra et la recherche d'objets, la musique, YouTube, Wikipédia, les blagues, pile ou face, et le mode fête. La liste complète est affichée à l'écran.`;
+  return `Je sais faire beaucoup de choses : l'heure, la météo, les minuteurs, le chrono, les rappels et le réveil, les notes, la liste de courses, les calculs, la caméra et la recherche d'objets, la musique, YouTube, Wikipédia, les blagues, pile ou face, le mode fête, l'aide aux devoirs, l'emploi du temps, les révisions, des jeux et la traduction. La liste complète est affichée à l'écran.`;
 }
 const HELP_HTML = `<b>Commandes</b><br>
 ⏰ « Quelle heure ? » · « Minuteur de 10 minutes » · « Annule le minuteur » · « Lance le chrono » / « Arrête le chrono »<br>
@@ -1781,6 +1798,11 @@ const HELP_HTML = `<b>Commandes</b><br>
 🎙 « Change de voix » · « Voix d'homme / de femme » · « Désactive l'effet » · « Appelle-moi Boss » · « Change ton nom en Jarvis »<br>
 🖥 « Ouvre les réglages » · « Ferme » · Dans la mémoire : « Recule de 10 minutes », « Va à 15h », « Lecture », « Pause », « Image suivante »<br>
 ⚙ « Active / désactive le clap » · « Plus sensible » · « Écoute en continu » · « Caméra arrière » · « Une photo toutes les 3 secondes » · « Efface la mémoire »<br>
+📚 « Aide-moi pour mon exercice » (photo) · « J'ai un contrôle de maths jeudi » · « J'ai quoi demain ? » · « Mes contrôles » · « Le lundi j'ai maths, français et sport »<br>
+🧠 « Interroge-moi sur la Révolution française » · « Interroge-moi sur cette leçon » (photo)<br>
+🎲 « Lance un quiz sur le foot » · « On joue à qui suis-je » · « Action ou vérité » · « Des devinettes » · « Vrai ou faux » · « Arrête le jeu »<br>
+🌍 « Traduis en anglais j'ai faim » · « Comment on dit bonjour en japonais »<br>
+👂 « Écoute en permanence » : dis mon nom à tout moment, j'apparais sur l'écran<br>
 🤖 Avec la clé IA : pose n'importe quelle question.`;
 
 async function command(raw, fromAI) {
@@ -1801,6 +1823,7 @@ async function command(raw, fromAI) {
   }
   if (inCall && !fromAI) return callInput(raw, n);
   if (new RegExp(`\\b(appelle|appeler|appel|appele|telephone a|passe moi|mets moi en relation avec|je veux parler a|contacte|sonne)\\b.*\\b(${CALL_WORD})\\b|^(${CALL_WORD})$`).test(n)) return startCall(namesIn(n));
+  if (await schoolCommands(raw, low, n)) return;
   if (await uiCommands(raw, low, n)) return;
   if (await musicCommands(raw, low, n, low0)) return;
   if (/^(dors|veille|mets toi en veille|au revoir|bonne nuit|c'est tout|repose toi|a plus|a plus tard)\b/.test(n)) return goSleep();
@@ -1858,6 +1881,268 @@ async function command(raw, fromAI) {
   return aiChat(raw, false);
 }
 
+/* ---------- École : devoirs en photo, emploi du temps, contrôles, révisions, jeux, traduction ---------- */
+const DAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+const MONTHS = ['janvier', 'fevrier', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aout', 'septembre', 'octobre', 'novembre', 'decembre'];
+if (!D.edt) D.edt = {};
+if (!D.events) D.events = [];
+let game = null, tutorUntil = 0, lastTr = null;
+const DAY_RE = new RegExp(`\\b(?:pour |le |ce |cette |d'ici )?(?:apres demain|demain|aujourd'hui|ce soir|ce matin|(?:${DAYS.join('|')})(?: prochain| d'apres)?|la semaine prochaine|\\d{1,2}(?: (?:${MONTHS.join('|')}))?)\\b`, 'g');
+function dayAt(offset) { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + offset); return d.getTime(); }
+// « demain », « jeudi », « le 12 décembre » → début du jour ; allowToday : « j'ai quoi lundi » un lundi = aujourd'hui
+function parseDay(n, allowToday) {
+  if (/\bapres demain\b/.test(n)) return dayAt(2);
+  if (/\bdemain\b/.test(n)) return dayAt(1);
+  if (/\b(aujourd'hui|ce soir|ce matin|ce midi)\b/.test(n)) return dayAt(0);
+  let m = n.match(new RegExp(`\\b(${DAYS.join('|')})\\b( prochain)?`));
+  if (m) {
+    let k = (DAYS.indexOf(m[1]) - new Date().getDay() + 7) % 7;
+    if (k === 0 && (!allowToday || m[2])) k = 7;
+    return dayAt(k);
+  }
+  m = n.match(new RegExp(`\\b(?:le |pour le )(\\d{1,2})(?: (${MONTHS.join('|')}))?\\b`));
+  if (m && +m[1] >= 1 && +m[1] <= 31) {
+    const now = new Date(), d = new Date(now.getFullYear(), m[2] ? MONTHS.indexOf(m[2]) : now.getMonth(), +m[1]);
+    if (d.getTime() < dayAt(0)) m[2] ? d.setFullYear(d.getFullYear() + 1) : d.setMonth(d.getMonth() + 1);
+    return d.getTime();
+  }
+  if (/\bla semaine prochaine\b/.test(n)) return dayAt(7);
+  return null;
+}
+const dayName = t => { const k = Math.round((t - dayAt(0)) / 864e5); return k === 0 ? "aujourd'hui" : k === 1 ? 'demain' : new Date(t).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }); };
+const EVT_RE = /\b(controles?|interros?|interrogations?|evaluations?|evals?|ds|devoirs? surveilles?|devoirs? sur table|exposes?|oral|oraux|tests?|dm|devoirs? maisons?|devoirs? a rendre|devoirs?|brevet blanc|bac blanc|partiels?|dictees?|examens?|exams?)\b/;
+function edtLines() { return DAYS.slice(1).concat('dimanche').filter((d, i, a) => a.indexOf(d) === i).filter(d => D.edt[d]).map(d => `${cap(d)} : ${D.edt[d]}`).join('\n'); }
+function setEdtFromText(txt) {
+  D.edt = {};
+  for (const line of txt.split('\n')) {
+    const m = noAcc(line.trim().toLowerCase()).match(new RegExp(`^(${DAYS.join('|')})s?\\s*[:\\-–]\\s*`));
+    if (m) D.edt[m[1]] = line.trim().slice(m[0].length).trim();
+  }
+  saveData();
+}
+function dayProgram(t) {
+  const dn = DAYS[new Date(t).getDay()], cours = D.edt[dn];
+  const ev = D.events.filter(e => e.t === t).map(e => e.text);
+  const parts = [];
+  if (cours) parts.push(`tu as ${cours}`);
+  if (ev.length) parts.push(`${cours ? 'et ' : 'tu as '}${listFr(ev)}`);
+  return { cours, ev, text: parts.join(', ') };
+}
+async function schoolCommands(raw, low, n) {
+  let m;
+  // ---- Emploi du temps ----
+  if ((m = low.match(new RegExp(`^(?:mon emploi du temps (?:du |le |de )?|le |les )?(${DAYS.join('|')})s?,?\\s+(?:c'est|j'ai|j ai|on a|il y a)\\s+(.+)`))) && !/\b(quoi|quel|quels|quelle|qu'est)\b/.test(n) && !EVT_RE.test(n)) {
+    const d = noAcc(m[1]), rm = raw.match(/(?:c'est|c’est|j'ai|j’ai|j ai|on a|il y a)\s+(.+)$/i);
+    D.edt[d] = (rm ? rm[1] : m[2]).replace(/\s+et\s+/g, ', ').replace(/[.!?\s]+$/, '').trim(); saveData();
+    return say(`C'est noté : le ${d}, tu as ${D.edt[d]}.`), true;
+  }
+  if (/\b(efface|supprime|vide)\b.*\bemploi du temps\b/.test(n)) { D.edt = {}; saveData(); return say('Emploi du temps effacé.'), true; }
+  // ---- Contrôles, devoirs, exposés… ----
+  if (EVT_RE.test(n) && /\b(supprime|annule|enleve|efface|oublie|retire)\b/.test(n)) {
+    const words = n.replace(EVT_RE, ' ').split(' ').filter(w => w.length > 3 && !/^(supprime|annule|enleve|efface|oublie|retire|pour)$/.test(w));
+    const before = D.events.length;
+    D.events = D.events.filter(e => { const t = noAcc(e.text.toLowerCase()); return words.length && !words.every(w => t.includes(w)); });
+    saveData();
+    return say(before > D.events.length ? 'C\'est supprimé.' : 'Je ne trouve pas ce contrôle dans ma liste.'), true;
+  }
+  if (/\b(fini|finis|termine|j'ai fini) (les |mes )?devoirs\b/.test(n) && tutorUntil) { tutorUntil = 0; return say(`Bravo pour le travail, ${S.user} !`), true; }
+  if (/\b(mes|les) (controles|evaluations|interros|devoirs|exposes|examens)\b|\bqu'est ce que j'ai a reviser\b|\bj'ai quoi a reviser\b/.test(n) && !/\b(j'ai un|j'ai une|rappelle|reveille|fini|finis|termine|faire|fais|fait|aide|explique|corrige|supprime|efface)\b/.test(n)) {
+    const up = D.events.filter(e => e.t >= dayAt(0)).sort((a, b) => a.t - b.t);
+    if (!up.length) return say('Je n\'ai aucun contrôle noté. Dis-moi par exemple : j\'ai un contrôle de maths jeudi.'), true;
+    return say(`Tu as : ${listFr(up.slice(0, 6).map(e => `${e.text} ${dayName(e.t)}`))}.`), true;
+  }
+  if (EVT_RE.test(n) && /\b(j'ai|j ai|on a|il y a|y a|note|ajoute)\b/.test(n) && !/\b(quoi|quand|est ce qu|combien|aide|explique|corrige|rappelle|reveille|minuteur|fini|finis|termine|commence|fait|fais|faire)\b/.test(n)) {
+    const t = parseDay(n, false);
+    if (t == null) return say('Pour quel jour ? Dis par exemple : j\'ai un contrôle de maths jeudi.'), true;
+    const i = n.search(EVT_RE);
+    let masked = low; for (const mm of n.matchAll(DAY_RE)) masked = masked.slice(0, mm.index) + ' '.repeat(mm[0].length) + masked.slice(mm.index + mm[0].length);
+    let text = masked.slice(i).replace(/\s+/g, ' ').trim().replace(/\s+(pour|le|de|en|du|la)$/, '').trim();
+    D.events.push({ t, text }); D.events.sort((a, b) => a.t - b.t); saveData();
+    const r = t - 864e5 + 18 * 36e5;    // rappel la veille à 18h
+    if (r > Date.now()) { D.reminders.push({ t: r, text: `demain tu as ${text}, pense à réviser` }); D.reminders.sort((a, b) => a.t - b.t); saveData(); }
+    return say(`C'est noté : ${text} ${dayName(t)}.${r > Date.now() ? ' Je te le rappellerai la veille à 18 heures.' : ''}`), true;
+  }
+  if (/\b(j'ai quoi|j ai quoi|qu'est ce que j'ai|on a quoi|j'ai cours|j ai cours|mon programme|mon emploi du temps|mes cours|il y a quoi)\b/.test(n) && !/\b(a reviser|ecoute|musique|a faire comme)\b/.test(n)) {
+    let t = parseDay(n, true);
+    if (t == null) t = new Date().getHours() >= 17 ? dayAt(1) : dayAt(0);
+    const p = dayProgram(t), when = dayName(t);
+    if (!p.cours && !p.ev.length) {
+      const empty = !Object.keys(D.edt).length;
+      return say(empty ? `Je ne connais pas encore ton emploi du temps. Dis-moi par exemple : le lundi j'ai maths, français et sport. Ou remplis-le dans les réglages.` : `Rien de noté pour ${when}.`), true;
+    }
+    const tip = Math.round((t - dayAt(0)) / 864e5) === 1 ? (p.ev.length ? ` Pense à réviser et à préparer ton sac ce soir.` : ' Pense à préparer ton sac ce soir.') : '';
+    return say(`${cap(when)}, ${p.text}.${tip}`), true;
+  }
+  // ---- Aide aux devoirs (photo) ----
+  if (/\b(aide moi|aide|aides|explique moi|explique|corrige|resous|resoudre|comment on fait|comment je fais|j'arrive pas|j y arrive pas|je comprends pas|je comprend pas)\b.*\b(exercices?|exos?|devoirs?|consignes?)\b|\b(aide aux devoirs|mode devoirs?|regarde mon exercice|scanne mon exercice)\b/.test(n))
+    return homework(raw), true;
+  // ---- Révisions ----
+  if ((m = n.match(/\b(?:interroge moi|interroge nous|fais moi reviser|fais nous reviser|revise avec moi|revisons|aide moi a reviser|on revise|je veux reviser|mode revision)\b\s*(?:sur |en |de )?(.*)$/))) return revision(low.slice(m.index + m[0].length - m[1].length)), true;
+  // ---- Jeux ----
+  if (game && /\b(arrete|arreter|stop|fin|finir|termine|terminer|on arrete|quitte)\b.*\b(jeu|quiz|partie|revision|revisions|jouer)\b|^(fin du jeu|stop le jeu)$/.test(n)) {
+    const g = game; game = null;
+    if (inCall) conf.push({ who: 'jarvis', text: `(Le jeu « ${g.name} » est terminé.)` });
+    return say(`Fin ${g.id === 'revision' ? 'de la révision' : 'du jeu'}. Bien joué tout le monde !`), true;
+  }
+  const g = findGame(n, low);
+  if (g && !(game && game.id === g.id && !/\b(nouveau|nouvelle|encore|relance|recommence|autre)\b/.test(n))) return startGame(g), true;
+  // ---- Traduction ----
+  if ((m = low.match(/^(?:traduis|traduit|traduire|tu peux traduire|peux tu traduire|tu peux me traduire)(?: moi)?(?: en ([a-zàâçéèêëîïôûùüÿœ]+))?\s*:?\s+(.+?)(?: en ([a-zàâçéèêëîïôûùüÿœ]+))?$/))) {
+    let lang = m[1] || m[3], text = m[2];
+    if (m[1] && !LANGS[noAcc(m[1])]) { text = `en ${m[1]} ${text}`; lang = m[3]; }
+    if (m[3] && !LANGS[noAcc(m[3])]) { text = `${text} en ${m[3]}`; lang = m[1] && LANGS[noAcc(m[1])] ? m[1] : null; }
+    return translate(text, lang || 'anglais'), true;
+  }
+  if ((m = low.match(/^comment (?:on dit|dit on|dire|tu dis|ça se dit|ca se dit|se dit|je dis)\s+(.+?)\s+en ([a-zàâçéèêëîïôûùüÿœ]+)$/)) && LANGS[noAcc(m[2])]) return translate(m[1], m[2]), true;
+  return false;
+}
+
+// ---- Photo : bouton (sur iPhone, ouvrir l'appareil photo demande un appui) ----
+function askPhoto(label) {
+  return new Promise(res => {
+    const id = 'ph' + Date.now();
+    addLog('atlas', `<label class="sbtn" style="display:inline-block;margin-top:4px">📸 ${esc(label)}<input type="file" accept="image/*" id="${id}" style="display:none"></label> <button class="sbtn" id="${id}x">Annuler</button>`, true);
+    const inp = document.getElementById(id);
+    inp.onchange = () => { inp.closest('.msg')?.remove(); res(inp.files[0] || null); };
+    document.getElementById(id + 'x').onclick = e => { e.target.closest('.msg')?.remove(); res(null); };
+  });
+}
+async function fileJPEG(f, max = 1400) {
+  const url = URL.createObjectURL(f), img = new Image(); img.src = url;
+  await img.decode();
+  const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+  c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+  return new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
+}
+async function getPhoto(label, intro) {
+  if (camStream && video.videoWidth) { await say('Montre-le bien à la caméra… je prends la photo.'); await new Promise(r => setTimeout(r, 1200)); return grabJPEG(1400, 0.85); }
+  say(intro, true);
+  const f = await askPhoto(label); if (!f) return null;
+  try { return await fileJPEG(f); } catch { return f; }
+}
+const TUTOR = ' Mode aide aux devoirs : tu es un prof particulier patient et encourageant pour un collégien ou lycéen. Ne donne pas directement la réponse finale : dis en une phrase de quoi parle l\'exercice, explique la méthode étape par étape avec des mots simples, fais faire la première étape ou donne un indice, puis demande à l\'élève d\'essayer. Si l\'élève propose une réponse, vérifie-la et explique gentiment l\'erreur. Tu peux aller jusqu\'à 6 phrases. Pas de markdown, pas de LaTeX : écris les calculs simplement (x, +, =, au carré).';
+async function homework(raw) {
+  if (!hasAI()) return say('Pour l\'aide aux devoirs, il me faut une clé d\'IA (Gemini ou Groq). Ajoute-la dans les réglages.');
+  const blob = await getPhoto('Prendre l’exercice en photo', 'Prends ton exercice en photo avec le bouton : bien à plat, net et éclairé.');
+  if (!blob) return say('D\'accord, pas de photo. Tu peux aussi me dicter l\'exercice.');
+  setMode('think'); tutorUntil = Date.now() + 45 * 60e3;
+  try {
+    const q = raw.replace(/^.*?\b(exercices?|exos?|devoirs?)\b/i, '').trim();
+    const reply = await ai([{ role: 'user', parts: [{ img: await blobB64(blob) }, { text: `Voici mon exercice en photo. Aide-moi à le faire.${q ? ' ' + q : ''}` }] }], SYSTEM(), 1200);
+    chatHist.push({ role: 'user', parts: [{ text: `[photo de mon exercice] Aide-moi à le faire. ${q}` }] }, { role: 'assistant', parts: [{ text: reply }] });
+    lastAnswer = reply; await say(reply, true, true);
+    addLog('atlas', '<small>Réponds-moi ou pose ta question (« je comprends pas l\'étape 2 », « c\'est 12 ? »). Dis « j\'ai fini mes devoirs » quand c\'est bon.</small>', true);
+  } catch (e) { setMode(awake ? 'idle' : 'sleep'); say(e.message); }
+}
+
+// ---- Jeux et révisions ----
+const GAMES = [
+  { id: 'quiz', name: 'Quiz', re: /\bquiz+\b/, rules: t => `Quiz de culture générale${t ? ` sur le thème « ${t} »` : ''}, niveau collège-lycée, varié et amusant. Pose UNE question à la fois (avec 3 propositions A, B, C si c'est utile), attends la réponse, dis si c'est juste avec une explication d'une phrase, compte les points de chaque joueur (par prénom s'ils le donnent), puis pose la question suivante. Toutes les 5 questions, annonce le score.` },
+  { id: 'quisuisje', name: 'Qui suis-je', re: /\bqui suis je\b|\bqui je suis\b|\bdevine qui\b|\bdevine le personnage\b/, rules: () => 'Qui suis-je : tu choisis en secret un personnage célèbre connu des ados (chanteur, sportif, personnage de film, de manga ou de jeu vidéo, personnage historique). Les joueurs posent des questions fermées ; tu réponds par oui ou non avec une petite phrase drôle. Tous les 5 essais, donne un indice. Ne révèle le personnage que s\'ils le trouvent ou abandonnent, puis propose d\'en refaire un.' },
+  { id: 'actionverite', name: 'Action ou vérité', re: /\baction (ou |v |)verite\b|\baction verite\b/, rules: () => 'Action ou vérité, version ados et sans danger : demande à un joueur « action ou vérité ? ». Les actions sont drôles, sans risque et faisables pendant un appel (imiter quelqu\'un de célèbre, chanter un refrain, parler avec un accent, faire une grimace…) : jamais dangereuses, jamais humiliantes, pas d\'argent, pas de photos ni de messages à envoyer. Les vérités sont légères (goûts, souvenirs drôles, rêves) : jamais sur des sujets intimes, sur le corps, les relations amoureuses ou des infos personnelles comme l\'adresse. Passe ensuite au joueur suivant.' },
+  { id: 'devinettes', name: 'Devinettes', re: /\bdevinettes?\b|\benigmes?\b/, rules: () => 'Devinettes et énigmes : pose une devinette ou une énigme de logique à la fois, adaptée aux ados. Attends les propositions, donne un indice si personne ne trouve après deux essais, puis révèle la réponse et passe à la suivante. Compte qui en trouve le plus.' },
+  { id: 'tusaisoupas', name: 'Vrai ou faux', re: /\bvrai ou faux\b/, rules: () => 'Vrai ou faux : annonce une affirmation surprenante (science, animaux, histoire, sport, jeux vidéo…), les joueurs disent vrai ou faux, puis tu donnes la réponse avec une explication courte et tu comptes les points.' },
+];
+function findGame(n, low) {
+  const want = /\b(lance|lancer|lances|on joue|jouons|joue|jouer|on fait|fais|fait|faire|commence|demarre|propose|un|une|des|nouveau|nouvelle|encore)\b/.test(n);
+  for (const g of GAMES) if (g.re.test(n) && (want || n.trim().split(' ').length <= 4)) {
+    const t = g.id === 'quiz' ? ((low.match(/\bquiz+\s+(?:sur|de|d'|en|du|des)\s*(.+)$/) || [])[1] || '').trim() : '';
+    return { id: g.id, name: g.name, rules: g.rules(t) };
+  }
+  return null;
+}
+const gameSys = () => game ? ` Jeu en cours : « ${game.name} ». Règles : ${game.rules} Joue vraiment le jeu, de façon dynamique et drôle, en 1 à 3 phrases à la fois. Si quelqu'un veut arrêter, dis qu'il suffit de dire « arrête le jeu ».` : '';
+async function gameTurn(prompt) {
+  if (inCall) { const host = callees[0]; return calleeTurn(host, `(${S.name} lance le jeu « ${game.name} » et c'est toi qui l'animes. ${prompt})`); }
+  return aiChat(prompt, false, true);
+}
+async function startGame(g) {
+  if (!hasAI()) return say('Pour jouer, il me faut une clé d\'IA (Gemini ou Groq). Ajoute-la dans les réglages.');
+  game = g;
+  if (inCall) conf.push({ who: 'jarvis', text: `On lance le jeu « ${g.name} » ! ${callees[0].name} anime.` });
+  await say(inCall ? `C'est parti pour ${g.name} ! ${callees[0].name}, à toi d'animer.` : `C'est parti pour ${g.name} !${groupMode ? ` Pour répondre, commencez par « ${S.name} ».` : ''}`);
+  return gameTurn('(Commence le jeu : explique la règle en une phrase et lance le premier tour.)');
+}
+async function revision(topic) {
+  if (!hasAI()) return say('Pour réviser, il me faut une clé d\'IA (Gemini ou Groq). Ajoute-la dans les réglages.');
+  topic = (topic || '').trim();
+  let lesson = '';
+  if (!topic || /\b(cette|ma|la|mon) (lecon|leçon|cours|fiche|page|chapitre)\b|\bphoto\b/.test(noAcc(topic))) {
+    const blob = await getPhoto('Prendre la leçon en photo', 'Prends ta leçon en photo avec le bouton, et je t\'interroge dessus. Tu peux aussi me dire le sujet, par exemple : interroge-moi sur la Révolution française.');
+    if (!blob) return;
+    setMode('think');
+    try { lesson = await ai([{ role: 'user', parts: [{ img: await blobB64(blob) }, { text: 'Recopie les notions importantes de cette leçon (définitions, dates, formules, mots clés) en 15 lignes maximum, en texte simple, sans markdown.' }] }], 'Tu extrais le contenu de leçons scolaires photographiées.', 900); }
+    catch (e) { setMode(awake ? 'idle' : 'sleep'); return say(e.message); }
+    topic = 'la leçon prise en photo';
+  }
+  game = { id: 'revision', name: 'Révision', rules: `Mode révision${groupMode || inCall ? ' en groupe' : ''} sur ${topic}.${lesson ? ` Contenu de la leçon : ${lesson}` : ''} Pose UNE question à la fois, de la plus facile à la plus difficile, attends la réponse, corrige avec bienveillance en expliquant en une ou deux phrases, et encourage. Après 6 questions, donne le score et dis ce qu'il faut revoir, puis propose de continuer.` };
+  await say(`Ok, on révise ${topic} ! Je te pose des questions, réponds à voix haute.`);
+  return gameTurn('(Commence la révision : pose la première question.)');
+}
+
+// ---- Traduction ----
+const LANGS = { anglais: 'en-US', espagnol: 'es-ES', allemand: 'de-DE', italien: 'it-IT', portugais: 'pt-PT', arabe: 'ar-SA', chinois: 'zh-CN', japonais: 'ja-JP', russe: 'ru-RU', neerlandais: 'nl-NL', turc: 'tr-TR', coreen: 'ko-KR', polonais: 'pl-PL', francais: 'fr-FR', grec: 'el-GR', hindi: 'hi-IN', roumain: 'ro-RO', ukrainien: 'uk-UA', suedois: 'sv-SE', latin: 'it-IT' };
+async function translate(text, lang) {
+  if (!hasAI()) return say('Pour traduire, il me faut une clé d\'IA (Gemini ou Groq). Ajoute-la dans les réglages.');
+  const code = LANGS[noAcc(lang)] || 'en-US';
+  setMode('think');
+  try {
+    const tr = (await ai([{ role: 'user', parts: [{ text: `Traduis en ${lang} : « ${text} »` }] }],
+      'Tu es un traducteur. Réponds uniquement par la traduction, naturelle et correcte, sans guillemets ni explication. Si la langue s\'écrit dans un autre alphabet, ajoute entre parenthèses la prononciation en lettres latines.', 300)).replace(/^["«»“”\s]+|["«»“”\s]+$/g, '').trim();
+    lastTr = { tr: tr.replace(/\s*\([^)]*\)\s*$/, ''), code }; lastAnswer = tr;
+    addLog('atlas', `🌍 <b>${esc(cap(lang))}</b> : <span style="font-size:17px;color:#fff">${esc(tr)}</span> <button class="sbtn" onclick="sayLang()">🔊 Réécouter</button>`, true);
+    await say(`En ${lang}, ça se dit :`, false);
+    await sayLang();
+  } catch (e) { setMode(awake ? 'idle' : 'sleep'); say(e.message); }
+}
+function sayLang() {
+  if (!lastTr) return;
+  return new Promise(res => {
+    try {
+      stopSpeaking();
+      const u = new SpeechSynthesisUtterance(lastTr.tr), base = lastTr.code.slice(0, 2);
+      u.lang = lastTr.code; u.rate = 0.9;
+      const vs = speechSynthesis.getVoices().filter(v => v.lang.replace('_', '-').toLowerCase().startsWith(base));
+      if (vs.length) u.voice = vs.find(v => v.lang.replace('_', '-') === lastTr.code) || vs[0];
+      speaking = true; setMode('speak');
+      let done = false; const fin = () => { if (done) return; done = true; endSpeak(); res(); };
+      u.onend = u.onerror = fin; setTimeout(fin, 4000 + lastTr.tr.length * 150);
+      speechSynthesis.speak(u);
+    } catch { res(); }
+  });
+}
+
+/* ---------- Écran de veille : Jarvis apparaît quand on dit son nom ---------- */
+let wakeLock = null;
+function standbyOK() { return S.standby && S.handsFree && !inCall && !groupMode && !document.getElementById('start'); }
+function showVeil() {
+  if (!standbyOK() || mode !== 'sleep') return;
+  $('#vHint').textContent = `Dis « ${S.name} »`; tickVeil();
+  $('#veil').classList.add('on');
+}
+function hideVeil() {
+  clearTimeout(veilT);
+  const v = $('#veil'); if (!v || !v.classList.contains('on')) return;
+  v.classList.remove('on');
+  document.body.classList.remove('appear'); void document.body.offsetWidth; document.body.classList.add('appear');
+  beep(520, 0.05); setTimeout(() => beep(1040, 0.07), 70);
+  setTimeout(() => document.body.classList.remove('appear'), 1400);
+}
+function tickVeil() {
+  const d = new Date(); $('#vClock').textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  $('#vOrb').classList.toggle('off', !recRunning);
+}
+setInterval(tickVeil, 2000);
+async function keepAwake() {
+  const want = S.handsFree && S.standby && !document.hidden;
+  if (!want) { if (wakeLock) { try { await wakeLock.release(); } catch {} wakeLock = null; } return; }
+  if (wakeLock || !('wakeLock' in navigator)) return;
+  try { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } catch {}
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) keepAwake(); });
+$('#veil').onclick = () => { hideVeil(); if (!awake) wake(); else setMode(S.handsFree ? 'listen' : 'idle'); };
+
 /* ---------- Boutons ---------- */
 $('#micBtn').onclick = pushToTalk;
 $('#camBtn').onclick = async () => { if (camStream) { stopCam(); say('Caméra coupée.'); } else if (await startCam()) say('Caméra activée. Je garde en mémoire ce qui se passe.'); };
@@ -1871,7 +2156,7 @@ $('#txt').addEventListener('keydown', e => {
 /* ---------- Réglages ---------- */
 function fillSettings() {
   $('#oName').value = S.name; $('#oUser').value = S.user; $('#oVoice').value = S.voice;
-  $('#oClap').checked = S.clap; $('#oClapSens').value = S.clapSens; $('#oHands').checked = S.handsFree;
+  $('#oClap').checked = S.clap; $('#oClapSens').value = S.clapSens; $('#oHands').checked = S.handsFree; $('#oStandby').checked = !!S.standby; $('#oEdt').value = edtLines();
   $('#oFacing').value = S.facing; $('#oInterval').value = S.interval; $('#oHours').value = S.hours;
   $('#oCamAuto').checked = S.camAuto; $('#oKey').value = S.apiKey; $('#oGKey').value = S.geminiKey; $('#oQKey').value = S.groqKey || '';
   $('#oReal').checked = S.realVoice; $('#oGVoice').value = S.gVoice; $('#oVClaude').value = S.cVoices.claude; $('#oVGemini').value = S.cVoices.gemini; $('#oVGroq').value = S.cVoices.groq; $('#oFx').checked = S.fx; $('#oVol').value = S.vol ?? 1;
@@ -1939,7 +2224,7 @@ $('#oSave').onclick = async () => {
   S.user = $('#oUser').value.trim() || 'Monsieur';
   S.voice = $('#oVoice').value;
   S.clap = $('#oClap').checked; S.clapSens = +$('#oClapSens').value;
-  S.handsFree = $('#oHands').checked && !!SR;
+  S.handsFree = $('#oHands').checked && !!SR; S.standby = $('#oStandby').checked; setEdtFromText($('#oEdt').value);
   S.facing = $('#oFacing').value;
   S.interval = Math.max(1, parseInt($('#oInterval').value, 10) || 5);
   S.hours = Math.max(1, parseInt($('#oHours').value, 10) || 24);
@@ -1952,6 +2237,7 @@ $('#oSave').onclick = async () => {
   document.title = S.name;
   if (S.clap && !micReady) initMic().catch(() => {});
   if (S.handsFree && !prevHands) startContinuous(); else if (!S.handsFree && prevHands) stopContinuous();
+  keepAwake();
   if (camStream && (prevFacing !== S.facing || prevInterval !== S.interval)) { stopCam(); await startCam(); }
   prune();
   $('#settings').classList.add('hidden');
@@ -2424,7 +2710,9 @@ const CALL_SYS = c => {
   return `Tu es ${c.name}, ${c.who}. Tu es en appel vocal avec ${S.user}, qui t'appelle depuis ${S.name}, son assistant vocal fait maison.` +
     (others.length ? ` C'est un appel à plusieurs : ${others.map(o => `${o.name} (${o.who.split(';')[0]})`).join(', ')} est aussi en ligne. Les répliques des autres te sont données avec le nom de celui qui parle. Ne parle que pour toi-même, n'écris jamais les répliques des autres.` : '') +
     (groupMode ? ` Plusieurs personnes écoutent en haut-parleur : ${S.user} et des amis ou camarades de classe (des ados). Ce que dit « Quelqu'un du groupe » est juste le contexte de leur conversation ; réponds quand on te parle. Sois sympa et bienveillant, adapté à des ados, et ne demande jamais d'informations personnelles.` : '') +
-    ` Parle français, comme au téléphone : 1 à 3 phrases courtes, naturelles et chaleureuses, avec une pointe d'humour. Pas de listes, pas de markdown, pas d'émojis, ne commence pas par ton nom. Si on te demande d'agir sur le téléphone (minuteur, musique…), rappelle gentiment qu'il suffit de raccrocher et de demander à ${S.name}. Date et heure : ${new Date().toLocaleString('fr-FR')}.`;
+    ` Parle français, comme au téléphone : 1 à 3 phrases courtes, naturelles et chaleureuses, avec une pointe d'humour. Pas de listes, pas de markdown, pas d'émojis, ne commence pas par ton nom. Tu ne peux rien faire toi-même sur le téléphone : seulement si on te demande une action (minuteur, musique…), dis qu'il suffit de la demander à ${S.name}. ${S.name} est une appli web faite maison par ${S.user}, un ado, sur son téléphone ; elle sait déjà faire : ${JARVIS_CAN}. Si on te demande des idées pour l'améliorer, propose des idées réalistes pour une appli web sur téléphone, qui ne sont pas déjà dans cette liste (pas d'objets connectés qu'il n'a pas, comme une machine à café).` +
+    (game ? ` Jeu en cours : « ${game.name} ». Règles : ${game.rules} ${c === callees[0] ? 'C\'est toi qui animes le jeu : sois dynamique et drôle.' : `C'est ${callees[0].name} qui anime ; toi, tu joues aussi quand on te le demande, sans tricher, et tu peux chambrer gentiment.`}` : '') +
+    ` Date et heure : ${new Date().toLocaleString('fr-FR')}.`;
 };
 // La conversation commune, vue par une IA : ses répliques = « assistant », celles des autres = « user » avec le nom de qui parle
 function confFor(c, extra) {
@@ -2549,7 +2837,7 @@ async function duo(withJarvis, rounds) {
 function endCall(silent) {
   if (!inCall) return;
   const s = Math.floor((Date.now() - (callStart || Date.now())) / 1000);
-  inCall = false; duoRunning = false; followPending = false; clearInterval(callTimer);
+  inCall = false; duoRunning = false; followPending = false; clearInterval(callTimer); game = null;
   stopSpeaking(); if (ptt) pttStop(); callees = []; callee = null; callUI();
   beep(480, 0.1, 2);
   if (!silent) setTimeout(() => say(`Appel terminé${s > 5 ? `, il a duré ${s >= 60 ? Math.floor(s / 60) + ' minute' + (s >= 120 ? 's ' : ' ') : ''}${s % 60} seconde${s % 60 > 1 ? 's' : ''}` : ''}.`), 500);
@@ -2578,6 +2866,7 @@ async function callInput(raw, n) {
     if (!(ids.length === 1 && callees.length === 1 && callees[0].id === ids[0])) { endCall(true); await new Promise(r => setTimeout(r, 600)); return startCall(ids); }
   }
   if (/^(chut|stop|tais toi|taisez vous|silence|attends)$/.test(n)) { duoRunning = false; return stopSpeaking(); }
+  if (/\b(quiz+|qui suis je|action|verite|devinettes?|enigmes?|vrai ou faux|jeu|partie|revis\w*|interroge|traduis|traduit|comment on dit)\b/.test(n) && !new RegExp(`^(${CALL_WORD})\\b`).test(n) && await schoolCommands(raw, clean(raw), n)) return;
   if (new RegExp(`\\b(parle|discute|discuter|parler|discutez|parlez|debattez|debattre)\\b.*\\b(avec|a|entre)\\b.*\\b(jarvis|atlas|lui|toi|vous|${CALL_WORD})\\b|\\b(discutez|parlez|debattez)\\b|\\bdis bonjour a (jarvis|${CALL_WORD})\\b`).test(n) || (wakeWord() && n.includes('parle') && n.includes(wakeWord())))
     return duo(/\b(jarvis|atlas)\b/.test(n) || (wakeWord() && n.includes(wakeWord()) && !/^jarvis\b/.test(n)));
   // Message à une IA en particulier (« Gemini, … ») ou à tout le monde
@@ -2656,6 +2945,7 @@ $('#goBtn').onclick = async () => {
   if (S.clap) { try { await initMic(); } catch { S.clap = false; } }
   if (actx && actx.state === 'suspended') actx.resume();
   if (S.handsFree) startContinuous();
+  keepAwake();
   if (S.camAuto) await startCam();
   setMode('sleep'); updateStatus();
   const how = S.clap ? `Tape deux fois dans tes mains ou dis « ${S.name} » pour me réveiller.`
