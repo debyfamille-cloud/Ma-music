@@ -619,7 +619,7 @@ async function loadAndPlay() {
   state.current = t;
   audio.src = state.audioURL;
   try { await audio.play(); } catch (e) { console.warn(e); }
-  updateNowPlaying();
+  updateNowPlaying(); publishNow();
   document.querySelectorAll('.track').forEach(li => li.classList.toggle('playing', +li.dataset.id === t.id));
 }
 
@@ -753,6 +753,70 @@ $('#search').addEventListener('input', e => {
   }, 120);
 });
 
+
+/* ================= Pont avec Jarvis (même site) =================
+   Jarvis (dossier atlas/) peut demander ce qui joue et piloter la lecture.
+   Tout passe par le navigateur (BroadcastChannel) : rien ne sort de l'appareil. */
+const mmNorm = s => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+const bridge = 'BroadcastChannel' in self ? new BroadcastChannel('ma-musique') : null;
+let duckVol = null;
+function nowInfo() {
+  const t = state.current;
+  return t ? { title: t.title, artist: artistOf(t), album: albumOf(t), playing: !audio.paused, vol: duckVol ?? audio.volume, count: state.tracks.length, at: Date.now() }
+    : { playing: false, count: state.tracks.length, at: Date.now() };
+}
+function publishNow() {
+  const info = nowInfo();
+  try { localStorage.setItem('mm-now', JSON.stringify(info)); } catch {}
+  bridge?.postMessage({ type: 'now', info });
+}
+// Cherche un titre / artiste / album ; renvoie la liste à jouer
+function findMusic(q) {
+  const nq = mmNorm(q); if (!nq) return null;
+  const words = nq.split(' ');
+  const T = state.tracks.map(t => ({ t, ti: mmNorm(t.title), ar: mmNorm(artistOf(t)), al: mmNorm(albumOf(t)) }));
+  const byArtist = T.filter(x => x.ar && (x.ar === nq || x.ar.includes(nq) || (nq.includes(x.ar) && x.ar.length > 2)));
+  const exact = T.find(x => x.ti === nq) || T.find(x => x.ti.includes(nq) && nq.length > 2);
+  if (exact && !(byArtist.length && byArtist[0].ar === nq)) {
+    const same = T.filter(x => x !== exact && x.ar === exact.ar).map(x => x.t);
+    return { list: [exact.t, ...shuffled(same)], label: `${exact.t.title} de ${artistOf(exact.t)}` };
+  }
+  if (byArtist.length) return { list: shuffled(byArtist.map(x => x.t)), label: artistOf(byArtist[0].t), shuffle: true };
+  const byAlbum = T.filter(x => x.al && (x.al.includes(nq) || nq.includes(x.al) && x.al.length > 3));
+  if (byAlbum.length) return { list: byAlbum.map(x => x.t), label: 'l\'album ' + albumOf(byAlbum[0].t) };
+  const loose = T.filter(x => words.every(w => (x.ti + ' ' + x.ar + ' ' + x.al).includes(w)));
+  if (loose.length) return { list: loose.map(x => x.t), label: `${loose[0].t.title} de ${artistOf(loose[0].t)}` };
+  return null;
+}
+bridge && (bridge.onmessage = async e => {
+  const m = e.data || {}, reply = (ok, extra) => bridge.postMessage({ type: 'result', id: m.id, ok, ...extra, info: nowInfo() });
+  switch (m.type) {
+    case 'ping': return publishNow();
+    case 'pause': audio.pause(); return reply(true);
+    case 'resume':
+      if (!state.current) { if (!state.tracks.length) return reply(false, { why: 'empty' }); playList(state.tracks, 0, true); }
+      else await audio.play().catch(() => {});
+      return reply(!audio.paused || !!state.current);
+    case 'next': next(); return reply(true);
+    case 'prev': prev(); return reply(true);
+    case 'shuffleAll':
+      if (!state.tracks.length) return reply(false, { why: 'empty' });
+      playList(state.tracks, 0, true); return reply(true);
+    case 'play': {
+      const r = findMusic(m.q); if (!r) return reply(false, { why: 'notfound' });
+      state.queue = r.list.map(t => t.id); state.qi = 0; await loadAndPlay();
+      return reply(true, { label: r.label });
+    }
+    case 'volume': audio.volume = Math.min(1, Math.max(0, m.v)); vol.value = audio.volume; setFill(vol); savePrefs(); return reply(true, { v: audio.volume });
+    case 'duck':
+      if (m.on && duckVol == null && !audio.paused) { duckVol = audio.volume; audio.volume = Math.min(duckVol, 0.2); }
+      else if (!m.on && duckVol != null) { audio.volume = duckVol; duckVol = null; }
+      return;
+  }
+});
+['play', 'pause', 'ended'].forEach(ev => audio.addEventListener(ev, publishNow));
+window.addEventListener('pagehide', () => { try { localStorage.setItem('mm-now', JSON.stringify({ playing: false, at: Date.now() })); } catch {} });
+
 /* ================= Démarrage ================= */
 (async function init() {
   loadPrefs();
@@ -766,8 +830,8 @@ $('#search').addEventListener('input', e => {
     main.innerHTML = '<div class="empty"><h2>Stockage indisponible</h2><p>Ce navigateur bloque le stockage local (navigation privée ?). Ouvre le site dans une fenêtre normale.</p></div>';
     return;
   }
-  render();
+  render(); publishNow();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
   }
 })();

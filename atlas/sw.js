@@ -1,5 +1,5 @@
 // Atlas : toujours la dernière version quand il y a du réseau, sinon la copie hors-ligne.
-const CACHE = 'atlas-v6';
+const CACHE = 'atlas-v7';
 const ASSETS = ['./', 'index.html', 'manifest.json', 'atlas-192.png', 'atlas-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS.map(u => new Request(u, { cache: 'reload' }))))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
