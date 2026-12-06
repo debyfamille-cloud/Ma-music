@@ -1,0 +1,12 @@
+# Jarvis Pack (Minecraft Bedrock, iPhone)
+
+Télécharger : https://debyfamille-cloud.github.io/Ma-music/minecraft/JarvisPack.mcaddon
+
+1. Ouvre le lien dans Safari → Télécharger.
+2. Appli Fichiers → Téléchargements → touche JarvisPack.mcaddon (ou Partager → Minecraft).
+3. Minecraft : Créer un monde (ou Modifier un monde) → Packs de comportement → Jarvis Pack → Activer.
+4. Dans le monde, tape /aide.
+
+Commandes : /marteau, /sethome, /home, /spawn, /jour, /nuit, /soin,
+/construire maison|tour|chateau, /jarvis (compagnon), /jarvis ta question.
+Si une commande n'est pas reconnue, ajoute le préfixe : /jarvis:home.
