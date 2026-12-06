@@ -22,7 +22,7 @@ jobs:
         working-directory: jarvis-ios
         run: xcodegen generate
 
-      - name: Compiler (sans signature : AltStore ou Sideloadly signent avec ton compte Apple)
+      - name: "Compiler (sans signature, AltStore ou Sideloadly signent avec ton compte Apple)"
         working-directory: jarvis-ios
         run: |
           set -o pipefail
