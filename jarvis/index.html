@@ -241,7 +241,7 @@
     <label class="field"><span>Clé Groq (gratuite — optionnel)</span><input type="password" id="oQKey" placeholder="gsk_…" autocomplete="off">
       <small>Prend le relais quand Gemini est à sa limite, et comprend très bien ta voix (Whisper). Crée-la sur console.groq.com → API Keys. Ne l'envoie à personne.</small></label>
     <label class="field"><span>Clé Mistral (gratuite — optionnel)</span><input type="password" id="oMKey" placeholder="Colle ta clé Mistral" autocomplete="off">
-      <small>IA française. Crée-la sur console.mistral.ai → API Keys (plan gratuit « Experiment »). Sert de relais et pour « Appelle Mistral ».</small></label>
+      <small>IA française. Attention : depuis fin 2026, Mistral demande un abonnement payant pour son API (sinon erreur 402). Sert de relais et pour « Appelle Mistral ».</small></label>
     <label class="field"><span>Clé Cerebras (gratuite — optionnel)</span><input type="password" id="oCKey" placeholder="csk-…" autocomplete="off">
       <small>Ultra-rapide. Crée-la sur cloud.cerebras.ai → API Keys. Sert de relais et pour « Appelle Cerebras ». Ne donne tes clés à personne.</small></label>
     <label class="field"><span>Clé Claude (optionnel, payant)</span><input type="password" id="oKey" placeholder="sk-ant-…" autocomplete="off">
@@ -287,7 +287,7 @@ if (S.apiKey && !/^sk-ant-/.test(S.apiKey)) { if (!S.geminiKey) S.geminiKey = S.
 const hasAI = () => !!(S.apiKey || S.geminiKey || S.groqKey || S.mistralKey || S.cerebrasKey);
 const sttKey = () => !!(S.groqKey || S.geminiKey);
 const MODEL = 'claude-opus-5-5';
-const APP_VERSION = '21';
+const APP_VERSION = '22';
 const MUSIC_URL = 'https://debyfamille-cloud.github.io/Ma-music/';
 
 const $ = s => document.querySelector(s);
@@ -1228,7 +1228,7 @@ function oaiError(P, status, d) {
   const m = d?.message || d?.error?.message || d?.detail || '';
   if (status === 401 || status === 403) return `Ma clé ${P.name} est refusée. Vérifie-la dans les réglages.`;
   if (status === 429) return `J'ai atteint la limite gratuite de ${P.name} pour le moment.`;
-  if (status === 402) return P.name === 'Mistral' ? 'Mistral demande d\'activer le plan gratuit « Experiment » : sur console.mistral.ai → Administration → Abonnement, choisis Experiment (gratuit, vérification par SMS).' : `${P.name} demande d'activer un abonnement sur ton compte.`;
+  if (status === 402) return `${P.name} demande un abonnement payant pour son API (son plan gratuit ne la donne plus). Retire la clé ${P.name} des réglages, ou utilise Gemini, Groq ou Cerebras, qui sont gratuits.`;
   if (status >= 500) return `Les serveurs de ${P.name} sont surchargés. Réessaie dans un instant.`;
   return `${P.name} ne répond pas (${status}${m ? ' : ' + String(typeof m === 'string' ? m : JSON.stringify(m)).slice(0, 120) : ''}).`;
 }
@@ -1272,7 +1272,7 @@ async function ai(messages, system, maxTokens) {
   }
   for (const id of ['mistral', 'cerebras']) if (OAI[id].key() && Date.now() > oaiCool[id]) {
     try { return await oai(id, messages, system, maxTokens); }
-    catch (e) { if (e.status === 429) oaiCool[id] = Date.now() + 60e3; err = e.status === 0 && err ? err : e; }
+    catch (e) { if (e.status === 429) oaiCool[id] = Date.now() + 60e3; if (e.status === 402) oaiCool[id] = Date.now() + 24 * 3600e3; err = e.status === 0 && err ? err : e; }
   }
   if (S.apiKey) return claude(messages, system, maxTokens);
   throw err || new Error('Aucune clé d\'IA.');
@@ -2811,7 +2811,7 @@ const CALLEES = {
   mistral: { id: 'mistral', name: 'Mistral', hex: '#ff4b3e', rgb: '255,70,50', light: '255,160,140', key: () => S.mistralKey, vision: true,
     voice: () => pickCallVoice('mistral'), tone: 740, pitch: 1.0, rate: 1.02,
     who: 'une IA créée par Mistral AI, une entreprise française', send: (m, s) => oai('mistral', m, s, 400),
-    help: 'il faut une <b>clé Mistral</b> (gratuite) : crée-la sur <b>console.mistral.ai</b> → API Keys (plan gratuit « Experiment »), puis colle-la dans Réglages → « Clé Mistral ».' },
+    help: 'il faut une <b>clé Mistral</b> (gratuite) : crée-la sur <b>console.mistral.ai</b> → API Keys (attention : son API demande maintenant un abonnement payant), puis colle-la dans Réglages → « Clé Mistral ».' },
   cerebras: { id: 'cerebras', name: 'Cerebras', hex: '#2ee59d', rgb: '40,220,150', light: '150,255,205', key: () => S.cerebrasKey, vision: false,
     voice: () => pickCallVoice('cerebras'), tone: 600, pitch: 0.85, rate: 1.12,
     who: 'un modèle d\'IA ouvert (par exemple gpt-oss d\'OpenAI ou Llama de Meta) qui tourne sur les puces géantes de Cerebras ; l\'utilisateur t\'appelle « Cerebras ». Si on te demande qui tu es, dis-le honnêtement', send: (m, s) => oai('cerebras', m, s, 400),
