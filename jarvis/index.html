@@ -53,7 +53,8 @@
   .msg.claude { border-left-color: #e8875f; color: #ffe2d4; } .msg.claude .who { color: #e8875f; }
   #callBar { position: fixed; z-index: 7; top: calc(98px + env(safe-area-inset-top, 0)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px;
     padding: 8px 10px 8px 16px; border: 1px solid #e8875f; border-radius: 30px; background: rgba(40,14,4,.85); color: #ffd6c2; font-size: 13px; box-shadow: 0 0 18px rgba(232,135,95,.45); white-space: nowrap; }
-  #callBar.hidden { display: none; }
+  #callBar.hidden, #groupTag.hidden { display: none; }
+  #groupTag { position: fixed; z-index: 7; top: calc(150px + env(safe-area-inset-top, 0)); left: 50%; transform: translateX(-50%); font-size: 11px; letter-spacing: .15em; color: var(--ok); border: 1px solid rgba(77,255,176,.5); border-radius: 20px; padding: 4px 12px; background: rgba(0,20,12,.7); white-space: nowrap; }
   #callBar button { border: 0; border-radius: 20px; background: var(--bad); color: #fff; padding: 7px 14px; font-size: 13px; cursor: pointer; }
   @keyframes in { from { opacity: 0; transform: translateY(6px); } }
 
@@ -136,6 +137,7 @@
   <div class="stat">IA <span id="sAI" class="dot"></span></div>
 </div>
 
+<div id="groupTag" class="hidden">👥 MODE GROUPE · dites « <span id="gName"></span> »</div>
 <div id="callBar" class="hidden"><span id="callTxt">📞</span><button id="hangBtn">Raccrocher</button></div>
 <div id="stateLabel">Initialisation…</div>
 <div id="interim"></div>
@@ -263,7 +265,7 @@ if (S.apiKey && !/^sk-ant-/.test(S.apiKey)) { if (!S.geminiKey) S.geminiKey = S.
 const hasAI = () => !!(S.apiKey || S.geminiKey || S.groqKey);
 const sttKey = () => !!(S.groqKey || S.geminiKey);
 const MODEL = 'claude-opus-5-5';
-const APP_VERSION = '16';
+const APP_VERSION = '17';
 const MUSIC_URL = 'https://debyfamille-cloud.github.io/Ma-music/';
 
 const $ = s => document.querySelector(s);
@@ -822,7 +824,7 @@ async function gemStop() {
 }
 // Mode conversation : après ma réponse, je réécoute quelques secondes sans qu'il faille réappuyer
 function maybeFollowUp() {
-  if (!followPending || S.handsFree || micTest) return;
+  if (!followPending || S.handsFree || groupMode || micTest) return;
   followPending = false;
   if (Date.now() - followAt > 45000) return;
   setTimeout(() => { if (!speaking && !ptt && awake) pttStart(true); }, 350);
@@ -865,6 +867,7 @@ function onHeard(text, direct, alts = [text]) {
     if (rest.length > 2) command(rest); else say(`Oui, ${S.user} ?`);
     return;
   }
+  if (groupMode && !direct && groupHeard(text, alts)) return;
   lastActivity = Date.now();
   addLog('me', text);
   const cmd = hit && hit.i === 0 ? src.slice(hit.len).replace(/^[\s,]+/, '') || text : text;
@@ -881,7 +884,7 @@ function goSleep(msg) {
   const done = () => setMode('sleep');
   if (msg !== false) say(msg || pickOne([`Je me mets en veille, ${S.user}.`, 'Très bien. Je reste à l\'écoute.', 'Mise en veille.'])).then(done); else done();
 }
-setInterval(() => { if (awake && S.handsFree && !inCall && !speaking && mode !== 'think' && Date.now() - lastActivity > 60000) goSleep(false); }, 5000);
+setInterval(() => { if (awake && S.handsFree && !inCall && !groupMode && !speaking && mode !== 'think' && Date.now() - lastActivity > 60000) goSleep(false); }, 5000);
 
 /* ---------- Mémoire (IndexedDB) ---------- */
 let db, frames = [];
@@ -1190,10 +1193,10 @@ async function ai(messages, system, maxTokens) {
   if (S.apiKey) return claude(messages, system, maxTokens);
   throw err || new Error('Aucune clé d\'IA.');
 }
-const SYSTEM = () => `Tu es ${S.name}, l'assistant vocal personnel de l'utilisateur, façon majordome IA futuriste : poli, efficace, une pointe d'humour. Tu appelles l'utilisateur « ${S.user} ». Tu réponds en français, en 1 à 3 phrases courtes faites pour être lues à voix haute : pas de listes, pas de markdown, pas d'émojis, pas d'abréviations. Date et heure actuelles : ${new Date().toLocaleString('fr-FR')}.${nowPlayingCtx()}`;
+const SYSTEM = () => `Tu es ${S.name}, l'assistant vocal personnel de l'utilisateur, façon majordome IA futuriste : poli, efficace, une pointe d'humour. Tu appelles l'utilisateur « ${S.user} ». Tu réponds en français, en 1 à 3 phrases courtes faites pour être lues à voix haute : pas de listes, pas de markdown, pas d'émojis, pas d'abréviations. Date et heure actuelles : ${new Date().toLocaleString('fr-FR')}.${nowPlayingCtx()}${typeof groupMode !== 'undefined' && groupMode ? ' Mode groupe : plusieurs personnes (des amis ou camarades de classe, des ados) te parlent en même temps ; sois sympa et bienveillant, et ne demande jamais d\'informations personnelles.' : ''}`;
 const ROUTER = `
 Tu pilotes aussi une application. Si la demande de l'utilisateur correspond clairement à l'une de ces actions, réponds UNIQUEMENT par « CMD: » suivi de la commande, sans rien d'autre (adapte les valeurs entre crochets) :
-quelle heure est-il | quel jour on est | minuteur de [durée] | annule le minuteur | lance le chrono | arrête le chrono | rappelle-moi de [chose] à [heure]h[minutes] | rappelle-moi dans [durée] de [chose] | réveille-moi à [heure]h[minutes] | mes rappels | note que [texte] | lis mes notes | ajoute [articles] à la liste | ma liste de courses | enlève [article] de la liste | météo | météo demain | briefing | active la caméra | coupe la caméra | où sont mes [objet] | montre-moi ce qui s'est passé à [heure]h | qu'est-ce que tu vois | mets de la musique | joue [titre ou artiste] | mets [titre ou artiste] sur spotify | mets [titre ou artiste] sur youtube | c'est quoi cette musique | pause la musique | reprends la musique | chanson suivante | chanson précédente | monte la musique | baisse la musique | ouvre ma musique | connecte spotify | mode fête | appelle claude | appelle gemini | appelle groq | appelle gemini et groq | ouvre [nom d'une appli] | mes projets | ouvre wikirésumé | ouvre le créateur de sonneries | ouvre la bibliothèque des poètes | ouvre les réglages | ferme | change de voix | voix d'homme | voix de femme | parle plus fort | parle moins fort | parle plus vite | parle plus lentement | appelle-moi [nom] | allume la lampe | batterie | raconte une blague | pile ou face | dors
+quelle heure est-il | quel jour on est | minuteur de [durée] | annule le minuteur | lance le chrono | arrête le chrono | rappelle-moi de [chose] à [heure]h[minutes] | rappelle-moi dans [durée] de [chose] | réveille-moi à [heure]h[minutes] | mes rappels | note que [texte] | lis mes notes | ajoute [articles] à la liste | ma liste de courses | enlève [article] de la liste | météo | météo demain | briefing | active la caméra | coupe la caméra | où sont mes [objet] | montre-moi ce qui s'est passé à [heure]h | qu'est-ce que tu vois | mets de la musique | joue [titre ou artiste] | mets [titre ou artiste] sur spotify | mets [titre ou artiste] sur youtube | c'est quoi cette musique | pause la musique | reprends la musique | chanson suivante | chanson précédente | monte la musique | baisse la musique | ouvre ma musique | connecte spotify | mode fête | mode groupe | envoie ça au groupe | appelle claude | appelle gemini | appelle groq | appelle gemini et groq | ouvre [nom d'une appli] | mes projets | ouvre wikirésumé | ouvre le créateur de sonneries | ouvre la bibliothèque des poètes | ouvre les réglages | ferme | change de voix | voix d'homme | voix de femme | parle plus fort | parle moins fort | parle plus vite | parle plus lentement | appelle-moi [nom] | allume la lampe | batterie | raconte une blague | pile ou face | dors
 Pour toute autre demande (question, discussion, conseil), réponds normalement.`;
 const blobB64 = b => new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result.split(',')[1]); fr.readAsDataURL(b); });
 
@@ -1212,7 +1215,7 @@ async function aiChat(text, withImage, fromAI) {
     if (cm && !fromAI) { setMode(awake ? 'idle' : 'sleep'); return command(cm[1].trim(), true); }
     reply = reply.replace(/^\s*CMD\s*:.*$/gim, '').trim();
     chatHist.push({ role: 'user', parts: [{ text: withImage ? text + ' [image de la caméra]' : text }] }, { role: 'assistant', parts: [{ text: reply }] });
-    await say(reply || '…', true, true);
+    lastAnswer = reply; await say(reply || '…', true, true);
   } catch (e) { setMode(awake ? 'idle' : 'sleep'); say(e.message); }
 }
 
@@ -1768,6 +1771,7 @@ const HELP_HTML = `<b>Commandes</b><br>
 📷 « Active la caméra » · « Où sont mes clés ? » · « Montre-moi ce qui s'est passé à 15h » · « Qu'est-ce que tu vois ? »<br>
 🎵 « Mets de la musique » · « Joue Ninho » · « C'est quoi cette musique ? » · « Pause » · « Reprends » · « Suivant » · « Précédent » · « Monte la musique » · « Mets Aya Nakamura sur Spotify » · « Ouvre ma musique » · « Connecte Spotify » · « Mode fête »<br>
 📞 « Appelle Gemini » · « Appelle Groq » · « Appelle Claude » · « Appelle Gemini et Groq » (les deux en même temps) · pendant l'appel : « Discutez entre vous » · « Discute avec Jarvis » · « Ajoute Claude » · « Gemini, … » (parler à une seule) · « Au revoir Groq » · « Raccroche »<br>
+👥 « Mode groupe » (avec tes potes en haut-parleur : il ne répond que si on dit son nom ou celui d'une IA) · « Envoie ça au groupe » · « Désactive le mode groupe »<br>
 🗂 « Mes projets » · « Ouvre WikiRésumé » · « Ouvre le créateur de sonneries » · « Ouvre la bibliothèque des poètes »<br>
 📱 « Ouvre Roblox » · « Lance Snapchat » · « Ouvre WhatsApp » · « Ouvre l'appli Duolingo » (jeux, réseaux, musique, vidéo…)<br>
 🔎 « Cherche recette de crêpes » · « Wikipédia tour Eiffel »<br>
@@ -1785,6 +1789,11 @@ async function command(raw, fromAI) {
   const low = frNumbers(low0), n = frNumbers(n0);            // nombres en lettres -> chiffres
   let m;
 
+  if (/\b(mode (groupe|classe|soiree|reunion)|invite (les ia|l'ia|jarvis) dans l'appel|rejoins l'appel|rejoindre l'appel)\b/.test(n)) return /\b(desactive|coupe|arrete|quitte|sors|fin)\b/.test(n) ? groupOff() : groupOn();
+  if (/\b(envoie|partage|transfere|balance)\b.*\b(groupe|ca|la reponse|whatsapp|snap|potes|classe)\b/.test(n)) {
+    if (!lastAnswer) return say('Je n\'ai pas encore de réponse à partager.');
+    shareButton(lastAnswer); return say('Touche le bouton pour l\'envoyer dans ton groupe.');
+  }
   if (inCall && !fromAI) return callInput(raw, n);
   if (new RegExp(`\\b(appelle|appeler|appel|appele|telephone a|passe moi|mets moi en relation avec|je veux parler a|contacte|sonne)\\b.*\\b(${CALL_WORD})\\b|^(${CALL_WORD})$`).test(n)) return startCall(namesIn(n));
   if (await uiCommands(raw, low, n)) return;
@@ -2409,6 +2418,7 @@ const CALL_SYS = c => {
   const others = callees.filter(x => x !== c);
   return `Tu es ${c.name}, ${c.who}. Tu es en appel vocal avec ${S.user}, qui t'appelle depuis ${S.name}, son assistant vocal fait maison.` +
     (others.length ? ` C'est un appel à plusieurs : ${others.map(o => `${o.name} (${o.who.split(';')[0]})`).join(', ')} est aussi en ligne. Les répliques des autres te sont données avec le nom de celui qui parle. Ne parle que pour toi-même, n'écris jamais les répliques des autres.` : '') +
+    (groupMode ? ` Plusieurs personnes écoutent en haut-parleur : ${S.user} et des amis ou camarades de classe (des ados). Ce que dit « Quelqu'un du groupe » est juste le contexte de leur conversation ; réponds quand on te parle. Sois sympa et bienveillant, adapté à des ados, et ne demande jamais d'informations personnelles.` : '') +
     ` Parle français, comme au téléphone : 1 à 3 phrases courtes, naturelles et chaleureuses, avec une pointe d'humour. Pas de listes, pas de markdown, pas d'émojis, ne commence pas par ton nom. Si on te demande d'agir sur le téléphone (minuteur, musique…), rappelle gentiment qu'il suffit de raccrocher et de demander à ${S.name}. Date et heure : ${new Date().toLocaleString('fr-FR')}.`;
 };
 // La conversation commune, vue par une IA : ses répliques = « assistant », celles des autres = « user » avec le nom de qui parle
@@ -2417,7 +2427,7 @@ function confFor(c, extra) {
   const add = (role, text) => { const l = msgs[msgs.length - 1]; if (l && l.role === role) l.parts[0].text += '\n' + text; else msgs.push({ role, parts: [{ text }] }); };
   for (const x of conf.slice(-24)) {
     if (x.who === c.id) add('assistant', x.text);
-    else add('user', `${x.who === 'user' ? S.user : x.who === 'jarvis' ? S.name : CALLEES[x.who].name} : ${x.text}`);
+    else add('user', `${x.who === 'user' ? S.user : x.who === 'jarvis' ? S.name : x.who === 'group' ? 'Quelqu\'un du groupe' : CALLEES[x.who].name} : ${x.text}`);
   }
   if (extra) add('user', extra);
   if (!msgs.length || msgs[0].role !== 'user') msgs.unshift({ role: 'user', parts: [{ text: '(L\'appel commence.)' }] });
@@ -2494,7 +2504,7 @@ async function calleeTurn(c, extra) {
     if (!inCall || !callees.includes(c)) return;
     r = r.replace(new RegExp(`^\\s*${c.name}\\s*:\\s*`, 'i'), '').trim();
     conf.push({ who: c.id, text: r });
-    callee = c; followPending = true; followAt = Date.now();      // je réécoute après sa réponse
+    callee = c; followPending = true; followAt = Date.now(); lastAnswer = `${c.name} : ${r}`;      // je réécoute après sa réponse
     if (callees.length > 1) { beep(c.tone, 0.07); await new Promise(res => setTimeout(res, 160)); }   // petit « ding » propre à chaque IA
     await say(r, true, true, 'callee');
   } catch (e) {
@@ -2518,7 +2528,7 @@ async function duo(withJarvis, rounds) {
           : `(Réponds directement à ${others}, en une ou deux phrases, avec humour, et relance la discussion.)`;
         setMode('think');
         if (sp === 'jarvis') {
-          const hist = conf.slice(-10).map(x => `${x.who === 'user' ? S.user : x.who === 'jarvis' ? S.name : CALLEES[x.who].name} : ${x.text}`).join('\n');
+          const hist = conf.slice(-10).map(x => `${x.who === 'user' ? S.user : x.who === 'jarvis' ? S.name : x.who === 'group' ? 'Quelqu\'un du groupe' : CALLEES[x.who].name} : ${x.text}`).join('\n');
           const jl = await ai([{ role: 'user', parts: [{ text: (hist ? `Voici la conversation :\n${hist}\n\n` : '') + ask }] }],
             SYSTEM() + ` Tu es en appel avec ${S.user} et ${callees.map(c => `${c.name} (${c.who.split(';')[0]})`).join(', ')}. Tu parles en restant toi-même, ${S.name}. Ne commence pas par ton nom.`, 300);
           if (!inCall || !duoRunning) break;
@@ -2571,6 +2581,55 @@ async function callInput(raw, n) {
   const targets = first ? [CALLEES[calleeId(first[1])]].filter(c => callees.includes(c)) : [...callees];
   for (const c of (targets.length ? targets : callees)) { if (!inCall) break; await calleeTurn(c); }
 }
+
+/* ---------- Mode groupe : Jarvis (et les IA en appel) au milieu de plusieurs personnes ----------
+   Pour un appel avec tes potes en haut-parleur, ou en vrai autour de la table : Jarvis écoute en continu,
+   mais ne répond que si on dit son nom ou celui d'une IA. Le reste de la conversation sert juste de contexte aux IA en appel.
+   (Un site ne peut pas entrer dans un appel WhatsApp/FaceTime ni écrire dans un groupe : il faut le haut-parleur,
+   idéalement avec Jarvis sur un 2e appareil, et le bouton « Envoyer au groupe » pour partager une réponse.) */
+let groupMode = false;
+function groupOn() {
+  if (!SR && !sttKey()) return say('Ce navigateur ne peut pas écouter en continu. Utilise Chrome sur PC ou Android.');
+  groupMode = true; awake = true; lastActivity = Date.now(); $('#gName').textContent = S.name;
+  if (SR && !wantContinuous) startContinuous();
+  document.body.classList.add('group'); $('#groupTag').classList.remove('hidden');
+  addLog('atlas', '👥 <b>Mode groupe</b> : j\'écoute tout le monde, mais je ne réponds que si on dit « ' + esc(S.name) + ' »' + (inCall ? ' ou le nom d\'une IA en ligne (' + esc(namesList(callees)) + ')' : ', ou « Gemini », « Groq » après « appelle Gemini »') + '.<br><small>Préviens les autres : ce qu\'on dit en m\'appelant est envoyé à l\'IA (Google, Groq ou Anthropic) pour répondre. Astuce : mets l\'appel en haut-parleur et Jarvis sur un autre appareil (PC) à côté.</small>', true);
+  return say(`Bonjour à tous ! Je suis ${S.name}, l'assistant intelligent de ${S.user}. Pour me parler, dites mon nom${inCall ? `, ou celui de ${namesList(callees)}` : ''}, puis votre question.`);
+}
+function groupOff() {
+  groupMode = false; document.body.classList.remove('group'); $('#groupTag').classList.add('hidden');
+  if (!S.handsFree) stopContinuous();
+  return say('Mode groupe désactivé.');
+}
+// Ce qu'on entend en mode groupe : on ne réagit qu'à un nom
+function groupHeard(text, alts) {
+  const n = noAcc(clean(text));
+  const hitJ = findWake(n);
+  const named = inCall ? callees.filter(c => namesIn(n).includes(c.id)) : [];
+  if (!hitJ && !named.length) {
+    if (inCall && text.split(' ').length > 1) conf.push({ who: 'group', text });   // contexte pour les IA
+    return true;
+  }
+  lastActivity = Date.now();
+  addLog('me', text);
+  if (inCall && !hitJ) {          // « Gemini, tu en penses quoi ? »
+    conf.push({ who: 'user', text });
+    (async () => { for (const c of named) if (inCall) await calleeTurn(c); })();
+    return true;
+  }
+  const rest = clean(text).slice(hitJ.i + hitJ.len).replace(/^[\s,]+/, '');
+  if (rest.length > 1) command(rest); else say(pickOne(['Oui ?', 'Je vous écoute.', `Oui, qu'y a-t-il ?`]));
+  return true;
+}
+// Partager une réponse dans le groupe (WhatsApp, Snap, Messages…) : il faut toucher le bouton
+function shareButton(text) {
+  const id = 'sh' + Math.random().toString(36).slice(2, 8);
+  addLog('atlas', `<button class="sbtn" id="${id}">📤 Envoyer au groupe</button>`, true);
+  setTimeout(() => { const b = document.getElementById(id); if (b) b.onclick = async () => {
+    try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); b.textContent = '✅ Copié : colle-le dans ton groupe'; } } catch {}
+  }; }, 0);
+}
+let lastAnswer = '';
 
 /* ---------- Démarrage ---------- */
 document.title = S.name; $('#startName').textContent = S.name.toUpperCase();
