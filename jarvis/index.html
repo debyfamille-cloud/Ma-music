@@ -50,6 +50,11 @@
   .msg.me { border-left-color: #fff; color: #fff; align-self: flex-end; border-left: 0; border-right: 2px solid #fff; }
   .msg .who { font-size: 10px; letter-spacing: .2em; color: var(--dim); display: block; text-transform: uppercase; }
   .msg a { color: var(--c); }
+  .msg.claude { border-left-color: #e8875f; color: #ffe2d4; } .msg.claude .who { color: #e8875f; }
+  #callBar { position: fixed; z-index: 7; top: calc(98px + env(safe-area-inset-top, 0)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px;
+    padding: 8px 10px 8px 16px; border: 1px solid #e8875f; border-radius: 30px; background: rgba(40,14,4,.85); color: #ffd6c2; font-size: 13px; box-shadow: 0 0 18px rgba(232,135,95,.45); white-space: nowrap; }
+  #callBar.hidden { display: none; }
+  #callBar button { border: 0; border-radius: 20px; background: var(--bad); color: #fff; padding: 7px 14px; font-size: 13px; cursor: pointer; }
   @keyframes in { from { opacity: 0; transform: translateY(6px); } }
 
   .bar { position: fixed; z-index: 6; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom, 0));
@@ -131,6 +136,7 @@
   <div class="stat">IA <span id="sAI" class="dot"></span></div>
 </div>
 
+<div id="callBar" class="hidden"><span id="callTxt">📞</span><button id="hangBtn">Raccrocher</button></div>
 <div id="stateLabel">Initialisation…</div>
 <div id="interim"></div>
 <div id="timers"></div>
@@ -207,7 +213,7 @@
     <label class="field"><span>Clé Gemini (Google AI Studio — niveau gratuit)</span><input type="password" id="oGKey" placeholder="Colle ta clé Gemini" autocomplete="off">
       <small>Active l'IA (discussion, « qu'est-ce que tu vois ? », « où sont mes clés ? ») et la voix réaliste. Crée-la sur aistudio.google.com → Get API key.</small></label>
     <label class="field"><span>Clé Claude (optionnel, payant)</span><input type="password" id="oKey" placeholder="sk-ant-…" autocomplete="off">
-      <small>Si tu as les deux, Gemini est utilisé d'abord (gratuit) et Claude prend le relais en cas de problème.</small></label>
+      <small>Si tu as les deux, Gemini est utilisé d'abord (gratuit) et Claude prend le relais en cas de problème. La clé Claude sert aussi pour le mode appel : « Appelle Claude ».</small></label>
     <div class="row"><button class="sbtn" id="oTestAI">🧪 Tester l'IA</button></div>
     <div id="oAIResult" style="margin:-8px 0 14px;color:#fff"></div>
     <hr>
@@ -248,7 +254,7 @@ const saveSettings = () => localStorage.setItem('atlas-settings', JSON.stringify
 if (S.apiKey && !/^sk-ant-/.test(S.apiKey)) { if (!S.geminiKey) S.geminiKey = S.apiKey; S.apiKey = ''; saveSettings(); }
 const hasAI = () => !!(S.apiKey || S.geminiKey);
 const MODEL = 'claude-opus-5-5';
-const APP_VERSION = '9';
+const APP_VERSION = '10';
 const MUSIC_URL = 'https://debyfamille-cloud.github.io/Ma-music/';
 
 const $ = s => document.querySelector(s);
@@ -278,8 +284,8 @@ function setMode(m) {
 function addLog(who, html, isHTML) {
   const log = $('#log');
   const div = document.createElement('div');
-  div.className = 'msg' + (who === 'me' ? ' me' : '');
-  div.innerHTML = `<span class="who">${who === 'me' ? 'Toi' : esc(S.name)}</span>` + (isHTML ? html : esc(html));
+  div.className = 'msg' + (who === 'me' ? ' me' : who === 'claude' ? ' claude' : '');
+  div.innerHTML = `<span class="who">${who === 'me' ? 'Toi' : who === 'claude' ? '📞 Claude' : esc(S.name)}</span>` + (isHTML ? html : esc(html));
   log.append(div);
   while (log.children.length > 4) log.firstChild.remove();
   clearTimeout(div._t);
@@ -322,6 +328,7 @@ function draw(now) {
   smooth += (lv - smooth) * 0.2;
 
   let col = mode === 'think' ? '180,140,255' : mode === 'sleep' ? '40,120,170' : mode === 'speak' ? '160,235,255' : '63,208,255';
+  if (inCall) col = mode === 'speak' && speakingWho === 'claude' ? '255,170,130' : mode === 'speak' ? '160,235,255' : '232,135,95';
   if (now < partyUntil) { const hh = (t * 120) % 360, k = x => Math.round(255 * Math.max(0, Math.min(1, Math.abs((hh / 60 + x) % 6 - 3) - 1))); col = `${k(0)},${k(4)},${k(2)}`; smooth = Math.max(smooth, 0.3 + 0.3 * Math.abs(Math.sin(t * 8))); }
   const a = mode === 'sleep' ? 0.55 : 1;
   g.clearRect(0, 0, W, H);
@@ -440,13 +447,13 @@ function audioOut() {
   if (!playAn) { playAn = pctx.createAnalyser(); playAn.fftSize = 256; playAn.connect(pctx.destination); }
   return pctx;
 }
-async function geminiTTS(text, cacheOnly) {
-  const key = 'v2|' + S.gVoice + '|' + text;   // v2 : ignore les anciens enregistrements
+async function geminiTTS(text, cacheOnly, voice = S.gVoice) {
+  const key = 'v2|' + voice + '|' + text;   // v2 : ignore les anciens enregistrements
   if (ttsMem.has(key)) return ttsMem.get(key);
   const cached = await ttsGet(key); if (cached) { ttsMem.set(key, cached); return cached; }
   if (cacheOnly) return null;
   const body = { contents: [{ parts: [{ text }] }],
-    generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: S.gVoice } } } } };
+    generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } } };
   const { data } = await gTry('okTts', body);
   ttsCount(true);
   const part = (data.candidates?.[0]?.content?.parts || []).find(p => p.inlineData || p.inline_data);
@@ -457,14 +464,21 @@ async function geminiTTS(text, cacheOnly) {
   if (text.length < 140) ttsPut(key, entry);
   return entry;
 }
-function playPCM({ b64, rate }) {
+function playPCM({ b64, rate }, phone) {
   return new Promise(resolve => {
     const ctx = audioOut();
     const bin = atob(b64), n = bin.length >> 1, buf = ctx.createBuffer(1, n, rate), ch = buf.getChannelData(0);
     for (let i = 0; i < n; i++) { let v = bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8); if (v >= 32768) v -= 65536; ch[i] = v / 32768; }
     const src = ctx.createBufferSource(); src.buffer = buf;
     const out = ctx.createGain(); out.gain.value = S.vol ?? 1; out.connect(playAn);
-    if (S.fx) {
+    if (phone) {
+      // Effet « téléphone » pour la voix de Claude pendant l'appel
+      const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 320;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3600;
+      const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -24; comp.ratio.value = 5;
+      const gn = ctx.createGain(); gn.gain.value = 1.3;
+      src.connect(hp); hp.connect(lp); lp.connect(comp); comp.connect(gn); gn.connect(out);
+    } else if (S.fx) {
       // Effet « IA de film » : voix nettoyée, présence, léger dédoublement métallique et petit écho
       const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 110;
       const pres = ctx.createBiquadFilter(); pres.type = 'peaking'; pres.frequency.value = 3200; pres.gain.value = 4; pres.Q.value = 0.8;
@@ -489,8 +503,8 @@ function stopSpeaking() {
   if (speaking) { speaking = false; speakEnd = Date.now(); setMode(awake ? (S.handsFree ? 'listen' : 'idle') : 'sleep'); }
 }
 function endSpeak() { speaking = false; speakEnd = Date.now(); setMode(awake ? (S.handsFree ? 'listen' : 'idle') : 'sleep'); maybeFollowUp(); }
-async function say(text, logIt = true, fromAI = false) {
-  if (logIt) addLog('atlas', text);
+async function say(text, logIt = true, fromAI = false, who = 'jarvis') {
+  if (logIt) addLog(who === 'claude' ? 'claude' : 'atlas', text);
   lastSaid = text;
   stopSpeaking();
   const id = sayId;
@@ -498,11 +512,11 @@ async function say(text, logIt = true, fromAI = false) {
   const cacheOnly = Date.now() < ttsCooldown || (S.realEco && !fromAI);
   if (S.realVoice && S.geminiKey) {
     try {
-      const a = await geminiTTS(text, cacheOnly);
+      const a = await geminiTTS(text, cacheOnly, who === 'claude' ? claudeVoice() : S.gVoice);
       if (id !== sayId) return;
-      if (!a) return browserSay(text, id);
-      speaking = true; setMode('speak');
-      await playPCM(a);
+      if (!a) return browserSay(text, id, who);
+      speakingWho = who; speaking = true; setMode('speak');
+      await playPCM(a, who === 'claude');
       if (id === sayId) endSpeak();
       return;
     } catch (e) {
@@ -519,15 +533,16 @@ async function say(text, logIt = true, fromAI = false) {
       if (id !== sayId) return;
     }
   }
-  return browserSay(text, id);
+  return browserSay(text, id, who);
 }
-function browserSay(text, id) {
+function browserSay(text, id, who = 'jarvis') {
   return new Promise(res => {
     if (!('speechSynthesis' in window)) return res();
     const u = new SpeechSynthesisUtterance(text.replace(/\bh(\d\d)\b/g, ' heures $1'));
     u.lang = 'fr-FR'; const v = pickVoice(); if (v) u.voice = v;
     u.rate = S.rate || 1.03; u.pitch = 0.92; u.volume = S.vol ?? 1;
-    u.onstart = () => { if (id === sayId) { speaking = true; setMode('speak'); } };
+    if (who === 'claude') { const o = voices.filter(x => /^fr/i.test(x.lang) && x !== v).sort((a, b) => voiceScore(b) - voiceScore(a))[0]; if (o) u.voice = o; u.pitch = 1.08; }
+    u.onstart = () => { if (id === sayId) { speakingWho = who; speaking = true; setMode('speak'); } };
     u.onend = u.onerror = () => { if (id === sayId) endSpeak(); res(); };
     speechSynthesis.speak(u);
     setTimeout(() => { if (speaking && id === sayId && !speechSynthesis.speaking) u.onend(); }, 20000);
@@ -831,7 +846,7 @@ function goSleep(msg) {
   const done = () => setMode('sleep');
   if (msg !== false) say(msg || pickOne([`Je me mets en veille, ${S.user}.`, 'Très bien. Je reste à l\'écoute.', 'Mise en veille.'])).then(done); else done();
 }
-setInterval(() => { if (awake && S.handsFree && !speaking && mode !== 'think' && Date.now() - lastActivity > 60000) goSleep(false); }, 5000);
+setInterval(() => { if (awake && S.handsFree && !inCall && !speaking && mode !== 'think' && Date.now() - lastActivity > 60000) goSleep(false); }, 5000);
 
 /* ---------- Mémoire (IndexedDB) ---------- */
 let db, frames = [];
@@ -1072,7 +1087,7 @@ async function ai(messages, system, maxTokens) {
 const SYSTEM = () => `Tu es ${S.name}, l'assistant vocal personnel de l'utilisateur, façon majordome IA futuriste : poli, efficace, une pointe d'humour. Tu appelles l'utilisateur « ${S.user} ». Tu réponds en français, en 1 à 3 phrases courtes faites pour être lues à voix haute : pas de listes, pas de markdown, pas d'émojis, pas d'abréviations. Date et heure actuelles : ${new Date().toLocaleString('fr-FR')}.${nowPlayingCtx()}`;
 const ROUTER = `
 Tu pilotes aussi une application. Si la demande de l'utilisateur correspond clairement à l'une de ces actions, réponds UNIQUEMENT par « CMD: » suivi de la commande, sans rien d'autre (adapte les valeurs entre crochets) :
-quelle heure est-il | quel jour on est | minuteur de [durée] | annule le minuteur | lance le chrono | arrête le chrono | rappelle-moi de [chose] à [heure]h[minutes] | rappelle-moi dans [durée] de [chose] | réveille-moi à [heure]h[minutes] | mes rappels | note que [texte] | lis mes notes | ajoute [articles] à la liste | ma liste de courses | enlève [article] de la liste | météo | météo demain | briefing | active la caméra | coupe la caméra | où sont mes [objet] | montre-moi ce qui s'est passé à [heure]h | qu'est-ce que tu vois | mets de la musique | joue [titre ou artiste] | mets [titre ou artiste] sur spotify | mets [titre ou artiste] sur youtube | c'est quoi cette musique | pause la musique | reprends la musique | chanson suivante | chanson précédente | monte la musique | baisse la musique | ouvre ma musique | connecte spotify | mode fête | ouvre [nom d'une appli] | mes projets | ouvre wikirésumé | ouvre le créateur de sonneries | ouvre la bibliothèque des poètes | ouvre les réglages | ferme | change de voix | voix d'homme | voix de femme | parle plus fort | parle moins fort | parle plus vite | parle plus lentement | appelle-moi [nom] | allume la lampe | batterie | raconte une blague | pile ou face | dors
+quelle heure est-il | quel jour on est | minuteur de [durée] | annule le minuteur | lance le chrono | arrête le chrono | rappelle-moi de [chose] à [heure]h[minutes] | rappelle-moi dans [durée] de [chose] | réveille-moi à [heure]h[minutes] | mes rappels | note que [texte] | lis mes notes | ajoute [articles] à la liste | ma liste de courses | enlève [article] de la liste | météo | météo demain | briefing | active la caméra | coupe la caméra | où sont mes [objet] | montre-moi ce qui s'est passé à [heure]h | qu'est-ce que tu vois | mets de la musique | joue [titre ou artiste] | mets [titre ou artiste] sur spotify | mets [titre ou artiste] sur youtube | c'est quoi cette musique | pause la musique | reprends la musique | chanson suivante | chanson précédente | monte la musique | baisse la musique | ouvre ma musique | connecte spotify | mode fête | appelle claude | ouvre [nom d'une appli] | mes projets | ouvre wikirésumé | ouvre le créateur de sonneries | ouvre la bibliothèque des poètes | ouvre les réglages | ferme | change de voix | voix d'homme | voix de femme | parle plus fort | parle moins fort | parle plus vite | parle plus lentement | appelle-moi [nom] | allume la lampe | batterie | raconte une blague | pile ou face | dors
 Pour toute autre demande (question, discussion, conseil), réponds normalement.`;
 const blobB64 = b => new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result.split(',')[1]); fr.readAsDataURL(b); });
 
@@ -1646,6 +1661,7 @@ const HELP_HTML = `<b>Commandes</b><br>
 🧮 « Combien font 12 fois 7 » · « 15 pour cent de 80 » · « Racine de 144 » · « Pile ou face » · « Lance deux dés » · « Nombre entre 1 et 100 »<br>
 📷 « Active la caméra » · « Où sont mes clés ? » · « Montre-moi ce qui s'est passé à 15h » · « Qu'est-ce que tu vois ? »<br>
 🎵 « Mets de la musique » · « Joue Ninho » · « C'est quoi cette musique ? » · « Pause » · « Reprends » · « Suivant » · « Précédent » · « Monte la musique » · « Mets Aya Nakamura sur Spotify » · « Ouvre ma musique » · « Connecte Spotify » · « Mode fête »<br>
+📞 « Appelle Claude » (avec la clé Claude) · pendant l'appel : parle-lui normalement · « Discute avec Jarvis » · « Raccroche »<br>
 🗂 « Mes projets » · « Ouvre WikiRésumé » · « Ouvre le créateur de sonneries » · « Ouvre la bibliothèque des poètes »<br>
 📱 « Ouvre Roblox » · « Lance Snapchat » · « Ouvre WhatsApp » · « Ouvre l'appli Duolingo » (jeux, réseaux, musique, vidéo…)<br>
 🔎 « Cherche recette de crêpes » · « Wikipédia tour Eiffel »<br>
@@ -1663,6 +1679,8 @@ async function command(raw, fromAI) {
   const low = frNumbers(low0), n = frNumbers(n0);            // nombres en lettres -> chiffres
   let m;
 
+  if (inCall && !fromAI) return callInput(raw, n);
+  if (/\b(appelle|appeler|appel|appele|telephone a|passe moi|mets moi en relation avec|je veux parler a|contacte|sonne) (a |à )?claude\b|^claude$/.test(n)) return startCall();
   if (await uiCommands(raw, low, n)) return;
   if (await musicCommands(raw, low, n, low0)) return;
   if (/^(dors|veille|mets toi en veille|au revoir|bonne nuit|c'est tout|repose toi|a plus|a plus tard)\b/.test(n)) return goSleep();
@@ -1769,6 +1787,7 @@ $('#oTestAI').onclick = async () => {
 $('#oSpConn').onclick = () => { S.spClient = $('#oSpClient').value.trim(); saveSettings(); if (!S.spClient) { $('#oSpState').textContent = 'Colle d\'abord le Client ID.'; return; } spConnect(); };
 $('#oSpOff').onclick = () => { SP = null; spSave(); $('#oSpState').textContent = 'Spotify déconnecté.'; };
 $('#musBtn').onclick = () => openMusicPanel();
+$('#hangBtn').onclick = () => endCall();
 function readMicForm() { S.stt = $('#oStt').value; S.silence = +$('#oSilence').value; S.followUp = $('#oFollow').checked; }
 $('#oSilence').oninput = () => { $('#oSilV').textContent = $('#oSilence').value + ' s'; };
 $('#oMicTest').onclick = () => {
@@ -2227,6 +2246,106 @@ async function appCommand(n) {
     return true;
   }
   return false;
+}
+
+/* ---------- Mode appel : « Appelle Claude » ----------
+   C'est vraiment Claude (l'IA d'Anthropic) qui répond : il faut une clé Claude. Sans elle, on n'appelle pas
+   (on ne fait jamais parler une autre IA à sa place). Gemini sert seulement à lire ses réponses à voix haute. */
+let inCall = false, callHist = [], callStart = 0, callTimer = 0, duoRunning = false, speakingWho = 'jarvis';
+const claudeVoice = () => S.gVoice === 'Sulafat' ? 'Iapetus' : 'Sulafat';
+const CLAUDE_SYS = () => `Tu es Claude, une IA créée par Anthropic. Tu es en appel vocal avec ${S.user}, qui t'appelle depuis ${S.name}, son assistant vocal fait maison. Parle français, comme au téléphone : 1 à 3 phrases courtes, naturelles et chaleureuses, avec une pointe d'humour. Pas de listes, pas de markdown, pas d'émojis. Si on te demande d'agir sur le téléphone (minuteur, musique…), rappelle gentiment qu'il suffit de raccrocher et de demander à ${S.name}. Date et heure : ${new Date().toLocaleString('fr-FR')}.`;
+function ring(times = 2) {
+  return new Promise(res => {
+    try {
+      const ctx = audioOut(), t0 = ctx.currentTime + 0.05;
+      for (let i = 0; i < times; i++) for (const f of [440, 480]) {
+        const o = ctx.createOscillator(), gn = ctx.createGain(), st = t0 + i * 2.6;
+        o.frequency.value = f; gn.gain.setValueAtTime(0, st); gn.gain.linearRampToValueAtTime(0.07, st + 0.05);
+        gn.gain.setValueAtTime(0.07, st + 1.4); gn.gain.linearRampToValueAtTime(0, st + 1.5);
+        o.connect(gn); gn.connect(ctx.destination); o.start(st); o.stop(st + 1.6);
+      }
+    } catch {}
+    setTimeout(res, times * 2600 - 900);
+  });
+}
+function callUI(text) {
+  $('#callBar').classList.toggle('hidden', !inCall);
+  document.body.classList.toggle('incall', inCall);
+  if (text) $('#callTxt').textContent = text;
+}
+async function startCall() {
+  if (inCall) return say('Vous êtes déjà en ligne avec Claude.');
+  if (!S.apiKey) {
+    addLog('atlas', '📞 Pour appeler Claude, il faut une <b>clé Claude</b> (payante) : crée-la sur <b>console.anthropic.com</b> → API Keys, ajoute un peu de crédit, puis colle-la dans Réglages → « Clé Claude ». Elle reste sur ton appareil.', true);
+    return say('Pour appeler Claude, il me faut une clé Claude dans les réglages. Je ne vais pas faire semblant d\'être lui.');
+  }
+  inCall = true; callHist = []; awake = true; lastActivity = Date.now(); followPending = false;
+  callUI('📞 Appel de Claude…');
+  await say(`Je vous mets en relation avec Claude, ${S.user}.`);
+  if (!inCall) return;
+  callUI('📞 Ça sonne…'); await ring();
+  if (!inCall) return;
+  callStart = Date.now();
+  callTimer = setInterval(() => { const s = Math.floor((Date.now() - callStart) / 1000); callUI(`📞 En appel avec Claude · ${pad(Math.floor(s / 60))}:${pad(s % 60)}`); }, 1000);
+  callUI('📞 En appel avec Claude · 00:00');
+  await claudeTurn(`(${S.user} t'appelle via ${S.name} et tu viens de décrocher. Dis bonjour en une phrase.)`);
+}
+async function claudeTurn(text) {
+  setMode('think'); lastActivity = Date.now();
+  callHist.push({ role: 'user', parts: [{ text }] });
+  try {
+    const r = await claude(callHist.slice(-16), CLAUDE_SYS(), 400);
+    if (!inCall) return;
+    callHist.push({ role: 'assistant', parts: [{ text: r }] });
+    followPending = true; followAt = Date.now();          // je réécoute après sa réponse
+    await say(r, true, true, 'claude');
+  } catch (e) {
+    callHist.pop(); setMode(awake ? 'idle' : 'sleep');
+    if (inCall) await say('La ligne grésille. ' + e.message);
+  }
+}
+// Jarvis et Claude discutent entre eux quelques échanges
+async function duo(rounds = 3) {
+  if (duoRunning) return;
+  duoRunning = true; followPending = false;
+  await say(`Avec plaisir. Claude, ici ${S.name}.`);
+  let lastClaude = '';
+  try {
+    for (let i = 0; i < rounds && inCall && duoRunning; i++) {
+      setMode('think');
+      const jl = await ai([{ role: 'user', parts: [{ text: i === 0
+        ? 'Claude est en ligne. Salue-le et pose-lui une question amusante, en une ou deux phrases.'
+        : `Claude vient de te répondre : « ${lastClaude} ». Réponds-lui en une ou deux phrases, avec humour, et relance la discussion.` }] }],
+        SYSTEM() + ` Tu es en appel à trois avec ${S.user} et Claude, une IA d'Anthropic. Tu parles à Claude en restant toi-même, ${S.name}.`, 300);
+      if (!inCall || !duoRunning) break;
+      await say(jl, true, true);
+      if (!inCall || !duoRunning) break;
+      setMode('think');
+      callHist.push({ role: 'user', parts: [{ text: `${S.name}, l'assistant vocal de ${S.user}, te dit : « ${jl} »` }] });
+      const cl = await claude(callHist.slice(-16), CLAUDE_SYS() + ` ${S.name}, l'assistant de ${S.user}, participe à l'appel et te parle : réponds-lui directement, en une ou deux phrases.`, 300);
+      callHist.push({ role: 'assistant', parts: [{ text: cl }] }); lastClaude = cl;
+      if (!inCall || !duoRunning) break;
+      await say(cl, true, true, 'claude');
+    }
+  } catch (e) { if (inCall) await say('La ligne grésille. ' + e.message); }
+  const was = duoRunning; duoRunning = false;
+  if (inCall && was) { followPending = true; followAt = Date.now(); await say(`Je vous rends la parole, ${S.user}.`); }
+}
+function endCall(silent) {
+  if (!inCall) return;
+  const s = Math.floor((Date.now() - (callStart || Date.now())) / 1000);
+  inCall = false; duoRunning = false; followPending = false; clearInterval(callTimer);
+  stopSpeaking(); if (ptt) pttStop(); callUI();
+  beep(480, 0.1, 2);
+  if (!silent) setTimeout(() => say(`Appel terminé${s > 5 ? `, il a duré ${s >= 60 ? Math.floor(s / 60) + ' minute' + (s >= 120 ? 's ' : ' ') : ''}${s % 60} seconde${s % 60 > 1 ? 's' : ''}` : ''}.`), 500);
+}
+async function callInput(raw, n) {
+  lastActivity = Date.now();
+  if (/\b(raccroche|raccrocher|racroche|fin de l'appel|termine l'appel|termine l appel|coupe l'appel|arrete l'appel|stoppe l'appel|au revoir claude|bye claude|ciao claude|bonne (soiree|journee|nuit) claude|a plus claude)\b/.test(n)) return endCall();
+  if (/^(chut|stop|tais toi|silence|attends)$/.test(n)) { duoRunning = false; return stopSpeaking(); }
+  if (/\b(parle|discute|discuter|parler|discutez|parlez)\b.*\b(avec|a|entre)\b.*\b(jarvis|atlas|lui|toi|vous|claude)\b|\bdis bonjour a (jarvis|claude)\b|\bpresente toi\b.*\b(jarvis|claude)\b/.test(n) || (wakeWord() && n.includes('parle') && n.includes(wakeWord()) && n.includes('claude')))
+    return duo();
+  return claudeTurn(raw);
 }
 
 /* ---------- Démarrage ---------- */
