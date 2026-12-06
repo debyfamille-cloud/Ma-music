@@ -254,7 +254,7 @@ const saveSettings = () => localStorage.setItem('atlas-settings', JSON.stringify
 if (S.apiKey && !/^sk-ant-/.test(S.apiKey)) { if (!S.geminiKey) S.geminiKey = S.apiKey; S.apiKey = ''; saveSettings(); }
 const hasAI = () => !!(S.apiKey || S.geminiKey);
 const MODEL = 'claude-opus-5-5';
-const APP_VERSION = '10';
+const APP_VERSION = '11';
 const MUSIC_URL = 'https://debyfamille-cloud.github.io/Ma-music/';
 
 const $ = s => document.querySelector(s);
@@ -1940,6 +1940,11 @@ const spOn = () => !!(SP && SP.refresh && S.spClient);
 const b64url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 async function spConnect() {
   if (!S.spClient) { fillSettings(); $('#settings').classList.remove('hidden'); setTimeout(() => $('#oSpClient').scrollIntoView({ block: 'center' }), 50); return say('Il me faut d\'abord ton identifiant Spotify, le Client ID. Les étapes sont dans les réglages.'); }
+  if (!/^[0-9a-f]{32}$/i.test(S.spClient)) {
+    addLog('atlas', '❌ Ce n\'est pas un Client ID Spotify. Un Client ID fait <b>32 caractères</b> (chiffres et lettres de a à f), par exemple <code>3f9a1c…</code>. Ce que tu as collé ressemble plutôt à ton <b>identifiant de compte</b> Spotify. Le bon se trouve sur <b>developer.spotify.com/dashboard</b> → ton appli Jarvis → <b>Settings</b> → « Client ID ».', true);
+    if (!$('#settings').classList.contains('hidden')) $('#oSpState').textContent = '❌ Ce n\'est pas un Client ID (il faut 32 caractères).';
+    return say('Ce n\'est pas le bon identifiant. Il me faut le Client ID de ton appli, sur le tableau de bord développeur de Spotify.');
+  }
   if (!crypto.subtle) return say('La connexion Spotify demande une page sécurisée, en https.');
   const verifier = b64url(crypto.getRandomValues(new Uint8Array(48)));
   const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
