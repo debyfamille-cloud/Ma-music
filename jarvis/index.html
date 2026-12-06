@@ -186,6 +186,12 @@
     <label class="field"><span>Comment il t'appelle</span><input type="text" id="oUser" placeholder="Monsieur"></label>
     <label class="chk"><input type="checkbox" id="oReal"> Voix réaliste (Gemini — il faut la clé Gemini plus bas)</label>
     <label class="field"><span>Voix réaliste</span><select id="oGVoice"></select></label>
+    <label class="field"><span>Voix pendant les appels</span>
+      <span style="display:flex;gap:6px;flex-wrap:wrap;font-size:12px;letter-spacing:0;text-transform:none">
+        <label style="flex:1;min-width:30%">🟠 Claude<select id="oVClaude" class="cvoice"></select></label>
+        <label style="flex:1;min-width:30%">🟣 Gemini<select id="oVGemini" class="cvoice"></select></label>
+        <label style="flex:1;min-width:30%">🟡 Groq<select id="oVGroq" class="cvoice"></select></label></span>
+      <small>Chaque IA a sa propre voix pour qu'on sache qui parle. Évite de leur donner la même.</small></label>
     <label class="chk"><input type="checkbox" id="oEco"> Économiser la voix réaliste : seulement pour mes vraies réponses (Google limite le nombre de phrases gratuites par jour)</label>
     <div id="oTtsInfo" style="margin:-6px 0 12px;font-size:12px;color:var(--dim)"></div>
     <label class="chk"><input type="checkbox" id="oFx"> Effet « IA de film » sur la voix réaliste</label>
@@ -248,7 +254,7 @@ const isMobile = isIOS || /Android|Mobi/i.test(navigator.userAgent);
 const DEFAULTS = {
   name: 'JARVIS', user: 'Monsieur', voice: '', clap: !isMobile, clapSens: 0.5, handsFree: !isMobile,
   facing: isMobile ? 'environment' : 'user', interval: 5, hours: 24, camAuto: false, apiKey: '', geminiKey: '', realVoice: true, gVoice: 'Charon', fx: true, vol: 1, rate: 1.03, spClient: '',
-  groqKey: '', realEco: false, stt: 'browser', silence: 1.6, followUp: true
+  groqKey: '', cVoices: { claude: 'Sulafat', gemini: 'Kore', groq: 'Fenrir' }, realEco: false, stt: 'browser', silence: 1.6, followUp: true
 };
 let S = Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem('atlas-settings') || '{}'));
 const saveSettings = () => localStorage.setItem('atlas-settings', JSON.stringify(S));
@@ -257,7 +263,7 @@ if (S.apiKey && !/^sk-ant-/.test(S.apiKey)) { if (!S.geminiKey) S.geminiKey = S.
 const hasAI = () => !!(S.apiKey || S.geminiKey || S.groqKey);
 const sttKey = () => !!(S.groqKey || S.geminiKey);
 const MODEL = 'claude-opus-5-5';
-const APP_VERSION = '15';
+const APP_VERSION = '16';
 const MUSIC_URL = 'https://debyfamille-cloud.github.io/Ma-music/';
 
 const $ = s => document.querySelector(s);
@@ -420,6 +426,7 @@ const GVOICES = [['Charon', 'Charon — grave et posée (homme)'], ['Orus', 'Oru
   ['Kore', 'Kore — ferme (femme)'], ['Sulafat', 'Sulafat — chaleureuse (femme)'], ['Despina', 'Despina — douce (femme)'], ['Aoede', 'Aoede — légère (femme)'],
   ['Leda', 'Leda — jeune (femme)'], ['Zephyr', 'Zephyr — lumineuse (femme)'], ['Achernar', 'Achernar — tendre (femme)']];
 $('#oGVoice').innerHTML = GVOICES.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+document.querySelectorAll('.cvoice').forEach(sel => sel.innerHTML = GVOICES.map(([v, l]) => `<option value="${v}">${l.replace(' — ', ' · ')}</option>`).join(''));
 
 let pctx = null, playAn = null, playing = false, curSrc = null, sayId = 0, ttsWarned = false;
 let ttsCooldown = +localStorage.getItem('atlas-ttsCooldown') || 0;
@@ -546,7 +553,13 @@ function browserSay(text, id, who = 'jarvis') {
     const u = new SpeechSynthesisUtterance(text.replace(/\bh(\d\d)\b/g, ' heures $1'));
     u.lang = 'fr-FR'; const v = pickVoice(); if (v) u.voice = v;
     u.rate = S.rate || 1.03; u.pitch = 0.92; u.volume = S.vol ?? 1;
-    if (who === 'callee') { const o = voices.filter(x => /^fr/i.test(x.lang) && x !== v).sort((a, b) => voiceScore(b) - voiceScore(a))[0]; if (o) u.voice = o; u.pitch = 1.08; }
+    if (who === 'callee' && callee) {
+      // voix de secours : une voix différente de l'appareil + hauteur/débit propres à chaque IA
+      const fr = voices.filter(x => /^fr/i.test(x.lang) && x !== v).sort((a, b) => voiceScore(b) - voiceScore(a));
+      const i = ['claude', 'gemini', 'groq'].indexOf(callee.id);
+      if (fr.length) u.voice = fr[i % fr.length];
+      u.pitch = callee.pitch; u.rate = callee.rate;
+    }
     u.onstart = () => { if (id === sayId) { speakingWho = who; speaking = true; setMode('speak'); if (inCall) callColors(); } };
     u.onend = u.onerror = () => { if (id === sayId) endSpeak(); res(); };
     speechSynthesis.speak(u);
@@ -1847,7 +1860,7 @@ function fillSettings() {
   $('#oClap').checked = S.clap; $('#oClapSens').value = S.clapSens; $('#oHands').checked = S.handsFree;
   $('#oFacing').value = S.facing; $('#oInterval').value = S.interval; $('#oHours').value = S.hours;
   $('#oCamAuto').checked = S.camAuto; $('#oKey').value = S.apiKey; $('#oGKey').value = S.geminiKey; $('#oQKey').value = S.groqKey || '';
-  $('#oReal').checked = S.realVoice; $('#oGVoice').value = S.gVoice; $('#oFx').checked = S.fx; $('#oVol').value = S.vol ?? 1;
+  $('#oReal').checked = S.realVoice; $('#oGVoice').value = S.gVoice; $('#oVClaude').value = S.cVoices.claude; $('#oVGemini').value = S.cVoices.gemini; $('#oVGroq').value = S.cVoices.groq; $('#oFx').checked = S.fx; $('#oVol').value = S.vol ?? 1;
   $('#oAIResult').textContent = '';
   $('#oEco').checked = !!S.realEco; $('#oStt').value = S.stt || 'browser'; $('#oSilence').value = S.silence; $('#oSilV').textContent = S.silence + ' s'; $('#oFollow').checked = !!S.followUp;
   $('#oTtsInfo').textContent = `Voix réaliste aujourd'hui : ${ttsCount()} phrase(s)` + (Date.now() < ttsCooldown ? ` — limite gratuite atteinte, elle revient vers ${new Date(ttsCooldown).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}.` : '.');
@@ -1865,7 +1878,7 @@ function readKeys() {
   if (c && !/^sk-ant-/.test(c) && !g) { g = c; c = ''; }
   return { g, c, q };
 }
-function readVoiceForm() { S.voice = $('#oVoice').value; S.gVoice = $('#oGVoice').value; S.realVoice = $('#oReal').checked; S.fx = $('#oFx').checked; S.vol = +$('#oVol').value; }
+function readVoiceForm() { S.voice = $('#oVoice').value; S.gVoice = $('#oGVoice').value; S.cVoices = { claude: $('#oVClaude').value, gemini: $('#oVGemini').value, groq: $('#oVGroq').value }; S.realVoice = $('#oReal').checked; S.fx = $('#oFx').checked; S.vol = +$('#oVol').value; }
 $('#oTestAI').onclick = async () => {
   const { g, c, q } = readKeys(), old = [S.geminiKey, S.apiKey, S.groqKey];
   const box = $('#oAIResult');
@@ -2365,18 +2378,30 @@ async function appCommand(n) {
    Gemini sert aussi à lire les réponses à voix haute (voix réaliste). */
 const CALLEES = {
   claude: { id: 'claude', name: 'Claude', hex: '#e8875f', rgb: '232,135,95', light: '255,175,135', key: () => S.apiKey,
-    voice: () => S.gVoice === 'Sulafat' ? 'Iapetus' : 'Sulafat',
+    voice: () => pickCallVoice('claude'), tone: 660, pitch: 1.12, rate: 1.0,
     who: 'une IA créée par Anthropic', send: (m, s) => claude(m, s, 400),
     help: 'il faut une <b>clé Claude</b> (payante) : crée-la sur <b>console.anthropic.com</b> → API Keys, ajoute un peu de crédit, puis colle-la dans Réglages → « Clé Claude ».' },
   gemini: { id: 'gemini', name: 'Gemini', hex: '#a46bff', rgb: '150,95,255', light: '205,170,255', key: () => S.geminiKey,
-    voice: () => S.gVoice === 'Kore' ? 'Aoede' : 'Kore',
+    voice: () => pickCallVoice('gemini'), tone: 880, pitch: 1.35, rate: 1.06,
     who: 'une IA créée par Google', send: (m, s) => gemini(m, s),
     help: 'il faut une <b>clé Gemini</b> (gratuite) : crée-la sur <b>aistudio.google.com</b> → Get API key, puis colle-la dans Réglages → « Clé Gemini ».' },
   groq: { id: 'groq', name: 'Groq', hex: '#ffcc33', rgb: '255,200,40', light: '255,232,150', key: () => S.groqKey,
-    voice: () => S.gVoice === 'Fenrir' ? 'Puck' : 'Fenrir',
+    voice: () => pickCallVoice('groq'), tone: 520, pitch: 0.72, rate: 1.1,
     who: 'un modèle d\'IA ouvert (par exemple Llama, de Meta) qui tourne sur les serveurs ultra-rapides de Groq ; l\'utilisateur t\'appelle « Groq ». Si on te demande qui tu es, dis-le honnêtement', send: (m, s) => groq(m, s, 400),
     help: 'il faut une <b>clé Groq</b> (gratuite) : crée-la sur <b>console.groq.com</b> → API Keys, puis colle-la dans Réglages → « Clé Groq ».' }
 };
+// Voix de chaque IA : celle choisie dans les réglages, mais jamais la même que Jarvis ou qu'une autre IA en ligne
+const VOICE_POOL = ['Sulafat', 'Kore', 'Fenrir', 'Puck', 'Aoede', 'Iapetus', 'Leda', 'Orus', 'Zephyr', 'Algenib'];
+function pickCallVoice(id) {
+  const order = ['claude', 'gemini', 'groq'], used = [S.gVoice];
+  for (const o of order) {
+    let v = (S.cVoices || {})[o] || VOICE_POOL[order.indexOf(o)];
+    if (used.includes(v)) v = VOICE_POOL.find(x => !used.includes(x));
+    if (o === id) return v;
+    if (!inCall || callees.some(c => c.id === o)) used.push(v);
+  }
+  return S.gVoice;
+}
 let inCall = false, callees = [], callee = null, conf = [], callStart = 0, callTimer = 0, duoRunning = false, speakingWho = 'jarvis';
 const callVoice = () => callee ? callee.voice() : S.gVoice;
 const namesList = l => l.map(c => c.name).join(' et ');
@@ -2470,6 +2495,7 @@ async function calleeTurn(c, extra) {
     r = r.replace(new RegExp(`^\\s*${c.name}\\s*:\\s*`, 'i'), '').trim();
     conf.push({ who: c.id, text: r });
     callee = c; followPending = true; followAt = Date.now();      // je réécoute après sa réponse
+    if (callees.length > 1) { beep(c.tone, 0.07); await new Promise(res => setTimeout(res, 160)); }   // petit « ding » propre à chaque IA
     await say(r, true, true, 'callee');
   } catch (e) {
     setMode(awake ? 'idle' : 'sleep');
