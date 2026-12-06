@@ -1,0 +1,66 @@
+name: Appli iPhone Jarvis
+
+on:
+  push:
+    branches: [main]
+    paths: ['jarvis-ios/**', '.github/workflows/jarvis-ios.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Outils
+        run: brew install xcodegen
+
+      - name: Générer le projet Xcode
+        working-directory: jarvis-ios
+        run: xcodegen generate
+
+      - name: Compiler (sans signature : AltStore ou Sideloadly signent avec ton compte Apple)
+        working-directory: jarvis-ios
+        run: |
+          set -o pipefail
+          xcodebuild -project Jarvis.xcodeproj -scheme Jarvis -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build 2>&1 | tee build.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
+          grep -q "BUILD SUCCEEDED" build.log
+
+      - name: Erreurs de compilation
+        if: failure()
+        working-directory: jarvis-ios
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          grep -E "error:" build.log | sed 's/^/::error::/' | head -30 || true
+          grep -E "error:|warning:" build.log | head -200 > erreurs.txt || true
+          tail -n 120 build.log >> erreurs.txt || true
+          gh release delete jarvis-ios-erreurs --yes --cleanup-tag || true
+          gh release create jarvis-ios-erreurs erreurs.txt --title "Jarvis iPhone : erreurs de compilation" --notes "Journal de la dernière compilation ratée." --prerelease
+
+      - name: Fabriquer le fichier .ipa
+        working-directory: jarvis-ios
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/Jarvis.app Payload/
+          zip -qr Jarvis.ipa Payload
+          ls -la Jarvis.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Jarvis-ipa
+          path: jarvis-ios/Jarvis.ipa
+
+      - name: Publier le téléchargement
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete jarvis-ios-erreurs --yes --cleanup-tag || true
+          gh release delete jarvis-ios --yes --cleanup-tag || true
+          gh release create jarvis-ios jarvis-ios/Jarvis.ipa --title "Jarvis pour iPhone" --latest=false \
+            --notes "Appli Jarvis pour iPhone, à installer avec AltStore ou Sideloadly (depuis un PC Windows ou un Mac). Fabriquée automatiquement le $(date -u '+%d/%m/%Y à %H:%M UTC')."

@@ -220,6 +220,7 @@
     <label class="chk"><input type="checkbox" id="oClap"> Réveil en tapant deux fois dans les mains</label>
     <label class="field"><span>Sensibilité du clap</span><input type="range" id="oClapSens" min="0" max="1" step="0.05"><small>Plus à droite = plus sensible.</small></label>
     <label class="chk"><input type="checkbox" id="oHands"> Écoute en permanence : dis « Jarvis » à tout moment, sans toucher l'écran</label>
+    <label class="chk" id="oBgWrap" style="display:none"><input type="checkbox" id="oBg"> 📱 Appli iPhone : écouter même quand je suis dans une autre appli (je réponds à voix haute ou je t'envoie une notification)</label>
     <label class="chk"><input type="checkbox" id="oStandby"> Écran de veille : l'écran reste allumé en noir, et Jarvis apparaît quand tu dis son nom</label>
     <label class="field"><span>Reconnaissance de ta voix</span><select id="oStt"><option value="browser">Navigateur (rapide, gratuite)</option><option value="gemini">IA : Groq Whisper ou Gemini (comprend mieux, plus stable sur iPhone)</option></select>
       <small>Si je comprends mal ou si le micro se coupe souvent, choisis Gemini.</small></label>
@@ -278,7 +279,7 @@ const isMobile = isIOS || /Android|Mobi/i.test(navigator.userAgent);
 const DEFAULTS = {
   name: 'JARVIS', user: 'Monsieur', voice: '', clap: !isMobile, clapSens: 0.5, handsFree: !isMobile,
   facing: isMobile ? 'environment' : 'user', interval: 5, hours: 24, camAuto: false, apiKey: '', geminiKey: '', realVoice: true, gVoice: 'Charon', fx: true, vol: 1, rate: 1.03, spClient: '',
-  groqKey: '', mistralKey: '', cerebrasKey: '', cVoices: { claude: 'Sulafat', gemini: 'Kore', groq: 'Fenrir', mistral: 'Puck', cerebras: 'Orus' }, realEco: false, stt: 'browser', silence: 1.6, followUp: true, standby: true
+  groqKey: '', mistralKey: '', cerebrasKey: '', cVoices: { claude: 'Sulafat', gemini: 'Kore', groq: 'Fenrir', mistral: 'Puck', cerebras: 'Orus' }, realEco: false, stt: 'browser', silence: 1.6, followUp: true, standby: true, bgApp: false
 };
 let S = Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem('atlas-settings') || '{}'));
 const saveSettings = () => localStorage.setItem('atlas-settings', JSON.stringify(S));
@@ -287,7 +288,7 @@ if (S.apiKey && !/^sk-ant-/.test(S.apiKey)) { if (!S.geminiKey) S.geminiKey = S.
 const hasAI = () => !!(S.apiKey || S.geminiKey || S.groqKey || S.mistralKey || S.cerebrasKey);
 const sttKey = () => !!(S.groqKey || S.geminiKey);
 const MODEL = 'claude-opus-5-5';
-const APP_VERSION = '25';
+const APP_VERSION = '26';
 const MUSIC_URL = 'https://debyfamille-cloud.github.io/Ma-music/';
 
 const $ = s => document.querySelector(s);
@@ -1783,6 +1784,11 @@ async function uiCommands(raw, low, n) {
     const up = /plus sensible/.test(n);
     return setAndSay(() => { S.clapSens = Math.max(0, Math.min(1, S.clapSens + (up ? 0.15 : -0.15))); }, up ? 'Je serai plus sensible aux claps.' : 'Je serai moins sensible aux claps.');
   }
+  if (/\b(ecoute|ecouter|ecoutes)\b.*\b(en arriere plan|autres? applis?|dehors|hors de l'appli)\b/.test(n)) {
+    if (!IN_APP) return say('Ça, il faut l\'appli Jarvis pour iPhone : sur le site, Apple coupe le micro dès que tu changes d\'appli. Dis « Écoute en permanence » pour que j\'écoute tant que la page est ouverte.'), true;
+    const on = !/\b(desactive|arrete|coupe|stop|plus)\b/.test(n);
+    return setAndSay(() => { S.bgApp = on; if (on) { S.handsFree = true; startContinuous(); } appSync(); }, on ? `D'accord. Même dans une autre appli, dis « ${S.name} » et je t'entends.` : 'Je n\'écoute plus en arrière-plan.');
+  }
   if (/\becoute?r? (en (continu|permanence)|tout le temps|toujours)\b|\bmains libres\b|\breste a l'ecoute\b/.test(n)) {
     if (!SR) return say('Ce navigateur ne gère pas l\'écoute vocale.'), true;
     const on = !/\b(desactive|arrete|coupe|stop|plus)\b/.test(n);
@@ -2420,6 +2426,18 @@ function listProjects() {
   return say(`Voici tes ${Math.min(5, D.projects.length)} derniers projets d'équipe.`);
 }
 
+/* ---------- Appli iPhone (Jarvis installé comme une vraie appli) ---------- */
+const IN_APP = !!window.__jarvisApp;
+function appSync() {   // réglages pour l'écoute en arrière-plan ; les clés restent sur ce téléphone
+  if (!IN_APP) return;
+  window.__jarvisNative({ cmd: 'bg', on: !!S.bgApp, name: S.name, user: S.user, groq: S.groqKey || '', gemini: S.geminiKey || '', cerebras: S.cerebrasKey || '' });
+}
+window.__jarvisRun = t => {   // commande venue de Siri, d'une notification ou de l'arrière-plan
+  if (document.getElementById('start')) $('#goBtn').click();
+  awake = true; lastActivity = Date.now(); hideVeil(); addLog('me', t); command(t);
+};
+window.__jarvisResume = () => { if (wantContinuous) setTimeout(() => { if (!recRunning && !ptt) restartRec(); }, 400); };
+
 /* ---------- Boutons ---------- */
 $('#micBtn').onclick = pushToTalk;
 $('#camBtn').onclick = async () => { if (camStream) { stopCam(); say('Caméra coupée.'); } else if (await startCam()) say('Caméra activée. Je garde en mémoire ce qui se passe.'); };
@@ -2433,7 +2451,7 @@ $('#txt').addEventListener('keydown', e => {
 /* ---------- Réglages ---------- */
 function fillSettings() {
   $('#oName').value = S.name; $('#oUser').value = S.user; $('#oVoice').value = S.voice;
-  $('#oClap').checked = S.clap; $('#oClapSens').value = S.clapSens; $('#oHands').checked = S.handsFree; $('#oStandby').checked = !!S.standby; $('#oEdt').value = edtLines();
+  $('#oClap').checked = S.clap; $('#oClapSens').value = S.clapSens; $('#oHands').checked = S.handsFree; $('#oStandby').checked = !!S.standby; $('#oBg').checked = !!S.bgApp; $('#oBgWrap').style.display = window.__jarvisApp ? '' : 'none'; $('#oEdt').value = edtLines();
   $('#oFacing').value = S.facing; $('#oInterval').value = S.interval; $('#oHours').value = S.hours;
   $('#oCamAuto').checked = S.camAuto; $('#oKey').value = S.apiKey; $('#oGKey').value = S.geminiKey; $('#oQKey').value = S.groqKey || '';
   $('#oReal').checked = S.realVoice; $('#oGVoice').value = S.gVoice; $('#oVClaude').value = S.cVoices.claude; $('#oVGemini').value = S.cVoices.gemini; $('#oVGroq').value = S.cVoices.groq; $('#oVMistral').value = S.cVoices.mistral || 'Puck'; $('#oVCerebras').value = S.cVoices.cerebras || 'Orus'; $('#oMKey').value = S.mistralKey || ''; $('#oCKey').value = S.cerebrasKey || ''; $('#oFx').checked = S.fx; $('#oVol').value = S.vol ?? 1;
@@ -2512,7 +2530,7 @@ $('#oSave').onclick = async () => {
   S.user = $('#oUser').value.trim() || 'Monsieur';
   S.voice = $('#oVoice').value;
   S.clap = $('#oClap').checked; S.clapSens = +$('#oClapSens').value;
-  S.handsFree = $('#oHands').checked && !!SR; S.standby = $('#oStandby').checked; setEdtFromText($('#oEdt').value);
+  S.handsFree = $('#oHands').checked && !!SR; S.standby = $('#oStandby').checked; S.bgApp = $('#oBg').checked; appSync(); setEdtFromText($('#oEdt').value);
   S.facing = $('#oFacing').value;
   S.interval = Math.max(1, parseInt($('#oInterval').value, 10) || 5);
   S.hours = Math.max(1, parseInt($('#oHours').value, 10) || 24);
@@ -3291,12 +3309,14 @@ $('#verTag').textContent = 'v' + APP_VERSION;
 $('#goBtn').insertAdjacentHTML('afterend', `<p style="font-size:11px;margin-top:10px">Version ${APP_VERSION}</p>`);
 if (!SR) S.handsFree = false;
 const SIRI = /[?&](ecoute|siri|go|q)\b/.test(location.search);
+if (window.__jarvisApp) setTimeout(() => { if (document.getElementById('start')) $('#goBtn').click(); }, 400);
 // « Dis Siri, Jarvis » → Siri écoute ta phrase → Jarvis s'ouvre avec ?q=ta phrase et la fait
 const SIRI_Q = (new URLSearchParams(location.search).get('q') || '').trim().slice(0, 500);
 if (SIRI) { $('#goBtn').textContent = SIRI_Q ? 'Voir la réponse' : 'Parler à ' + S.name; $('#start p').textContent = SIRI_Q ? `« ${SIRI_Q} » — touche l'écran n'importe où` : 'Touche l\'écran n\'importe où'; }
 $('#start').addEventListener('click', e => { if (e.target.id !== 'goBtn' && document.getElementById('start')) $('#goBtn').click(); });
 $('#goBtn').onclick = async () => {
   $('#start').remove();
+  if (IN_APP) setTimeout(() => { appSync(); window.__jarvisNative({ cmd: 'ready' }); }, 1200);
   unlockMusic();
   // débloque la synthèse vocale (iPhone) dans le geste utilisateur
   try { speechSynthesis.speak(new SpeechSynthesisUtterance('')); } catch {}
