@@ -257,7 +257,7 @@ if (S.apiKey && !/^sk-ant-/.test(S.apiKey)) { if (!S.geminiKey) S.geminiKey = S.
 const hasAI = () => !!(S.apiKey || S.geminiKey || S.groqKey);
 const sttKey = () => !!(S.groqKey || S.geminiKey);
 const MODEL = 'claude-opus-5-5';
-const APP_VERSION = '14';
+const APP_VERSION = '15';
 const MUSIC_URL = 'https://debyfamille-cloud.github.io/Ma-music/';
 
 const $ = s => document.querySelector(s);
@@ -332,7 +332,8 @@ function draw(now) {
   smooth += (lv - smooth) * 0.2;
 
   let col = mode === 'think' ? '180,140,255' : mode === 'sleep' ? '40,120,170' : mode === 'speak' ? '160,235,255' : '63,208,255';
-  if (inCall && callee) col = mode === 'speak' && speakingWho === 'callee' ? callee.light : mode === 'speak' ? '160,235,255' : callee.rgb;
+  const fc = inCall && (callee || callees[0]);
+  if (fc) col = mode === 'speak' && speakingWho === 'callee' ? fc.light : mode === 'speak' ? '160,235,255' : fc.rgb;
   if (now < partyUntil) { const hh = (t * 120) % 360, k = x => Math.round(255 * Math.max(0, Math.min(1, Math.abs((hh / 60 + x) % 6 - 3) - 1))); col = `${k(0)},${k(4)},${k(2)}`; smooth = Math.max(smooth, 0.3 + 0.3 * Math.abs(Math.sin(t * 8))); }
   const a = mode === 'sleep' ? 0.55 : 1;
   g.clearRect(0, 0, W, H);
@@ -506,7 +507,7 @@ function stopSpeaking() {
   if (curSrc) { try { curSrc.onended = null; curSrc.stop(); } catch {} curSrc = null; playing = false; }
   if (speaking) { speaking = false; speakEnd = Date.now(); setMode(awake ? (S.handsFree ? 'listen' : 'idle') : 'sleep'); }
 }
-function endSpeak() { speaking = false; speakEnd = Date.now(); setMode(awake ? (S.handsFree ? 'listen' : 'idle') : 'sleep'); maybeFollowUp(); }
+function endSpeak() { speaking = false; speakEnd = Date.now(); setMode(awake ? (S.handsFree ? 'listen' : 'idle') : 'sleep'); if (inCall) callColors(); maybeFollowUp(); }
 async function say(text, logIt = true, fromAI = false, who = 'jarvis') {
   if (logIt) addLog(who === 'callee' ? 'callee' : 'atlas', text);
   lastSaid = text;
@@ -519,7 +520,7 @@ async function say(text, logIt = true, fromAI = false, who = 'jarvis') {
       const a = await geminiTTS(text, cacheOnly, who === 'callee' ? callVoice() : S.gVoice);
       if (id !== sayId) return;
       if (!a) return browserSay(text, id, who);
-      speakingWho = who; speaking = true; setMode('speak');
+      speakingWho = who; speaking = true; setMode('speak'); if (inCall) callColors();
       await playPCM(a, who === 'callee');
       if (id === sayId) endSpeak();
       return;
@@ -546,7 +547,7 @@ function browserSay(text, id, who = 'jarvis') {
     u.lang = 'fr-FR'; const v = pickVoice(); if (v) u.voice = v;
     u.rate = S.rate || 1.03; u.pitch = 0.92; u.volume = S.vol ?? 1;
     if (who === 'callee') { const o = voices.filter(x => /^fr/i.test(x.lang) && x !== v).sort((a, b) => voiceScore(b) - voiceScore(a))[0]; if (o) u.voice = o; u.pitch = 1.08; }
-    u.onstart = () => { if (id === sayId) { speakingWho = who; speaking = true; setMode('speak'); } };
+    u.onstart = () => { if (id === sayId) { speakingWho = who; speaking = true; setMode('speak'); if (inCall) callColors(); } };
     u.onend = u.onerror = () => { if (id === sayId) endSpeak(); res(); };
     speechSynthesis.speak(u);
     setTimeout(() => { if (speaking && id === sayId && !speechSynthesis.speaking) u.onend(); }, 20000);
@@ -1179,7 +1180,7 @@ async function ai(messages, system, maxTokens) {
 const SYSTEM = () => `Tu es ${S.name}, l'assistant vocal personnel de l'utilisateur, façon majordome IA futuriste : poli, efficace, une pointe d'humour. Tu appelles l'utilisateur « ${S.user} ». Tu réponds en français, en 1 à 3 phrases courtes faites pour être lues à voix haute : pas de listes, pas de markdown, pas d'émojis, pas d'abréviations. Date et heure actuelles : ${new Date().toLocaleString('fr-FR')}.${nowPlayingCtx()}`;
 const ROUTER = `
 Tu pilotes aussi une application. Si la demande de l'utilisateur correspond clairement à l'une de ces actions, réponds UNIQUEMENT par « CMD: » suivi de la commande, sans rien d'autre (adapte les valeurs entre crochets) :
-quelle heure est-il | quel jour on est | minuteur de [durée] | annule le minuteur | lance le chrono | arrête le chrono | rappelle-moi de [chose] à [heure]h[minutes] | rappelle-moi dans [durée] de [chose] | réveille-moi à [heure]h[minutes] | mes rappels | note que [texte] | lis mes notes | ajoute [articles] à la liste | ma liste de courses | enlève [article] de la liste | météo | météo demain | briefing | active la caméra | coupe la caméra | où sont mes [objet] | montre-moi ce qui s'est passé à [heure]h | qu'est-ce que tu vois | mets de la musique | joue [titre ou artiste] | mets [titre ou artiste] sur spotify | mets [titre ou artiste] sur youtube | c'est quoi cette musique | pause la musique | reprends la musique | chanson suivante | chanson précédente | monte la musique | baisse la musique | ouvre ma musique | connecte spotify | mode fête | appelle claude | appelle gemini | appelle groq | ouvre [nom d'une appli] | mes projets | ouvre wikirésumé | ouvre le créateur de sonneries | ouvre la bibliothèque des poètes | ouvre les réglages | ferme | change de voix | voix d'homme | voix de femme | parle plus fort | parle moins fort | parle plus vite | parle plus lentement | appelle-moi [nom] | allume la lampe | batterie | raconte une blague | pile ou face | dors
+quelle heure est-il | quel jour on est | minuteur de [durée] | annule le minuteur | lance le chrono | arrête le chrono | rappelle-moi de [chose] à [heure]h[minutes] | rappelle-moi dans [durée] de [chose] | réveille-moi à [heure]h[minutes] | mes rappels | note que [texte] | lis mes notes | ajoute [articles] à la liste | ma liste de courses | enlève [article] de la liste | météo | météo demain | briefing | active la caméra | coupe la caméra | où sont mes [objet] | montre-moi ce qui s'est passé à [heure]h | qu'est-ce que tu vois | mets de la musique | joue [titre ou artiste] | mets [titre ou artiste] sur spotify | mets [titre ou artiste] sur youtube | c'est quoi cette musique | pause la musique | reprends la musique | chanson suivante | chanson précédente | monte la musique | baisse la musique | ouvre ma musique | connecte spotify | mode fête | appelle claude | appelle gemini | appelle groq | appelle gemini et groq | ouvre [nom d'une appli] | mes projets | ouvre wikirésumé | ouvre le créateur de sonneries | ouvre la bibliothèque des poètes | ouvre les réglages | ferme | change de voix | voix d'homme | voix de femme | parle plus fort | parle moins fort | parle plus vite | parle plus lentement | appelle-moi [nom] | allume la lampe | batterie | raconte une blague | pile ou face | dors
 Pour toute autre demande (question, discussion, conseil), réponds normalement.`;
 const blobB64 = b => new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result.split(',')[1]); fr.readAsDataURL(b); });
 
@@ -1753,7 +1754,7 @@ const HELP_HTML = `<b>Commandes</b><br>
 🧮 « Combien font 12 fois 7 » · « 15 pour cent de 80 » · « Racine de 144 » · « Pile ou face » · « Lance deux dés » · « Nombre entre 1 et 100 »<br>
 📷 « Active la caméra » · « Où sont mes clés ? » · « Montre-moi ce qui s'est passé à 15h » · « Qu'est-ce que tu vois ? »<br>
 🎵 « Mets de la musique » · « Joue Ninho » · « C'est quoi cette musique ? » · « Pause » · « Reprends » · « Suivant » · « Précédent » · « Monte la musique » · « Mets Aya Nakamura sur Spotify » · « Ouvre ma musique » · « Connecte Spotify » · « Mode fête »<br>
-📞 « Appelle Claude » · « Appelle Gemini » · « Appelle Groq » (avec leur clé) · pendant l'appel : parle-lui normalement · « Discute avec Jarvis » · « Appelle Gemini » (change d'interlocuteur) · « Raccroche »<br>
+📞 « Appelle Gemini » · « Appelle Groq » · « Appelle Claude » · « Appelle Gemini et Groq » (les deux en même temps) · pendant l'appel : « Discutez entre vous » · « Discute avec Jarvis » · « Ajoute Claude » · « Gemini, … » (parler à une seule) · « Au revoir Groq » · « Raccroche »<br>
 🗂 « Mes projets » · « Ouvre WikiRésumé » · « Ouvre le créateur de sonneries » · « Ouvre la bibliothèque des poètes »<br>
 📱 « Ouvre Roblox » · « Lance Snapchat » · « Ouvre WhatsApp » · « Ouvre l'appli Duolingo » (jeux, réseaux, musique, vidéo…)<br>
 🔎 « Cherche recette de crêpes » · « Wikipédia tour Eiffel »<br>
@@ -1772,7 +1773,7 @@ async function command(raw, fromAI) {
   let m;
 
   if (inCall && !fromAI) return callInput(raw, n);
-  if ((m = n.match(new RegExp(`\\b(appelle|appeler|appel|appele|telephone a|passe moi|mets moi en relation avec|je veux parler a|contacte|sonne) (a |à )?${CALL_NAMES}\\b|^${CALL_NAMES}$`)))) return startCall(calleeId(m[3] || m[4]));
+  if (new RegExp(`\\b(appelle|appeler|appel|appele|telephone a|passe moi|mets moi en relation avec|je veux parler a|contacte|sonne)\\b.*\\b(${CALL_WORD})\\b|^(${CALL_WORD})$`).test(n)) return startCall(namesIn(n));
   if (await uiCommands(raw, low, n)) return;
   if (await musicCommands(raw, low, n, low0)) return;
   if (/^(dors|veille|mets toi en veille|au revoir|bonne nuit|c'est tout|repose toi|a plus|a plus tard)\b/.test(n)) return goSleep();
@@ -2359,26 +2360,45 @@ async function appCommand(n) {
   return false;
 }
 
-/* ---------- Mode appel : « Appelle Claude / Gemini / Groq » ----------
+/* ---------- Mode appel : « Appelle Claude / Gemini / Groq » (une ou plusieurs IA à la fois) ----------
    Chaque IA répond vraiment elle-même, avec sa propre clé : on n'en fait jamais parler une à la place d'une autre.
    Gemini sert aussi à lire les réponses à voix haute (voix réaliste). */
 const CALLEES = {
-  claude: { name: 'Claude', hex: '#e8875f', rgb: '232,135,95', light: '255,170,130', key: () => S.apiKey,
+  claude: { id: 'claude', name: 'Claude', hex: '#e8875f', rgb: '232,135,95', light: '255,175,135', key: () => S.apiKey,
     voice: () => S.gVoice === 'Sulafat' ? 'Iapetus' : 'Sulafat',
     who: 'une IA créée par Anthropic', send: (m, s) => claude(m, s, 400),
     help: 'il faut une <b>clé Claude</b> (payante) : crée-la sur <b>console.anthropic.com</b> → API Keys, ajoute un peu de crédit, puis colle-la dans Réglages → « Clé Claude ».' },
-  gemini: { name: 'Gemini', hex: '#7aa7ff', rgb: '110,150,255', light: '170,200,255', key: () => S.geminiKey,
+  gemini: { id: 'gemini', name: 'Gemini', hex: '#a46bff', rgb: '150,95,255', light: '205,170,255', key: () => S.geminiKey,
     voice: () => S.gVoice === 'Kore' ? 'Aoede' : 'Kore',
     who: 'une IA créée par Google', send: (m, s) => gemini(m, s),
     help: 'il faut une <b>clé Gemini</b> (gratuite) : crée-la sur <b>aistudio.google.com</b> → Get API key, puis colle-la dans Réglages → « Clé Gemini ».' },
-  groq: { name: 'Groq', hex: '#ff6a4d', rgb: '245,90,60', light: '255,160,140', key: () => S.groqKey,
+  groq: { id: 'groq', name: 'Groq', hex: '#ffcc33', rgb: '255,200,40', light: '255,232,150', key: () => S.groqKey,
     voice: () => S.gVoice === 'Fenrir' ? 'Puck' : 'Fenrir',
     who: 'un modèle d\'IA ouvert (par exemple Llama, de Meta) qui tourne sur les serveurs ultra-rapides de Groq ; l\'utilisateur t\'appelle « Groq ». Si on te demande qui tu es, dis-le honnêtement', send: (m, s) => groq(m, s, 400),
     help: 'il faut une <b>clé Groq</b> (gratuite) : crée-la sur <b>console.groq.com</b> → API Keys, puis colle-la dans Réglages → « Clé Groq ».' }
 };
-let inCall = false, callee = null, callHist = [], callStart = 0, callTimer = 0, duoRunning = false, speakingWho = 'jarvis';
+let inCall = false, callees = [], callee = null, conf = [], callStart = 0, callTimer = 0, duoRunning = false, speakingWho = 'jarvis';
 const callVoice = () => callee ? callee.voice() : S.gVoice;
-const CALL_SYS = () => `Tu es ${callee.name}, ${callee.who}. Tu es en appel vocal avec ${S.user}, qui t'appelle depuis ${S.name}, son assistant vocal fait maison. Parle français, comme au téléphone : 1 à 3 phrases courtes, naturelles et chaleureuses, avec une pointe d'humour. Pas de listes, pas de markdown, pas d'émojis. Si on te demande d'agir sur le téléphone (minuteur, musique…), rappelle gentiment qu'il suffit de raccrocher et de demander à ${S.name}. Date et heure : ${new Date().toLocaleString('fr-FR')}.`;
+const namesList = l => l.map(c => c.name).join(' et ');
+const CALL_SYS = c => {
+  const others = callees.filter(x => x !== c);
+  return `Tu es ${c.name}, ${c.who}. Tu es en appel vocal avec ${S.user}, qui t'appelle depuis ${S.name}, son assistant vocal fait maison.` +
+    (others.length ? ` C'est un appel à plusieurs : ${others.map(o => `${o.name} (${o.who.split(';')[0]})`).join(', ')} est aussi en ligne. Les répliques des autres te sont données avec le nom de celui qui parle. Ne parle que pour toi-même, n'écris jamais les répliques des autres.` : '') +
+    ` Parle français, comme au téléphone : 1 à 3 phrases courtes, naturelles et chaleureuses, avec une pointe d'humour. Pas de listes, pas de markdown, pas d'émojis, ne commence pas par ton nom. Si on te demande d'agir sur le téléphone (minuteur, musique…), rappelle gentiment qu'il suffit de raccrocher et de demander à ${S.name}. Date et heure : ${new Date().toLocaleString('fr-FR')}.`;
+};
+// La conversation commune, vue par une IA : ses répliques = « assistant », celles des autres = « user » avec le nom de qui parle
+function confFor(c, extra) {
+  const msgs = [];
+  const add = (role, text) => { const l = msgs[msgs.length - 1]; if (l && l.role === role) l.parts[0].text += '\n' + text; else msgs.push({ role, parts: [{ text }] }); };
+  for (const x of conf.slice(-24)) {
+    if (x.who === c.id) add('assistant', x.text);
+    else add('user', `${x.who === 'user' ? S.user : x.who === 'jarvis' ? S.name : CALLEES[x.who].name} : ${x.text}`);
+  }
+  if (extra) add('user', extra);
+  if (!msgs.length || msgs[0].role !== 'user') msgs.unshift({ role: 'user', parts: [{ text: '(L\'appel commence.)' }] });
+  if (msgs[msgs.length - 1].role !== 'user') add('user', '(À toi de parler.)');
+  return msgs;
+}
 function ring(times = 2) {
   return new Promise(res => {
     try {
@@ -2393,69 +2413,93 @@ function ring(times = 2) {
     setTimeout(res, times * 2600 - 900);
   });
 }
+// Couleurs : barre d'appel + fond de l'écran aux couleurs de l'IA (celle qui parle, ou toutes en conférence)
+function callColors() {
+  const bar = $('#callBar'), focus = callee || callees[0];
+  if (!inCall || !focus) { document.body.style.background = ''; return; }
+  const glows = callees.length > 1 && !(speaking && speakingWho === 'callee')
+    ? callees.map((c, i) => `radial-gradient(ellipse at ${callees.length === 2 ? (i ? 80 : 20) : 15 + 35 * i}% 45%, rgba(${c.rgb},.55), transparent 65%)`).join(',')
+    : `radial-gradient(ellipse at 50% 42%, rgba(${focus.rgb},.6), rgba(${focus.rgb},.18) 55%, transparent 85%)`;
+  document.body.style.background = glows + ', var(--bg)';
+  bar.style.borderColor = focus.hex; bar.style.boxShadow = `0 0 18px rgba(${focus.rgb},.5)`;
+}
 function callUI(text) {
-  const bar = $('#callBar');
-  bar.classList.toggle('hidden', !inCall);
+  $('#callBar').classList.toggle('hidden', !inCall);
   document.body.classList.toggle('incall', inCall);
-  if (callee) { bar.style.borderColor = callee.hex; bar.style.boxShadow = `0 0 18px rgba(${callee.rgb},.45)`; }
-  if (text) $('#callTxt').textContent = text;
+  callColors();
+  if (text) $('#callTxt').innerHTML = text;
 }
-async function startCall(id) {
-  const c = CALLEES[id];
-  if (inCall) return say(`Vous êtes déjà en ligne avec ${callee.name}. Dites « raccroche » d'abord.`);
-  if (!c.key()) {
-    addLog('atlas', `📞 Pour appeler ${c.name}, ${c.help} Elle reste sur ton appareil. Ne l'envoie à personne.`, true);
-    return say(`Pour appeler ${c.name}, il me faut sa clé dans les réglages. Je ne vais pas faire semblant d'être ${c.name}.`);
+const callLabel = () => '📞 ' + callees.map(c => `<b style="color:${c.hex}">${esc(c.name)}</b>`).join(' + ');
+function missingKey(c) {
+  addLog('atlas', `📞 Pour appeler ${c.name}, ${c.help} Elle reste sur ton appareil. Ne l'envoie à personne.`, true);
+  return say(`Pour appeler ${c.name}, il me faut sa clé dans les réglages. Je ne vais pas faire semblant d'être ${c.name}.`);
+}
+async function startCall(ids) {
+  ids = [...new Set(ids)];
+  if (inCall) return addToCall(ids);
+  const list = ids.map(i => CALLEES[i]), miss = list.find(c => !c.key());
+  if (miss) return missingKey(miss);
+  inCall = true; callees = list; callee = null; conf = []; awake = true; lastActivity = Date.now(); followPending = false;
+  callUI(callLabel() + ' · appel…');
+  await say(`Je vous mets en relation avec ${namesList(list)}, ${S.user}.`);
+  if (!inCall) return;
+  callUI(callLabel() + ' · ça sonne…'); await ring();
+  if (!inCall) return;
+  callStart = Date.now(); clearInterval(callTimer);
+  const tick = () => { const s = Math.floor((Date.now() - callStart) / 1000); callUI(`${callLabel()} · ${pad(Math.floor(s / 60))}:${pad(s % 60)}`); };
+  callTimer = setInterval(tick, 1000); tick();
+  for (const c of list) {
+    if (!inCall) return;
+    await calleeTurn(c, `(${S.user} t'appelle via ${S.name}${list.length > 1 ? ` avec ${namesList(list.filter(x => x !== c))}` : ''} et tu viens de décrocher. Dis bonjour en une phrase.)`);
   }
-  inCall = true; callee = c; callHist = []; awake = true; lastActivity = Date.now(); followPending = false;
-  callUI(`📞 Appel de ${c.name}…`);
-  await say(`Je vous mets en relation avec ${c.name}, ${S.user}.`);
-  if (!inCall) return;
-  callUI('📞 Ça sonne…'); await ring();
-  if (!inCall) return;
-  callStart = Date.now();
-  callTimer = setInterval(() => { const s = Math.floor((Date.now() - callStart) / 1000); callUI(`📞 En appel avec ${c.name} · ${pad(Math.floor(s / 60))}:${pad(s % 60)}`); }, 1000);
-  callUI(`📞 En appel avec ${c.name} · 00:00`);
-  await calleeTurn(`(${S.user} t'appelle via ${S.name} et tu viens de décrocher. Dis bonjour en une phrase.)`);
 }
-async function calleeTurn(text) {
-  const c = callee;
+async function addToCall(ids) {
+  const add = ids.map(i => CALLEES[i]).filter(c => !callees.includes(c));
+  if (!add.length) return say(`${namesList(ids.map(i => CALLEES[i]))} est déjà en ligne.`);
+  const miss = add.find(c => !c.key()); if (miss) return missingKey(miss);
+  await say(`J'ajoute ${namesList(add)} à l'appel.`);
+  await ring(1);
+  callees.push(...add);
+  for (const c of add) if (inCall) await calleeTurn(c, `(${S.name} vient de t'ajouter à l'appel, déjà en cours avec ${S.user} et ${namesList(callees.filter(x => x !== c && !add.includes(x)))}. Dis bonjour à tout le monde en une phrase.)`);
+}
+async function calleeTurn(c, extra) {
   setMode('think'); lastActivity = Date.now();
-  callHist.push({ role: 'user', parts: [{ text }] });
   try {
-    const r = await c.send(callHist.slice(-16), CALL_SYS());
-    if (!inCall || callee !== c) return;
-    callHist.push({ role: 'assistant', parts: [{ text: r }] });
-    followPending = true; followAt = Date.now();          // je réécoute après sa réponse
+    let r = await c.send(confFor(c, extra), CALL_SYS(c));
+    if (!inCall || !callees.includes(c)) return;
+    r = r.replace(new RegExp(`^\\s*${c.name}\\s*:\\s*`, 'i'), '').trim();
+    conf.push({ who: c.id, text: r });
+    callee = c; followPending = true; followAt = Date.now();      // je réécoute après sa réponse
     await say(r, true, true, 'callee');
   } catch (e) {
-    callHist.pop(); setMode(awake ? 'idle' : 'sleep');
-    if (inCall) await say('La ligne grésille. ' + e.message);
+    setMode(awake ? 'idle' : 'sleep');
+    if (inCall) await say(`La ligne de ${c.name} grésille. ` + e.message);
   }
 }
-// Jarvis et l'IA appelée discutent entre eux quelques échanges
-async function duo(rounds = 3) {
+// Les IA discutent entre elles (et avec Jarvis si on le demande)
+async function duo(withJarvis, rounds) {
   if (duoRunning) return;
-  const c = callee;
   duoRunning = true; followPending = false;
-  await say(`Avec plaisir. ${c.name}, ici ${S.name}.`);
-  let last = '';
+  const cast = withJarvis || callees.length === 1 ? ['jarvis', ...callees] : [...callees];
+  rounds = rounds || (cast.length === 2 ? 3 : 2);
+  await say(cast.includes('jarvis') ? `Avec plaisir. ${namesList(callees)}, ici ${S.name}.` : `Je vous laisse discuter, ${namesList(callees)}. ${S.user} écoute.`);
   try {
-    for (let i = 0; i < rounds && inCall && duoRunning; i++) {
-      setMode('think');
-      const jl = await ai([{ role: 'user', parts: [{ text: i === 0
-        ? `${c.name} est en ligne. Salue-le et pose-lui une question amusante, en une ou deux phrases.`
-        : `${c.name} vient de te répondre : « ${last} ». Réponds-lui en une ou deux phrases, avec humour, et relance la discussion.` }] }],
-        SYSTEM() + ` Tu es en appel à trois avec ${S.user} et ${c.name}, ${c.who.split(';')[0]}. Tu parles à ${c.name} en restant toi-même, ${S.name}.`, 300);
-      if (!inCall || !duoRunning) break;
-      await say(jl, true, true);
-      if (!inCall || !duoRunning) break;
-      setMode('think');
-      callHist.push({ role: 'user', parts: [{ text: `${S.name}, l'assistant vocal de ${S.user}, te dit : « ${jl} »` }] });
-      const cl = await c.send(callHist.slice(-16), CALL_SYS() + ` ${S.name}, l'assistant de ${S.user}, participe à l'appel et te parle : réponds-lui directement, en une ou deux phrases.`);
-      callHist.push({ role: 'assistant', parts: [{ text: cl }] }); last = cl;
-      if (!inCall || !duoRunning) break;
-      await say(cl, true, true, 'callee');
+    for (let r = 0; r < rounds && inCall && duoRunning; r++) {
+      for (const sp of cast) {
+        if (!inCall || !duoRunning) break;
+        const others = cast.filter(x => x !== sp).map(x => x === 'jarvis' ? S.name : x.name).join(' et ');
+        const ask = r === 0 && sp === cast[0] ? `(Lance la discussion avec ${others} : salue et pose une question amusante ou un sujet de débat, en une ou deux phrases.)`
+          : `(Réponds directement à ${others}, en une ou deux phrases, avec humour, et relance la discussion.)`;
+        setMode('think');
+        if (sp === 'jarvis') {
+          const hist = conf.slice(-10).map(x => `${x.who === 'user' ? S.user : x.who === 'jarvis' ? S.name : CALLEES[x.who].name} : ${x.text}`).join('\n');
+          const jl = await ai([{ role: 'user', parts: [{ text: (hist ? `Voici la conversation :\n${hist}\n\n` : '') + ask }] }],
+            SYSTEM() + ` Tu es en appel avec ${S.user} et ${callees.map(c => `${c.name} (${c.who.split(';')[0]})`).join(', ')}. Tu parles en restant toi-même, ${S.name}. Ne commence pas par ton nom.`, 300);
+          if (!inCall || !duoRunning) break;
+          const t = jl.replace(new RegExp(`^\\s*${S.name}\\s*:\\s*`, 'i'), '').trim();
+          conf.push({ who: 'jarvis', text: t }); await say(t, true, true);
+        } else await calleeTurn(sp, ask);
+      }
     }
   } catch (e) { if (inCall) await say('La ligne grésille. ' + e.message); }
   const was = duoRunning; duoRunning = false;
@@ -2465,22 +2509,41 @@ function endCall(silent) {
   if (!inCall) return;
   const s = Math.floor((Date.now() - (callStart || Date.now())) / 1000);
   inCall = false; duoRunning = false; followPending = false; clearInterval(callTimer);
-  stopSpeaking(); if (ptt) pttStop(); callUI(); callee = null;
+  stopSpeaking(); if (ptt) pttStop(); callees = []; callee = null; callUI();
   beep(480, 0.1, 2);
   if (!silent) setTimeout(() => say(`Appel terminé${s > 5 ? `, il a duré ${s >= 60 ? Math.floor(s / 60) + ' minute' + (s >= 120 ? 's ' : ' ') : ''}${s % 60} seconde${s % 60 > 1 ? 's' : ''}` : ''}.`), 500);
 }
-const CALL_NAMES = '(claude|gemini|gemmini|jemini|groq|grok|grock|groc)';
+const CALL_WORD = 'claude|gemini|gemmini|jemini|groq|grok|grock|groc';
+const CALL_NAMES = `(${CALL_WORD})`;
 function calleeId(word) { return /^(claude)$/.test(word) ? 'claude' : /^(gemini|gemmini|jemini)$/.test(word) ? 'gemini' : 'groq'; }
+const namesIn = n => [...n.matchAll(new RegExp(`\\b(${CALL_WORD})\\b`, 'g'))].map(m => calleeId(m[1]));
 async function callInput(raw, n) {
   lastActivity = Date.now();
-  if (new RegExp(`\\b(raccroche|raccrocher|racroche|fin de l'appel|termine l'appel|termine l appel|coupe l'appel|arrete l'appel|stoppe l'appel|(au revoir|bye|ciao|a plus|bonne (soiree|journee|nuit)) ${CALL_NAMES})\\b`).test(n)) return endCall();
-  // « appelle Gemini » pendant un appel : on change d'interlocuteur
-  const sw = n.match(new RegExp(`\\b(appelle|passe moi|mets moi en relation avec|je veux parler a) ${CALL_NAMES}\\b`));
-  if (sw && CALLEES[calleeId(sw[2])] !== callee) { endCall(true); await new Promise(r => setTimeout(r, 600)); return startCall(calleeId(sw[2])); }
-  if (/^(chut|stop|tais toi|silence|attends)$/.test(n)) { duoRunning = false; return stopSpeaking(); }
-  if (new RegExp(`\\b(parle|discute|discuter|parler|discutez|parlez)\\b.*\\b(avec|a|entre)\\b.*\\b(jarvis|atlas|lui|toi|vous|${CALL_NAMES.slice(1, -1)})\\b|\\bdis bonjour a (jarvis|${CALL_NAMES.slice(1, -1)})\\b`).test(n) || (wakeWord() && n.includes('parle') && n.includes(wakeWord())))
-    return duo();
-  return calleeTurn(raw);
+  // « au revoir Groq » en conférence : seul Groq raccroche
+  const bye = n.match(new RegExp(`\\b(au revoir|bye|ciao|a plus|bonne (soiree|journee|nuit)|raccroche avec|enleve|vire) ${CALL_NAMES}\\b`));
+  if (bye && callees.length > 1) {
+    const c = CALLEES[calleeId(bye[bye.length - 1])];
+    if (callees.includes(c)) {
+      await calleeTurn(c, `(${S.user} te dit au revoir : tu quittes l'appel. Dis au revoir en une phrase courte.)`);
+      callees = callees.filter(x => x !== c); if (callee === c) callee = null; beep(480, 0.1, 1); callUI();
+      return say(`${c.name} a quitté l'appel.`);
+    }
+  }
+  if (bye || /\b(raccroche|raccrocher|racroche|fin de l'appel|termine l'appel|termine l appel|coupe l'appel|arrete l'appel|stoppe l'appel|raccrochez)\b/.test(n)) return endCall();
+  // « appelle aussi Gemini » / « ajoute Groq » : conférence ; « appelle Gemini » seul : on change d'interlocuteur
+  if (new RegExp(`\\b(appelle|passe moi|mets moi en relation avec|je veux parler a|ajoute|rajoute|invite)\\b.*\\b(${CALL_WORD})\\b`).test(n)) {
+    const ids = namesIn(n);
+    if (/\b(aussi|ajoute|rajoute|invite|en plus|avec nous|les deux|tous)\b/.test(n)) return addToCall(ids);
+    if (!(ids.length === 1 && callees.length === 1 && callees[0].id === ids[0])) { endCall(true); await new Promise(r => setTimeout(r, 600)); return startCall(ids); }
+  }
+  if (/^(chut|stop|tais toi|taisez vous|silence|attends)$/.test(n)) { duoRunning = false; return stopSpeaking(); }
+  if (new RegExp(`\\b(parle|discute|discuter|parler|discutez|parlez|debattez|debattre)\\b.*\\b(avec|a|entre)\\b.*\\b(jarvis|atlas|lui|toi|vous|${CALL_WORD})\\b|\\b(discutez|parlez|debattez)\\b|\\bdis bonjour a (jarvis|${CALL_WORD})\\b`).test(n) || (wakeWord() && n.includes('parle') && n.includes(wakeWord())))
+    return duo(/\b(jarvis|atlas)\b/.test(n) || (wakeWord() && n.includes(wakeWord()) && !/^jarvis\b/.test(n)));
+  // Message à une IA en particulier (« Gemini, … ») ou à tout le monde
+  const first = n.match(new RegExp(`^(${CALL_WORD})\\b`));
+  conf.push({ who: 'user', text: raw });
+  const targets = first ? [CALLEES[calleeId(first[1])]].filter(c => callees.includes(c)) : [...callees];
+  for (const c of (targets.length ? targets : callees)) { if (!inCall) break; await calleeTurn(c); }
 }
 
 /* ---------- Démarrage ---------- */
