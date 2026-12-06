@@ -287,7 +287,7 @@ if (S.apiKey && !/^sk-ant-/.test(S.apiKey)) { if (!S.geminiKey) S.geminiKey = S.
 const hasAI = () => !!(S.apiKey || S.geminiKey || S.groqKey || S.mistralKey || S.cerebrasKey);
 const sttKey = () => !!(S.groqKey || S.geminiKey);
 const MODEL = 'claude-opus-5-5';
-const APP_VERSION = '24';
+const APP_VERSION = '25';
 const MUSIC_URL = 'https://debyfamille-cloud.github.io/Ma-music/';
 
 const $ = s => document.querySelector(s);
@@ -1063,7 +1063,7 @@ async function groq(messages, system, maxTokens = 1024) {
   const ms = await qModels(), models = imgs ? ms.vision : ms.text;
   if (!models.length) { const e = new Error('Groq ne peut pas regarder les images en ce moment.'); e.status = 0; throw e; }
   const body = m => ({
-    model: m, max_tokens: Math.min(maxTokens, 2048), temperature: 0.6,
+    model: m, max_tokens: Math.min(maxTokens, 8000), temperature: 0.6,
     messages: [{ role: 'system', content: system }, ...messages.map(x => ({
       role: x.role === 'assistant' ? 'assistant' : 'user',
       content: x.parts.some(p => p.img) ? x.parts.map(p => p.img ? { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + p.img } } : { type: 'text', text: p.text })
@@ -1240,7 +1240,7 @@ async function oai(id, messages, system, maxTokens = 1024) {
   if (imgs && !P.vision.length) { const e = new Error(`${P.name} ne peut pas regarder les images.`); e.status = 0; throw e; }
   const ms = await oaiModels(P), models = imgs ? ms.vision : ms.text;
   const body = m => ({
-    model: m, max_tokens: Math.min(maxTokens, 2048), temperature: 0.6,
+    model: m, max_tokens: Math.min(maxTokens, 8000), temperature: 0.6,
     messages: [{ role: 'system', content: system }, ...messages.map(x => ({
       role: x.role === 'assistant' ? 'assistant' : 'user',
       content: x.parts.some(p => p.img) ? x.parts.map(p => p.img ? { type: 'image_url', image_url: P.imgStr ? 'data:image/jpeg;base64,' + p.img : { url: 'data:image/jpeg;base64,' + p.img } } : { type: 'text', text: p.text })
@@ -1279,11 +1279,11 @@ async function ai(messages, system, maxTokens) {
   if (S.apiKey) return claude(messages, system, maxTokens);
   throw err || new Error('Aucune clé d\'IA.');
 }
-const JARVIS_CAN = 'répondre à la voix, se réveiller quand on dit son nom ou qu\'on tape dans les mains, minuteurs, chrono, rappels et réveils, notes, liste de courses, météo, calculs, Wikipédia, mémoire caméra (retrouver où on a posé un objet), décrire ce que voit la caméra ou une image envoyée, musique (sa bibliothèque Ma Musique, Spotify, YouTube), ouvrir des applis et ses autres projets, lampe torche, blagues, appels vocaux avec Gemini, Groq, Mistral, Cerebras et Claude (aussi à plusieurs, en leur montrant des photos), mode groupe en haut-parleur pour ses potes, aide aux devoirs en photo, emploi du temps et contrôles, révisions, jeux (quiz, qui suis-je, action ou vérité, devinettes, vrai ou faux), traduction';
+const JARVIS_CAN = 'répondre à la voix, se réveiller quand on dit son nom ou qu\'on tape dans les mains, minuteurs, chrono, rappels et réveils, notes, liste de courses, météo, calculs, Wikipédia, mémoire caméra (retrouver où on a posé un objet), décrire ce que voit la caméra ou une image envoyée, musique (sa bibliothèque Ma Musique, Spotify, YouTube), ouvrir des applis et ses autres projets, lampe torche, blagues, appels vocaux avec Gemini, Groq, Mistral, Cerebras et Claude (aussi à plusieurs, en leur montrant des photos), mode groupe en haut-parleur pour ses potes, partage d\'écran sur PC (les IA commentent), projets d\'équipe où les IA créent ensemble des mini-jeux ou des textes, aide aux devoirs en photo, emploi du temps et contrôles, révisions, jeux (quiz, qui suis-je, action ou vérité, devinettes, vrai ou faux), traduction';
 const SYSTEM = () => `Tu es ${S.name}, l'assistant vocal personnel de l'utilisateur, façon majordome IA futuriste : poli, efficace, une pointe d'humour. Tu appelles l'utilisateur « ${S.user} ». Tu réponds en français, en 1 à 3 phrases courtes faites pour être lues à voix haute : pas de listes, pas de markdown, pas d'émojis, pas d'abréviations. Date et heure actuelles : ${new Date().toLocaleString('fr-FR')}.${nowPlayingCtx()}${typeof groupMode !== 'undefined' && groupMode ? ' Mode groupe : plusieurs personnes (des amis ou camarades de classe, des ados) te parlent en même temps ; sois sympa et bienveillant, et ne demande jamais d\'informations personnelles.' : ''} Tu es une appli web faite maison, et tu sais faire : ${JARVIS_CAN}. Si on te demande des idées d\'amélioration, propose des choses réalistes pour une appli web sur téléphone.${typeof gameSys === 'function' ? gameSys() : ''}${typeof tutorUntil !== 'undefined' && tutorUntil > Date.now() ? TUTOR : ''}`;
 const ROUTER = `
 Tu pilotes aussi une application. Si la demande de l'utilisateur correspond clairement à l'une de ces actions, réponds UNIQUEMENT par « CMD: » suivi de la commande, sans rien d'autre (adapte les valeurs entre crochets) :
-quelle heure est-il | quel jour on est | minuteur de [durée] | annule le minuteur | lance le chrono | arrête le chrono | rappelle-moi de [chose] à [heure]h[minutes] | rappelle-moi dans [durée] de [chose] | réveille-moi à [heure]h[minutes] | mes rappels | note que [texte] | lis mes notes | ajoute [articles] à la liste | ma liste de courses | enlève [article] de la liste | météo | météo demain | briefing | active la caméra | coupe la caméra | où sont mes [objet] | montre-moi ce qui s'est passé à [heure]h | qu'est-ce que tu vois | mets de la musique | joue [titre ou artiste] | mets [titre ou artiste] sur spotify | mets [titre ou artiste] sur youtube | c'est quoi cette musique | pause la musique | reprends la musique | chanson suivante | chanson précédente | monte la musique | baisse la musique | ouvre ma musique | connecte spotify | mode fête | mode groupe | envoie ça au groupe | aide-moi pour mon exercice | j'ai un contrôle de [matière] [jour] | j'ai quoi demain | mes contrôles | le [jour] j'ai [cours] | interroge-moi sur [sujet] | lance un quiz sur [thème] | on joue à qui suis-je | action ou vérité | des devinettes | vrai ou faux | arrête le jeu | traduis en [langue] [texte] | écoute en permanence | appelle claude | appelle gemini | appelle groq | appelle gemini et groq | appelle mistral | appelle cerebras | ouvre [nom d'une appli] | mes projets | ouvre wikirésumé | ouvre le créateur de sonneries | ouvre la bibliothèque des poètes | ouvre les réglages | ferme | change de voix | voix d'homme | voix de femme | parle plus fort | parle moins fort | parle plus vite | parle plus lentement | appelle-moi [nom] | allume la lampe | batterie | raconte une blague | pile ou face | dors
+quelle heure est-il | quel jour on est | minuteur de [durée] | annule le minuteur | lance le chrono | arrête le chrono | rappelle-moi de [chose] à [heure]h[minutes] | rappelle-moi dans [durée] de [chose] | réveille-moi à [heure]h[minutes] | mes rappels | note que [texte] | lis mes notes | ajoute [articles] à la liste | ma liste de courses | enlève [article] de la liste | météo | météo demain | briefing | active la caméra | coupe la caméra | où sont mes [objet] | montre-moi ce qui s'est passé à [heure]h | qu'est-ce que tu vois | mets de la musique | joue [titre ou artiste] | mets [titre ou artiste] sur spotify | mets [titre ou artiste] sur youtube | c'est quoi cette musique | pause la musique | reprends la musique | chanson suivante | chanson précédente | monte la musique | baisse la musique | ouvre ma musique | connecte spotify | mode fête | mode groupe | envoie ça au groupe | aide-moi pour mon exercice | j'ai un contrôle de [matière] [jour] | j'ai quoi demain | mes contrôles | le [jour] j'ai [cours] | interroge-moi sur [sujet] | lance un quiz sur [thème] | on joue à qui suis-je | action ou vérité | des devinettes | vrai ou faux | arrête le jeu | traduis en [langue] [texte] | partage mon écran | regarde mon écran | commentez mon écran | créez ensemble [projet] | mes projets IA | écoute en permanence | appelle claude | appelle gemini | appelle groq | appelle gemini et groq | appelle mistral | appelle cerebras | ouvre [nom d'une appli] | mes projets | ouvre wikirésumé | ouvre le créateur de sonneries | ouvre la bibliothèque des poètes | ouvre les réglages | ferme | change de voix | voix d'homme | voix de femme | parle plus fort | parle moins fort | parle plus vite | parle plus lentement | appelle-moi [nom] | allume la lampe | batterie | raconte une blague | pile ou face | dors
 Pour toute autre demande (question, discussion, conseil), réponds normalement.`;
 const blobB64 = b => new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result.split(',')[1]); fr.readAsDataURL(b); });
 
@@ -1874,6 +1874,8 @@ const HELP_HTML = `<b>Commandes</b><br>
 🧠 « Interroge-moi sur la Révolution française » · « Interroge-moi sur cette leçon » (photo)<br>
 🎲 « Lance un quiz sur le foot » · « On joue à qui suis-je » · « Action ou vérité » · « Des devinettes » · « Vrai ou faux » · « Arrête le jeu »<br>
 🖼 Bouton 📎 : envoie une image (galerie ou photo) · « Regarde cette photo » · sur PC : colle ou glisse une image<br>
+🖥 « Partage mon écran » (PC) · « Regardez mon écran » · « Commentez mon écran » · sur téléphone : capture d'écran puis 📎<br>
+🛠 En appel : « Créez ensemble un jeu de morpion » · « Unissez-vous pour écrire une histoire » · « Mes projets IA »<br>
 🌍 « Traduis en anglais j'ai faim » · « Comment on dit bonjour en japonais »<br>
 👂 « Écoute en permanence » : dis mon nom à tout moment, j'apparais sur l'écran<br>
 🤖 Avec la clé IA : pose n'importe quelle question.`;
@@ -1894,6 +1896,9 @@ async function command(raw, fromAI) {
     if (!lastAnswer) return say('Je n\'ai pas encore de réponse à partager.');
     shareButton(lastAnswer); return say('Touche le bouton pour l\'envoyer dans ton groupe.');
   }
+  if (await screenCommands(raw, n)) return;
+  { const goal = projectCmd(raw, n); if (goal) return project(goal); }
+  if (/\b(mes projets (ia|d'equipe|des ia)|projets d'equipe|les projets des ia)\b/.test(n)) return listProjects();
   if (inCall && !fromAI) return callInput(raw, n);
   if (new RegExp(`\\b(appelle|appeler|appel|appele|telephone a|passe moi|mets moi en relation avec|je veux parler a|contacte|sonne)\\b.*\\b(${CALL_WORD})\\b|^(${CALL_WORD})$`).test(n)) return startCall(namesIn(n));
   if (await schoolCommands(raw, low, n)) return;
@@ -2250,6 +2255,169 @@ async function imageCommand(raw, n) {
   const q = raw.replace(/^.*?\b(photo|image|capture|screenshot|screen|dessin)\b\s*/i, '').replace(/^[\s,.:;!?-]+/, '').trim();
   await sendImage(f, q.length > 3 ? q : '');
   return true;
+}
+
+/* ---------- Partage d'écran (PC) : les IA voient ce que tu vois et commentent ---------- */
+let screenStream = null, screenAuto = false, screenTimer = 0, screenSig = null, screenTurn = 0;
+const screenVideo = document.createElement('video'); screenVideo.muted = true; screenVideo.playsInline = true;
+const canShareScreen = () => !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) && !isMobile;
+function screenOffer() {
+  if (!canShareScreen()) {
+    addLog('atlas', '📱 <b>Sur téléphone, Apple et Android ne laissent pas un site voir ton écran.</b> Fais une <b>capture d\'écran</b> (bouton du côté + volume haut), reviens ici et envoie-la avec <b>📎</b> : je la montre à tout le monde. Sur PC, le partage d\'écran en direct marche.', true);
+    return say('Sur téléphone, un site ne peut pas voir ton écran. Fais une capture d\'écran et envoie-la avec le bouton trombone, je la montre à tout le monde.');
+  }
+  addLog('atlas', '<button class="sbtn" onclick="startScreen(this)">🖥 Partager mon écran</button> <small>Choisis la fenêtre ou l\'écran à montrer. Tu peux arrêter quand tu veux.</small>', true);
+  return say('Touche le bouton pour choisir ce que tu veux partager.');
+}
+async function startScreen(btn) {
+  try {
+    screenStream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 2 }, audio: false });
+    screenVideo.srcObject = screenStream; await screenVideo.play().catch(() => {});
+    screenStream.getVideoTracks()[0].onended = () => stopScreen(true);
+    btn?.closest('.msg')?.remove();
+    addLog('atlas', '🖥 <b>Écran partagé.</b> Dis « regardez mon écran » pour le montrer, ou « commentez mon écran » pour qu\'ils commentent en direct. « Arrête le partage d\'écran » pour couper.', true);
+    say(inCall ? `C'est bon, ${namesList(callees)} peuvent voir ton écran quand tu leur demandes.` : 'Écran partagé. Dis « regarde mon écran » quand tu veux mon avis.');
+  } catch { say('Partage d\'écran annulé.'); }
+}
+function stopScreen(silent) {
+  if (screenStream) screenStream.getTracks().forEach(t => t.stop());
+  screenStream = null; screenAuto = false; clearInterval(screenTimer);
+  if (!silent) say('Partage d\'écran arrêté.');
+}
+function grabScreen(max = 1280) {
+  const vw = screenVideo.videoWidth, vh = screenVideo.videoHeight; if (!vw) return null;
+  const k = Math.min(1, max / Math.max(vw, vh)), c = document.createElement('canvas');
+  c.width = Math.round(vw * k); c.height = Math.round(vh * k); c.getContext('2d').drawImage(screenVideo, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.75).split(',')[1];
+}
+// petite empreinte de l'écran pour savoir s'il a changé
+function screenChanged() {
+  const vw = screenVideo.videoWidth; if (!vw) return false;
+  const c = document.createElement('canvas'); c.width = 32; c.height = 18; const g = c.getContext('2d'); g.drawImage(screenVideo, 0, 0, 32, 18);
+  const d = g.getImageData(0, 0, 32, 18).data, sig = []; for (let i = 0; i < d.length; i += 4) sig.push((d[i] + d[i + 1] + d[i + 2]) / 3);
+  const prev = screenSig; screenSig = sig; if (!prev) return true;
+  let diff = 0; for (let i = 0; i < sig.length; i++) diff += Math.abs(sig[i] - prev[i]);
+  return diff / sig.length > 6;
+}
+async function screenComment() {
+  if (!screenStream || !screenAuto || speaking || mode === 'think' || duoRunning || projectRunning || !screenChanged()) return;
+  const b64 = grabScreen(); if (!b64) return;
+  if (inCall && callees.length) {
+    const c = callees[screenTurn++ % callees.length];
+    conf.push({ who: 'jarvis', text: `(Capture de l'écran de ${S.user}, en direct.)`, img: b64, label: `l'écran de ${S.user}` });
+    return calleeTurn(c, `(Commente en une phrase courte, drôle et sympa, ce que ${S.user} est en train de faire sur son écran. Ne répète pas ce que tu as déjà dit.)`);
+  }
+  return aiChat(`(Commente en une phrase courte et drôle ce que je fais sur mon écran en ce moment.)`, b64);
+}
+async function screenCommands(raw, n) {
+  if (/\b(arrete|coupe|stop|stoppe|termine|desactive)\b.*\b(partage d'ecran|partage de l'ecran|partager l'ecran|l'ecran|mon ecran)\b/.test(n) && !/\bcommente/.test(n)) return stopScreen(), true;
+  if (/\b(arretez|arrete|stop|stoppez|plus)\b.*\bcommente/.test(n)) { screenAuto = false; clearInterval(screenTimer); return say('D\'accord, plus de commentaires sur ton écran.'), true; }
+  if (/\b(partage|partager|montre|montrer|diffuse|stream)\b.*\b(mon ecran|l'ecran|ecran)\b|\bpartage d'ecran\b/.test(n) && !screenStream) return screenOffer(), true;
+  if (/\bcommente[sz]?\b.*\b(ecran|en direct|ce que je fais)\b/.test(n)) {
+    if (!screenStream) return screenOffer(), true;
+    screenAuto = true; screenSig = null; clearInterval(screenTimer); screenTimer = setInterval(screenComment, 40000);
+    say(inCall ? `C'est parti, ${namesList(callees)} vont commenter ton écran de temps en temps.` : 'D\'accord, je commente ton écran de temps en temps.');
+    setTimeout(screenComment, 2500); return true;
+  }
+  if (/\b(regarde|regardez|vois|voyez|tu vois|vous voyez|qu'est ce qu'il y a|commente|commentez|aide moi|aidez moi)\b.*\b(mon ecran|l'ecran|ecran)\b/.test(n)) {
+    if (!screenStream) return screenOffer(), true;
+    const b64 = grabScreen(); if (!b64) return say('Je ne vois pas encore ton écran, réessaie dans une seconde.'), true;
+    lastImg = { b64, t: Date.now(), label: `l'écran de ${S.user}` };
+    if (inCall) {
+      conf.push({ who: 'user', text: raw, img: b64, label: `une capture de l'écran de ${S.user}` });
+      const first = n.match(new RegExp(`^(${CALL_WORD})\\b`)), t = first ? callees.filter(c => c.id === calleeId(first[1])) : callees;
+      for (const c of (t.length ? t : callees)) { if (!inCall) break; await calleeTurn(c); }
+      return true;
+    }
+    return aiChat(raw, b64), true;
+  }
+  return false;
+}
+
+/* ---------- Projets d'équipe : les IA en appel s'unissent pour créer quelque chose ---------- */
+let projectRunning = false;
+if (!D.projects) D.projects = [];
+const BUILD = { claude: (m, s) => claude(m, s, 8000), gemini: (m, s) => gemini(m, s), groq: (m, s) => groq(m, s, 8000), mistral: (m, s) => oai('mistral', m, s, 8000), cerebras: (m, s) => oai('cerebras', m, s, 8000) };
+const isCodeProject = g => /\b(jeu|jeux|site|appli|application|app|page|calculatrice|quiz|morpion|programme|code|outil|minuteur|chronometre|generateur|simulateur|dessin|animation|snake|pong|memory|devinette interactive|horloge|convertisseur|todo|liste)\b/.test(noAcc(g.toLowerCase()));
+function projectCmd(raw, n) {
+  const m = n.match(/\b(?:creez|creer|cree|crees|faites|faire|fabriquez|codez|code|coder|construisez|inventez|ecrivez|developpez|travaillez sur|unissez vous pour|associez vous pour|lancez|lance|nouveau)\b\s*(?:moi |nous |ensemble |a trois |a deux |tous )*(?:un |une |le |la |des |mon |notre )?(?:projet|truc)?\s*(?:de |d'|sur |pour |:)?\s*(.*)$/);
+  if (!m || !(/\b(projet|ensemble|a trois|a deux|unissez|associez|equipe|tous les (deux|trois))\b/.test(n) || (inCall && /\b(creez|codez|fabriquez|construisez|inventez|developpez|ecrivez)\b/.test(n)))) return null;
+  const start = n.length - m[1].length;
+  let goal = clean(raw).slice(start).trim();
+  for (let k = 0; k < 3; k++) goal = goal.replace(/^(faire|créer|creer|coder|écrire|ecrire|inventer|un|une|le|la|des|projet|de|d'|sur)\s+/i, '');
+  return goal || 'un projet surprise, original et amusant';
+}
+function teamFromKeys() { return ['gemini', 'groq', 'cerebras', 'claude', 'mistral'].filter(id => CALLEES[id].key() && !(OAI[id] && Date.now() < oaiCool[id])).slice(0, 3); }
+async function project(goal) {
+  if (projectRunning) return say('Un projet est déjà en cours, attends qu\'il soit fini.');
+  if (!inCall) {
+    const ids = teamFromKeys();
+    if (!ids.length) return say('Pour un projet d\'équipe, il me faut au moins une clé d\'IA (Gemini, Groq ou Cerebras).');
+    await startCall(ids); if (!inCall) return;
+  }
+  projectRunning = true; duoRunning = false; followPending = false;
+  const team = callees.slice(0, 3), code = isCodeProject(goal);
+  try {
+    await say(`Projet d'équipe : ${goal}. ${namesList(team)}, au travail !`);
+    conf.push({ who: 'jarvis', text: `Nouveau projet d'équipe demandé par ${S.user} : « ${goal} ». ${code ? 'On va le coder : une petite appli web qui marche sur téléphone.' : 'On va l\'écrire ensemble.'}` });
+    for (let i = 0; i < team.length && inCall; i++)
+      await calleeTurn(team[i], i === 0 ? `(Projet d'équipe « ${goal} » : propose 2 idées concrètes et originales, en 2 phrases.)` : `(Projet d'équipe « ${goal} » : réagis aux idées des autres et ajoute une idée à toi, en 2 phrases.)`);
+    if (!inCall) return;
+    if (team.length > 1) await calleeTurn(team[0], '(Résume en 2 phrases le plan final retenu par toute l\'équipe, en gardant le meilleur de chacun.)');
+    if (!inCall) return;
+    const builder = ['gemini', 'claude', 'groq', 'cerebras', 'mistral'].map(id => team.find(c => c.id === id)).find(Boolean) || team[0];
+    await say(`${builder.name} construit le projet${team.length > 1 ? ` avec les idées de tout le monde` : ''}. Ça peut prendre une minute.`);
+    setMode('think');
+    const talk = conf.slice(-12).map(x => `${x.who === 'user' ? S.user : x.who === 'jarvis' ? S.name : x.who === 'group' ? 'Quelqu\'un' : CALLEES[x.who]?.name || x.who} : ${x.text}`).join('\n');
+    const ask = code
+      ? `Voici la discussion de l'équipe :\n${talk}\n\nÉcris maintenant le projet « ${goal} » en UN SEUL fichier HTML complet (HTML + CSS + JavaScript dans le même fichier, sans aucune ressource externe, sans bibliothèque, sans réseau). Il doit marcher tout de suite sur un téléphone (écran tactile, boutons assez gros) et sur PC, être joli (couleurs, police système), en français, et reprendre les meilleures idées de l'équipe. Pas de lien vers internet, pas de formulaire qui demande des infos personnelles. Réponds uniquement avec le code, entre \`\`\`html et \`\`\`.`
+      : `Voici la discussion de l'équipe :\n${talk}\n\nRédige maintenant le projet « ${goal} » en entier, en français, en reprenant les meilleures idées de chacun : un vrai résultat prêt à utiliser (pas un plan vague). Mets un titre, puis le contenu. Texte simple, sans markdown compliqué.`;
+    let out = await BUILD[builder.id]([{ role: 'user', parts: [{ text: ask }] }], `Tu es ${builder.name}, ${builder.who}. Tu travailles en équipe avec ${namesList(team.filter(c => c !== builder)) || 'personne d\'autre'} sur un projet pour ${S.user}, un ado. Contenu adapté aux ados, sans rien de dangereux ni de méchant.`);
+    if (!inCall && !out) return;
+    let html = '';
+    if (code) { const mm = out.match(/```(?:html)?\s*([\s\S]*?)```/i); html = (mm ? mm[1] : out).trim(); if (!/<(html|body|script|div|canvas)/i.test(html)) html = ''; }
+    const item = { t: Date.now(), goal, by: team.map(c => c.name), html, text: html ? '' : out.replace(/```[\s\S]*?```/g, '').trim() };
+    D.projects.unshift(item); D.projects = D.projects.slice(0, 8);
+    try { saveData(); } catch { D.projects = D.projects.slice(0, 3); try { saveData(); } catch {} }
+    showProjectCard(item);
+    conf.push({ who: 'jarvis', text: `Le projet « ${goal} » est terminé${html ? ' : c\'est une petite appli qu\'on peut ouvrir' : ''}.` });
+    await say(`Projet terminé ! ${html ? 'Touche « Ouvrir » pour l\'essayer.' : 'Le résultat est affiché à l\'écran.'}`);
+    const critic = team.find(c => c !== builder);
+    if (critic && inCall) await calleeTurn(critic, `(${builder.name} vient de terminer le projet « ${goal} ». Félicite l'équipe en une phrase et propose une amélioration pour la version 2.)`);
+  } catch (e) { setMode(awake ? 'idle' : 'sleep'); await say('Le projet a planté : ' + e.message); }
+  finally { projectRunning = false; }
+}
+function showProjectCard(item) {
+  const i = D.projects.indexOf(item);
+  addLog('atlas', `🛠 <b>Projet : ${esc(item.goal)}</b><br><small>Par ${esc(listFr(item.by))}</small><br>` +
+    (item.html ? `<button class="sbtn" onclick="openProject(${i})">▶ Ouvrir</button> <button class="sbtn" onclick="downloadProject(${i})">💾 Télécharger</button>`
+      : `<div style="white-space:pre-wrap;max-height:220px;overflow:auto;margin:6px 0;font-size:13px">${esc(item.text)}</div><button class="sbtn" onclick="shareProject(${i})">📤 Partager</button>`), true);
+  const last = $('#log').lastElementChild; if (last) { clearTimeout(last._t); last.style.opacity = '1'; }
+}
+function openProject(i) {
+  const p = D.projects[i]; if (!p?.html) return;
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;inset:0;z-index:60;background:#000;display:flex;flex-direction:column';
+  box.innerHTML = `<div style="display:flex;align-items:center;gap:8px;padding:10px 12px;padding-top:calc(10px + env(safe-area-inset-top,0));background:#071521;color:#bfefff;font-size:14px"><b style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">🛠 ${esc(p.goal)}</b><button class="sbtn">✕ Fermer</button></div>`;
+  const fr = document.createElement('iframe');
+  fr.setAttribute('sandbox', 'allow-scripts allow-modals');   // isolé : le projet ne peut pas lire tes clés ni tes données
+  fr.style.cssText = 'flex:1;width:100%;border:0;background:#fff';
+  // mémoire à part pour le projet (scores…) : il n'a pas accès à celle de Jarvis
+  const shim = '<script>(function(){function M(){var d={};return{getItem:function(k){return k in d?d[k]:null},setItem:function(k,v){d[k]=String(v)},removeItem:function(k){delete d[k]},clear:function(){d={}},key:function(i){return Object.keys(d)[i]||null},get length(){return Object.keys(d).length}}}try{window.localStorage.length}catch(e){try{Object.defineProperty(window,"localStorage",{value:M(),configurable:true});Object.defineProperty(window,"sessionStorage",{value:M(),configurable:true})}catch(_){}}})()<\/script>';
+  fr.srcdoc = /<head[^>]*>/i.test(p.html) ? p.html.replace(/<head[^>]*>/i, m => m + shim) : shim + p.html;
+  box.appendChild(fr); box.querySelector('button').onclick = () => box.remove();
+  document.body.appendChild(box);
+}
+function downloadProject(i) {
+  const p = D.projects[i]; if (!p) return;
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([p.html || p.text], { type: p.html ? 'text/html' : 'text/plain' }));
+  a.download = noAcc(p.goal).replace(/[^a-z0-9]+/gi, '-').slice(0, 40) + (p.html ? '.html' : '.txt'); a.click();
+}
+function shareProject(i) { const p = D.projects[i]; if (p) shareButton(`${p.goal}\n\n${p.text}`); }
+function listProjects() {
+  if (!D.projects.length) return say('Aucun projet pour l\'instant. En appel, dis par exemple : créez ensemble un jeu de morpion.');
+  D.projects.slice(0, 5).forEach(showProjectCard);
+  return say(`Voici tes ${Math.min(5, D.projects.length)} derniers projets d'équipe.`);
 }
 
 /* ---------- Boutons ---------- */
@@ -2847,8 +3015,9 @@ function callContext() {
   return t;
 }
 // Photo à montrer pendant l'appel : la caméra si elle est allumée, sinon la dernière photo, sinon on en prend une
-const VISION_RE = /\b(regarde|regardez|montre|montrez|montrer|partage|partager|envoie)\b.*\b(photo|image|camera|ca|ceci|cela|ce truc|exercice|lecon|devoir)\b|\b(aide moi|aidez moi|explique|expliquez|corrige|corrigez)\b.*\b(exercices?|exos?|devoirs?)\b|\b(qu'est ce que (tu vois|vous voyez)|tu vois quoi|vous voyez quoi|que vois tu|decris (la photo|l'image|ca))\b/;
+const VISION_RE = /\b(regarde|regardez|montre|montrez|montrer|partage|partager|envoie|vois|voyez|commente|commentez)\b.*\b(photo|image|camera|ca|ceci|cela|ce truc|exercice|lecon|devoir|ecran)\b|\b(aide moi|aidez moi|explique|expliquez|corrige|corrigez)\b.*\b(exercices?|exos?|devoirs?)\b|\b(qu'est ce que (tu vois|vous voyez)|tu vois quoi|vous voyez quoi|que vois tu|decris (la photo|l'image|ca))\b/;
 async function callImage(n) {
+  if (screenStream && (/\becran\b/.test(n) || !camStream)) { const b64 = grabScreen(); if (b64) return (lastImg = { b64, t: Date.now(), label: `une capture de l'écran de ${S.user}` }); }
   const wantsLast = /\b(la photo|l'image|cette photo|cette image|derniere photo|mon exercice|l'exercice|ma lecon|la lecon|la meme)\b/.test(n);
   if (lastImg && (wantsLast || (!camStream && Date.now() - lastImg.t < 5 * 60e3))) return lastImg;
   if (camStream && video.videoWidth) { const b = await grabJPEG(1024, 0.8); if (b) return (lastImg = { b64: await blobB64(b), t: Date.now(), label: 'ce que montre la caméra' }); }
@@ -2889,7 +3058,7 @@ function confFor(c, extra) {
     const who = x.who === 'user' ? S.user : x.who === 'jarvis' ? S.name : x.who === 'group' ? 'Quelqu\'un du groupe' : CALLEES[x.who].name;
     if (!x.img) return add('user', `${who} : ${x.text}`);
     // Les images : la plus récente est vraiment envoyée aux IA qui voient ; les autres ont la description faite par Jarvis
-    if (c.vision && !c.noVision && i === lastI) return add('user', `${who} : ${x.text} [${x.label || 'photo partagée'} : elle est jointe, tu la vois]`, x.img);
+    if (c.vision && !c.noVision && i === lastI && recent.length - i <= 6) return add('user', `${who} : ${x.text} [${x.label || 'photo partagée'} : elle est jointe, tu la vois]`, x.img);
     add('user', `${who} : ${x.text} [${x.label || 'photo partagée'}${x.desc ? ` — description faite par ${S.name}, car tu ne la vois pas toi-même : ${x.desc}` : ''}]`);
   });
   if (extra) add('user', extra);
@@ -2993,7 +3162,7 @@ async function calleeTurn(c, extra) {
 }
 // Les IA discutent entre elles (et avec Jarvis si on le demande)
 async function duo(withJarvis, rounds) {
-  if (duoRunning) return;
+  if (duoRunning || projectRunning) return;
   duoRunning = true; followPending = false;
   const cast = withJarvis || callees.length === 1 ? ['jarvis', ...callees] : [...callees];
   rounds = rounds || (cast.length === 2 ? 3 : 2);
