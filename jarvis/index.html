@@ -287,7 +287,7 @@ if (S.apiKey && !/^sk-ant-/.test(S.apiKey)) { if (!S.geminiKey) S.geminiKey = S.
 const hasAI = () => !!(S.apiKey || S.geminiKey || S.groqKey || S.mistralKey || S.cerebrasKey);
 const sttKey = () => !!(S.groqKey || S.geminiKey);
 const MODEL = 'claude-opus-5-5';
-const APP_VERSION = '23';
+const APP_VERSION = '24';
 const MUSIC_URL = 'https://debyfamille-cloud.github.io/Ma-music/';
 
 const $ = s => document.querySelector(s);
@@ -1040,13 +1040,14 @@ const Q_VISION = ['meta-llama/llama-4-scout-17b-16e-instruct', 'meta-llama/llama
 const Q_STT = ['whisper-large-v3-turbo', 'whisper-large-v3'];
 let qCooldown = 0;
 async function qModels() {
-  const c = JSON.parse(localStorage.getItem('atlas-qmodels') || 'null'), tag = S.groqKey.slice(-6);
+  const c = JSON.parse(localStorage.getItem('atlas-qmodels2') || 'null'), tag = S.groqKey.slice(-6);
   if (c && c.tag === tag && Date.now() - c.t < 6 * 3600e3) return c;
   let ids = [];
   try { const r = await fetch(QBASE + '/models', { headers: { Authorization: 'Bearer ' + S.groqKey } }); if (r.ok) ids = ((await r.json()).data || []).filter(m => m.active !== false).map(m => m.id); } catch {}
   const pick = (pref, re) => { const l = pref.filter(x => !ids.length || ids.includes(x)); for (const id of ids) if (re.test(id) && !l.includes(id)) l.push(id); return l.length ? l : pref; };
-  const out = { tag, t: Date.now(), text: pick(Q_TEXT, /^(llama-3|openai\/gpt-oss|qwen)/), vision: pick(Q_VISION, /llama-4/), stt: pick(Q_STT, /whisper/) };
-  if (ids.length) localStorage.setItem('atlas-qmodels', JSON.stringify(out));
+  const vis = ids.length ? ids.filter(id => Q_VISION.includes(id) || /(llama-4|vision|-vl|scout|maverick|gemma-3)/i.test(id)) : Q_VISION;
+  const out = { tag, t: Date.now(), text: pick(Q_TEXT, /^(llama-3|openai\/gpt-oss|qwen)/), vision: vis, stt: pick(Q_STT, /whisper/) };
+  if (ids.length) localStorage.setItem('atlas-qmodels2', JSON.stringify(out));
   return out;
 }
 function qError(status, d) {
@@ -1060,6 +1061,7 @@ async function groq(messages, system, maxTokens = 1024) {
   const imgs = messages.reduce((a, m) => a + m.parts.filter(p => p.img).length, 0);
   if (imgs > 5) { const e = new Error('Groq ne peut pas regarder autant d\'images d\'un coup.'); e.status = 0; throw e; }
   const ms = await qModels(), models = imgs ? ms.vision : ms.text;
+  if (!models.length) { const e = new Error('Groq ne peut pas regarder les images en ce moment.'); e.status = 0; throw e; }
   const body = m => ({
     model: m, max_tokens: Math.min(maxTokens, 2048), temperature: 0.6,
     messages: [{ role: 'system', content: system }, ...messages.map(x => ({
@@ -2303,7 +2305,7 @@ $('#oTestAI').onclick = async () => {
   }
   if (!g && !c && !q) { box.textContent = qmsg; return; }
   if (q) {
-    S.groqKey = q; localStorage.removeItem('atlas-qmodels');
+    S.groqKey = q; localStorage.removeItem('atlas-qmodels2');
     try { await groq([{ role: 'user', parts: [{ text: 'Réponds seulement : « Connexion établie. »' }] }], 'Tu es un test de connexion.', 50); qmsg += `✅ Groq OK (${localStorage.getItem('atlas-qok') || ''})`; }
     catch (e) { qmsg += '❌ Groq : ' + e.message + (e.detail ? ` [${e.detail}]` : ''); }
     S.groqKey = old[2];
@@ -2347,7 +2349,7 @@ $('#oSave').onclick = async () => {
   S.interval = Math.max(1, parseInt($('#oInterval').value, 10) || 5);
   S.hours = Math.max(1, parseInt($('#oHours').value, 10) || 24);
   S.camAuto = $('#oCamAuto').checked;
-  const { g, c, q, m, k } = readKeys(); S.geminiKey = g; S.apiKey = c; if (q !== S.groqKey) localStorage.removeItem('atlas-qmodels'); S.groqKey = q;
+  const { g, c, q, m, k } = readKeys(); S.geminiKey = g; S.apiKey = c; if (q !== S.groqKey) localStorage.removeItem('atlas-qmodels2'); S.groqKey = q;
   if (m !== S.mistralKey) localStorage.removeItem('atlas-mmodels'); if (k !== S.cerebrasKey) localStorage.removeItem('atlas-cmodels'); S.mistralKey = m; S.cerebrasKey = k;
   S.spClient = $('#oSpClient').value.trim();
   readMicForm(); S.realEco = $('#oEco').checked;
@@ -2832,7 +2834,7 @@ function pickCallVoice(id) {
 }
 let inCall = false, callees = [], callee = null, conf = [], callStart = 0, callTimer = 0, duoRunning = false, speakingWho = 'jarvis';
 const callVoice = () => callee ? callee.voice() : S.gVoice;
-const namesList = l => l.map(c => c.name).join(' et ');
+const namesList = l => listFr(l.map(c => c.name));
 // Ce que Jarvis sait et partage avec les IA en appel : la discussion juste avant l'appel, l'emploi du temps, les contrôles à venir
 function callContext() {
   let t = '';
@@ -2864,7 +2866,7 @@ const CALL_SYS = c => {
   const others = callees.filter(x => x !== c);
   return `Tu es ${c.name}, ${c.who}. Tu es en appel vocal avec ${S.user}, qui t'appelle depuis ${S.name}, son assistant vocal fait maison.` +
     (others.length ? ` C'est un appel à plusieurs : ${others.map(o => `${o.name} (${o.who.split(';')[0]})`).join(', ')} est aussi en ligne. Les répliques des autres te sont données avec le nom de celui qui parle. Ne parle que pour toi-même, n'écris jamais les répliques des autres.` : '') +
-    (c.vision ? ' Quand une photo est jointe, tu la vois vraiment : regarde-la et commente-la.' : ` Tu ne vois pas les images toi-même : quand ${S.user} montre une photo, ${S.name} t'en donne une description (dis-le simplement si on te demande).`) +
+    (c.vision && !c.noVision ? ' Quand une photo est jointe, tu la vois vraiment : regarde-la et commente-la.' : ` Tu ne vois pas les images toi-même : quand ${S.user} montre une photo, ${S.name} t'en donne une description (dis-le simplement si on te demande).`) +
     callContext() +
     (groupMode ? ` Plusieurs personnes écoutent en haut-parleur : ${S.user} et des amis ou camarades de classe (des ados). Ce que dit « Quelqu'un du groupe » est juste le contexte de leur conversation ; réponds quand on te parle. Sois sympa et bienveillant, adapté à des ados, et ne demande jamais d'informations personnelles.` : '') +
     ` Parle français, comme au téléphone : 1 à 3 phrases courtes, naturelles et chaleureuses, avec une pointe d'humour. Pas de listes, pas de markdown, pas d'émojis, ne commence pas par ton nom. Tu ne peux rien faire toi-même sur le téléphone : seulement si on te demande une action (minuteur, musique…), dis qu'il suffit de la demander à ${S.name}. ${S.name} est une appli web faite maison par ${S.user}, un ado, sur son téléphone ; elle sait déjà faire : ${JARVIS_CAN}. Si on te demande des idées pour l'améliorer, propose des idées réalistes pour une appli web sur téléphone, qui ne sont pas déjà dans cette liste (pas d'objets connectés qu'il n'a pas, comme une machine à café).` +
@@ -2887,7 +2889,7 @@ function confFor(c, extra) {
     const who = x.who === 'user' ? S.user : x.who === 'jarvis' ? S.name : x.who === 'group' ? 'Quelqu\'un du groupe' : CALLEES[x.who].name;
     if (!x.img) return add('user', `${who} : ${x.text}`);
     // Les images : la plus récente est vraiment envoyée aux IA qui voient ; les autres ont la description faite par Jarvis
-    if (c.vision && i === lastI) return add('user', `${who} : ${x.text} [${x.label || 'photo partagée'} : elle est jointe, tu la vois]`, x.img);
+    if (c.vision && !c.noVision && i === lastI) return add('user', `${who} : ${x.text} [${x.label || 'photo partagée'} : elle est jointe, tu la vois]`, x.img);
     add('user', `${who} : ${x.text} [${x.label || 'photo partagée'}${x.desc ? ` — description faite par ${S.name}, car tu ne la vois pas toi-même : ${x.desc}` : ''}]`);
   });
   if (extra) add('user', extra);
@@ -2967,7 +2969,7 @@ async function describeImg(b64) {
 async function calleeTurn(c, extra) {
   setMode('think'); lastActivity = Date.now();
   try {
-    if (!c.vision) for (const x of conf) if (x.img && x.desc == null) { const k = x.img.length + x.img.slice(-48); if (!DESC.has(k)) DESC.set(k, await describeImg(x.img)); x.desc = DESC.get(k); }
+    if (!c.vision || c.noVision) for (const x of conf) if (x.img && x.desc == null) { const k = x.img.length + x.img.slice(-48); if (!DESC.has(k)) DESC.set(k, await describeImg(x.img)); x.desc = DESC.get(k); }
     let r = await c.send(confFor(c, extra), CALL_SYS(c));
     if (!inCall || !callees.includes(c)) return;
     r = r.replace(new RegExp(`^\\s*${c.name}\\s*:\\s*`, 'i'), '').trim();
@@ -2977,6 +2979,15 @@ async function calleeTurn(c, extra) {
     await say(r, true, true, 'callee');
   } catch (e) {
     setMode(awake ? 'idle' : 'sleep');
+    // L'IA ne sait pas lire l'image (modèle de vision indisponible) : on réessaie avec la description faite par Jarvis
+    if (inCall && c.vision && !c.noVision && conf.some(x => x.img) && [0, 400, 404, 422].includes(e.status)) { c.noVision = true; return calleeTurn(c, extra); }
+    // Clé refusée ou service devenu payant : l'IA quitte l'appel au lieu de grésiller à chaque fois
+    if (inCall && [401, 402, 403].includes(e.status)) {
+      callees = callees.filter(x => x !== c); if (callee === c) callee = null; beep(480, 0.1, 1);
+      await say(`${c.name} a quitté l'appel. ${e.message}`);
+      if (!callees.length) endCall(true); else callUI();
+      return;
+    }
     if (inCall) await say(`La ligne de ${c.name} grésille. ` + e.message);
   }
 }
