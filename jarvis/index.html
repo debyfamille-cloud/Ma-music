@@ -287,7 +287,7 @@ if (S.apiKey && !/^sk-ant-/.test(S.apiKey)) { if (!S.geminiKey) S.geminiKey = S.
 const hasAI = () => !!(S.apiKey || S.geminiKey || S.groqKey || S.mistralKey || S.cerebrasKey);
 const sttKey = () => !!(S.groqKey || S.geminiKey);
 const MODEL = 'claude-opus-5-5';
-const APP_VERSION = '22';
+const APP_VERSION = '23';
 const MUSIC_URL = 'https://debyfamille-cloud.github.io/Ma-music/';
 
 const $ = s => document.querySelector(s);
@@ -3110,8 +3110,10 @@ document.title = S.name; $('#startName').textContent = S.name.toUpperCase();
 $('#verTag').textContent = 'v' + APP_VERSION;
 $('#goBtn').insertAdjacentHTML('afterend', `<p style="font-size:11px;margin-top:10px">Version ${APP_VERSION}</p>`);
 if (!SR) S.handsFree = false;
-const SIRI = /[?&](ecoute|siri|go)\b/.test(location.search);
-if (SIRI) { $('#goBtn').textContent = 'Parler à ' + S.name; $('#start p').textContent = 'Touche l\'écran n\'importe où'; }
+const SIRI = /[?&](ecoute|siri|go|q)\b/.test(location.search);
+// « Dis Siri, Jarvis » → Siri écoute ta phrase → Jarvis s'ouvre avec ?q=ta phrase et la fait
+const SIRI_Q = (new URLSearchParams(location.search).get('q') || '').trim().slice(0, 500);
+if (SIRI) { $('#goBtn').textContent = SIRI_Q ? 'Voir la réponse' : 'Parler à ' + S.name; $('#start p').textContent = SIRI_Q ? `« ${SIRI_Q} » — touche l'écran n'importe où` : 'Touche l\'écran n\'importe où'; }
 $('#start').addEventListener('click', e => { if (e.target.id !== 'goBtn' && document.getElementById('start')) $('#goBtn').click(); });
 $('#goBtn').onclick = async () => {
   $('#start').remove();
@@ -3126,6 +3128,7 @@ $('#goBtn').onclick = async () => {
   if (S.camAuto) await startCam();
   setMode('sleep'); updateStatus();
   // Ouvert par le raccourci Siri (« Dis Siri, Jarvis ») : il répond et écoute tout de suite
+  if (SIRI && SIRI_Q) { history.replaceState(null, '', location.pathname); awake = true; lastActivity = Date.now(); addLog('me', SIRI_Q); return command(SIRI_Q); }
   if (SIRI) { history.replaceState(null, '', location.pathname); awake = true; lastActivity = Date.now(); if (!S.handsFree) { followPending = true; followAt = Date.now(); } return say(pickOne([`Oui, ${S.user} ?`, `Je vous écoute, ${S.user}.`, 'Oui ?'])); }
   const how = S.clap ? `Tape deux fois dans tes mains ou dis « ${S.name} » pour me réveiller.`
     : S.handsFree ? `Dis « ${S.name} » pour me réveiller.` : 'Appuie sur le micro pour me parler.';
