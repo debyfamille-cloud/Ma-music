@@ -98,7 +98,7 @@
   .sbtn { border: 1px solid rgba(63,208,255,.45); background: rgba(3,20,32,.8); border-radius: 999px; padding: 9px 16px; }
   .sbtn.danger { border-color: var(--bad); color: var(--bad); }
 
-  #settings .scroll { overflow-y: auto; flex: 1; max-width: 560px; width: 100%; margin: 0 auto; }
+  #settings .scroll { overflow-y: auto; flex: 1; padding-bottom: 120px; max-width: 560px; width: 100%; margin: 0 auto; }
   .field { display: flex; flex-direction: column; gap: 4px; margin: 0 0 14px; }
   .field > span { font-size: 11px; letter-spacing: .2em; text-transform: uppercase; color: var(--dim); }
   .field small { color: #6d9cb3; }
@@ -387,11 +387,9 @@ async function geminiTTS(text) {
   const key = S.gVoice + '|' + text;
   if (ttsMem.has(key)) return ttsMem.get(key);
   const cached = await ttsGet(key); if (cached) { ttsMem.set(key, cached); return cached; }
-  const { tts } = await gModels();
   const body = { contents: [{ parts: [{ text: `Dis d'une voix calme, posée et assurée : ${text}` }] }],
     generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: S.gVoice } } } } };
-  const { res, data } = await gFetch(`/models/${tts}:generateContent`, body);
-  if (!res.ok) throw Object.assign(new Error('tts'), { status: res.status, data });
+  const { data } = await gTry('okTts', body);
   const part = (data.candidates?.[0]?.content?.parts || []).find(p => p.inlineData || p.inline_data);
   if (!part) throw new Error('pas d’audio');
   const inl = part.inlineData || part.inline_data;
@@ -751,26 +749,50 @@ async function gFetch(path, body) {
   return { res, data };
 }
 const gVer = n => parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/) || [0, 0])[1]);
+const RETRY = [404, 429, 500, 502, 503, 504];
 async function gModels(force) {
   const tag = S.geminiKey.slice(-6);
-  const c = JSON.parse(localStorage.getItem('atlas-gmodels') || 'null');
-  if (!force && c && c.tag === tag && Date.now() - c.t < 86400e3) return c;
+  const c = JSON.parse(localStorage.getItem('atlas-gmodels2') || 'null');
+  if (!force && c && c.tag === tag && Date.now() - c.t < 6 * 3600e3) return c;
   let list = [];
   try { const { res, data } = await gFetch('/models?pageSize=1000'); if (res.ok) list = (data.models || []).map(m => ({ n: m.name.replace(/^models\//, ''), g: (m.supportedGenerationMethods || []).includes('generateContent') })); } catch {}
-  const pick = (f, fb) => {
-    const ok = list.filter(m => m.g && f(m.n)).sort((a, b) => gVer(b.n) - gVer(a.n) || (/preview|exp/.test(a.n) - /preview|exp/.test(b.n)) || a.n.length - b.n.length);
-    return ok[0] ? ok[0].n : fb;
-  };
+  // Ordre : versions stables d'abord (plus fiables), puis les « preview » ; les « lite » en dernier recours
+  const rank = n => (/preview|exp/.test(n) ? 100 : 0) + (/lite/.test(n) ? 50 : 0) + (/pro/.test(n) ? 200 : 0) - gVer(n);
+  const sorted = (f, fb) => { const r = list.filter(m => m.g && f(m.n)).map(m => m.n).sort((a, b) => rank(a) - rank(b) || a.length - b.length); for (const x of fb) if (!r.includes(x)) r.push(x); return r; };
   const out = {
     tag, t: Date.now(),
-    text: pick(n => /^gemini-[\d.]+-flash/.test(n) && !/tts|image|live|audio|embed|thinking|8b|lite|native/.test(n), 'gemini-2.5-flash'),
-    tts: pick(n => /tts/.test(n) && /flash/.test(n), 'gemini-2.5-flash-preview-tts')
+    texts: sorted(n => /^gemini-[\d.]+-flash/.test(n) && !/tts|image|live|audio|embed|thinking|8b|native/.test(n), ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-2.0-flash']).slice(0, 6),
+    ttss: sorted(n => /tts/.test(n), ['gemini-2.5-flash-preview-tts', 'gemini-2.5-pro-preview-tts']).slice(0, 4)
   };
-  localStorage.setItem('atlas-gmodels', JSON.stringify(out));
+  if (c && c.tag === tag) { // garde en tête le dernier modèle qui a marché
+    if (c.okText && out.texts.includes(c.okText)) out.texts = [c.okText, ...out.texts.filter(x => x !== c.okText)];
+    if (c.okTts && out.ttss.includes(c.okTts)) out.ttss = [c.okTts, ...out.ttss.filter(x => x !== c.okTts)];
+    out.okText = c.okText; out.okTts = c.okTts;
+  }
+  localStorage.setItem('atlas-gmodels2', JSON.stringify(out));
   return out;
+}
+function rememberOk(kind, model) {
+  const c = JSON.parse(localStorage.getItem('atlas-gmodels2') || 'null'); if (!c) return;
+  c[kind] = model; const arr = kind === 'okText' ? 'texts' : 'ttss';
+  c[arr] = [model, ...c[arr].filter(x => x !== model)];
+  localStorage.setItem('atlas-gmodels2', JSON.stringify(c));
+}
+// Essaie les modèles un par un tant que Google répond « surchargé », « quota » ou « introuvable »
+async function gTry(kind, body) {
+  const ms = await gModels(), models = kind === 'okText' ? ms.texts : ms.ttss;
+  let last = null;
+  for (const model of models) {
+    const { res, data } = await gFetch(`/models/${model}:generateContent`, body);
+    if (res.ok) { rememberOk(kind, model); return { data, model }; }
+    last = { res, data, model };
+    if (!RETRY.includes(res.status)) break;
+  }
+  const e = new Error(gError(last.res, last.data)); e.status = last.res.status; e.detail = `${last.model} : ${last.data?.error?.message || ''}`; throw e;
 }
 function gError(res, data) {
   const m = data?.error?.message || '';
+  if (res.status === 503 || res.status === 500 || res.status === 502 || res.status === 504) return 'Les serveurs de Gemini sont surchargés en ce moment. Réessaie dans un instant.';
   if (res.status === 429) return 'J\'ai atteint la limite gratuite de Gemini pour le moment. Réessaie un peu plus tard.';
   if (res.status === 400 && /api key/i.test(m)) return 'Ma clé Gemini est refusée. Vérifie-la dans les réglages.';
   if (res.status === 401 || res.status === 403) return 'Ma clé Gemini n\'a pas accès à ce service. Vérifie dans AI Studio qu\'elle est bien active.';
@@ -781,13 +803,10 @@ async function gemini(messages, system) {
     system_instruction: { parts: [{ text: system }] },
     contents: messages.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: m.parts.map(p => p.img ? { inline_data: { mime_type: 'image/jpeg', data: p.img } } : { text: p.text }) }))
   };
-  let { text } = await gModels();
-  let { res, data } = await gFetch(`/models/${text}:generateContent`, body);
-  if (res.status === 404) { // modèle disparu : on recharge la liste
-    text = (await gModels(true)).text;
-    ({ res, data } = await gFetch(`/models/${text}:generateContent`, body));
-  }
-  if (!res.ok) throw new Error(gError(res, data));
+  let r;
+  try { r = await gTry('okText', body); }
+  catch (e) { if (e.status >= 500) { await new Promise(x => setTimeout(x, 1500)); r = await gTry('okText', body); } else throw e; }
+  const data = r.data;
   const out = (data.candidates?.[0]?.content?.parts || []).filter(p => p.text && !p.thought).map(p => p.text).join('').trim();
   if (!out) return data.promptFeedback?.blockReason || data.candidates?.[0]?.finishReason === 'SAFETY' ? 'Désolé, je ne peux pas répondre à ça.' : '…';
   return out;
@@ -1485,10 +1504,10 @@ $('#oTestAI').onclick = async () => {
   box.textContent = 'Test en cours…';
   try {
     const r = await ai([{ role: 'user', parts: [{ text: 'Réponds seulement : « Connexion établie. »' }] }], 'Tu es un test de connexion.', 100);
-    let msg = `✅ IA OK (${g ? 'Gemini ' + (await gModels()).text : 'Claude'}) : ${r}`;
-    if (g) { try { await geminiTTS('Connexion établie.'); msg += ' — ✅ voix réaliste OK'; } catch (e) { msg += ` — ⚠️ voix réaliste indisponible (${e.status || 'erreur'})`; } }
+    let msg = `✅ IA OK (${g ? 'Gemini ' + ((JSON.parse(localStorage.getItem('atlas-gmodels2') || '{}').okText) || '') : 'Claude'}) : ${r}`;
+    if (g) { try { await geminiTTS('Connexion établie.'); msg += ' — ✅ voix réaliste OK'; } catch (e) { msg += ` — ⚠️ voix réaliste indisponible : ${e.message}${e.detail ? ' [' + e.detail + ']' : ''}`; } }
     box.textContent = msg;
-  } catch (e) { box.textContent = '❌ ' + e.message; }
+  } catch (e) { box.textContent = '❌ ' + e.message + (e.detail ? ` [${e.detail}]` : ''); }
   S.geminiKey = old[0]; S.apiKey = old[1];
 };
 $('#setBtn').onclick = () => { fillSettings(); $('#settings').classList.remove('hidden'); };
