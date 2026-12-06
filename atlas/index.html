@@ -215,7 +215,7 @@ const hms = t => { const d = new Date(t); return `${pad(d.getHours())}:${pad(d.g
 const dayLabel = t => { const d = new Date(t), n = new Date(); return d.toDateString() === n.toDateString() ? "aujourd'hui" : d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }); };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // Texte "propre" (minuscules, apostrophes, sans ponctuation) puis version sans accents de même longueur
-const clean = s => s.normalize('NFC').toLowerCase().replace(/[’`]/g, "'").replace(/[?!.,;«»"]/g, ' ').replace(/\s+/g, ' ').trim();
+const clean = s => s.normalize('NFC').toLowerCase().replace(/[’`]/g, "'").replace(/(\p{L})-(?=\p{L})/gu, '$1 ').replace(/[?!.,;«»"]/g, ' ').replace(/\s+/g, ' ').trim();
 const noAcc = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
 const wakeWord = () => noAcc(clean(S.name)).replace(/[^a-z0-9 ]/g, '');
 
@@ -257,7 +257,7 @@ function updateStatus() {
 
 /* ---------- HUD animé (canvas) ---------- */
 const cv = $('#hud'), g = cv.getContext('2d');
-let W, H, DPR, level = 0, smooth = 0, scale = 0.6;
+let W, H, DPR, level = 0, smooth = 0, scale = 0.6, partyUntil = 0;
 function resize() { DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; g.setTransform(DPR, 0, 0, DPR, 0, 0); }
 addEventListener('resize', resize); resize();
 let freq = null;
@@ -272,7 +272,8 @@ function draw(now) {
   if (mode === 'think') lv = 0.12 + 0.08 * Math.sin(t * 6);
   smooth += (lv - smooth) * 0.2;
 
-  const col = mode === 'think' ? '180,140,255' : mode === 'sleep' ? '40,120,170' : mode === 'speak' ? '160,235,255' : '63,208,255';
+  let col = mode === 'think' ? '180,140,255' : mode === 'sleep' ? '40,120,170' : mode === 'speak' ? '160,235,255' : '63,208,255';
+  if (now < partyUntil) { const hh = (t * 120) % 360, k = x => Math.round(255 * Math.max(0, Math.min(1, Math.abs((hh / 60 + x) % 6 - 3) - 1))); col = `${k(0)},${k(4)},${k(2)}`; smooth = Math.max(smooth, 0.3 + 0.3 * Math.abs(Math.sin(t * 8))); }
   const a = mode === 'sleep' ? 0.55 : 1;
   g.clearRect(0, 0, W, H);
   const cx = W / 2, cy = H * (W < 640 ? 0.36 : 0.40);
@@ -330,7 +331,7 @@ function draw(now) {
 requestAnimationFrame(draw);
 
 /* ---------- Voix (synthèse) ---------- */
-let speaking = false, speakEnd = 0, voices = [];
+let speaking = false, speakEnd = 0, voices = [], lastSaid = '';
 function loadVoices() {
   voices = (speechSynthesis.getVoices() || []).filter(v => v.lang && v.lang.toLowerCase().startsWith('fr'));
   const sel = $('#oVoice');
@@ -351,7 +352,7 @@ function say(text, logIt = true) {
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text.replace(/\bh(\d\d)\b/g, ' heures $1'));
     u.lang = 'fr-FR'; const v = pickVoice(); if (v) u.voice = v;
-    u.rate = 1.03; u.pitch = 0.92;
+    u.rate = S.rate || 1.03; u.pitch = 0.92; lastSaid = text;
     u.onstart = () => { speaking = true; setMode('speak'); };
     u.onend = u.onerror = () => { speaking = false; speakEnd = Date.now(); setMode(awake ? (S.handsFree ? 'listen' : 'idle') : 'sleep'); res(); };
     speechSynthesis.speak(u);
@@ -695,19 +696,22 @@ async function findObject(obj) {
 
 /* ---------- Météo (open-meteo, gratuit) ---------- */
 const WMO = { 0: 'ciel dégagé', 1: 'plutôt dégagé', 2: 'partiellement nuageux', 3: 'couvert', 45: 'brouillard', 48: 'brouillard givrant', 51: 'bruine légère', 53: 'bruine', 55: 'forte bruine', 61: 'pluie faible', 63: 'pluie', 65: 'forte pluie', 66: 'pluie verglaçante', 67: 'pluie verglaçante', 71: 'neige faible', 73: 'neige', 75: 'forte neige', 77: 'grésil', 80: 'averses', 81: 'averses', 82: 'fortes averses', 85: 'averses de neige', 86: 'averses de neige', 95: 'orages', 96: 'orages avec grêle', 99: 'orages avec grêle' };
-function weather() {
-  if (!navigator.geolocation) return say('Je n\'ai pas accès à ta position.');
-  setMode('think');
-  navigator.geolocation.getCurrentPosition(async p => {
-    try {
-      const { latitude: la, longitude: lo } = p.coords;
-      const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&current=temperature_2m,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1`);
-      const d = await r.json();
-      const c = d.current, dl = d.daily;
-      say(`Il fait ${Math.round(c.temperature_2m)} degrés, ${WMO[c.weather_code] || 'temps variable'}, vent à ${Math.round(c.wind_speed_10m)} kilomètres heure. Aujourd'hui, entre ${Math.round(dl.temperature_2m_min[0])} et ${Math.round(dl.temperature_2m_max[0])} degrés.`);
-    } catch { say('Le service météo ne répond pas.'); }
-  }, () => say('Je n\'ai pas accès à ta position. Autorise la localisation pour la météo.'), { timeout: 10000 });
+function getWeather() {
+  return new Promise(resolve => {
+    if (!navigator.geolocation) return resolve('Je n\'ai pas accès à ta position pour la météo.');
+    navigator.geolocation.getCurrentPosition(async p => {
+      try {
+        const { latitude: la, longitude: lo } = p.coords;
+        const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&current=temperature_2m,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=2`);
+        const d = await r.json(), c = d.current, dl = d.daily;
+        resolve(`Il fait ${Math.round(c.temperature_2m)} degrés, ${WMO[c.weather_code] || 'temps variable'}, vent à ${Math.round(c.wind_speed_10m)} kilomètres heure. Aujourd'hui, entre ${Math.round(dl.temperature_2m_min[0])} et ${Math.round(dl.temperature_2m_max[0])} degrés, ${dl.precipitation_probability_max[0]} pour cent de risque de pluie.`);
+        weatherTomorrow = `Demain, entre ${Math.round(dl.temperature_2m_min[1])} et ${Math.round(dl.temperature_2m_max[1])} degrés, ${dl.precipitation_probability_max[1]} pour cent de risque de pluie.`;
+      } catch { resolve('Le service météo ne répond pas.'); }
+    }, () => resolve('Je n\'ai pas accès à ta position. Autorise la localisation pour la météo.'), { timeout: 10000 });
+  });
 }
+let weatherTomorrow = '';
+async function weather(tomorrow) { setMode('think'); const txt = await getWeather(); say(tomorrow && weatherTomorrow ? weatherTomorrow : txt); }
 
 /* ---------- Minuteurs ---------- */
 const NUM = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12, quinze: 15, vingt: 20, trente: 30, quarante: 40, cinquante: 50, soixante: 60 };
@@ -719,16 +723,260 @@ function parseDuration(n) {
   return found ? total : 0;
 }
 function durLabel(s) { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = Math.round(s % 60); return [h && `${h} heure${h > 1 ? 's' : ''}`, m && `${m} minute${m > 1 ? 's' : ''}`, sec && `${sec} seconde${sec > 1 ? 's' : ''}`].filter(Boolean).join(' '); }
+const timers = [];
 function startTimer(sec) {
   const end = Date.now() + sec * 1000, label = durLabel(sec);
   const el = document.createElement('div'); el.className = 'timer mono';
   $('#timers').append(el);
-  const iv = setInterval(() => {
+  const tm = { el };
+  timers.push(tm);
+  const iv = tm.iv = setInterval(() => {
     const left = Math.max(0, Math.round((end - Date.now()) / 1000));
     el.innerHTML = `⏱ ${esc(label)}<b>${Math.floor(left / 60)}:${pad(left % 60)}</b>`;
-    if (!left) { clearInterval(iv); el.remove(); beep(880, 0.25, 4); setTimeout(() => say(`${S.user}, le minuteur de ${label} est terminé.`), 1200); }
+    if (!left) { clearInterval(iv); el.remove(); timers.splice(timers.indexOf(tm), 1); beep(880, 0.25, 4); setTimeout(() => say(`${S.user}, le minuteur de ${label} est terminé.`), 1200); }
   }, 250);
   say(`Minuteur de ${label} lancé.`);
+}
+
+
+/* ---------- Données perso (notes, courses, rappels) ---------- */
+const D = Object.assign({ notes: [], courses: [], reminders: [] }, JSON.parse(localStorage.getItem('atlas-data') || '{}'));
+const saveData = () => localStorage.setItem('atlas-data', JSON.stringify(D));
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+const listFr = a => a.length <= 1 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' et ' + a[a.length - 1];
+function whenLabel(t) {
+  const d = new Date(t), now = new Date(), tm = new Date(); tm.setDate(now.getDate() + 1);
+  const day = d.toDateString() === now.toDateString() ? "aujourd'hui" : d.toDateString() === tm.toDateString() ? 'demain' : d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  return `${day} à ${hm(t)}`;
+}
+// "à 18h30", "à 7 heures", "demain à 8h", "à midi"
+function parseAt(n) {
+  let m = n.match(/\ba (midi|minuit|\d{1,2})\s*(?:h|heures?|:)?\s*(\d{1,2})?\b/);
+  if (!m) return null;
+  const h = m[1] === 'midi' ? 12 : m[1] === 'minuit' ? 0 : +m[1];
+  if (h > 23) return null;
+  const d = new Date(); d.setHours(h, +(m[2] || 0), 0, 0);
+  if (/\bdemain\b/.test(n)) d.setDate(d.getDate() + 1);
+  else if (d <= new Date()) d.setDate(d.getDate() + 1);
+  return d.getTime();
+}
+function addReminder(t, text) {
+  D.reminders.push({ t, text }); D.reminders.sort((a, b) => a.t - b.t); saveData();
+  if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
+  say(`C'est noté : ${text}, ${whenLabel(t)}.`);
+}
+setInterval(() => {
+  const now = Date.now(), due = D.reminders.filter(r => r.t <= now);
+  if (!due.length) return;
+  D.reminders = D.reminders.filter(r => r.t > now); saveData();
+  for (const r of due) {
+    beep(990, 0.2, 3);
+    try { if ('Notification' in window && Notification.permission === 'granted') new Notification(S.name, { body: r.text }); } catch {}
+    setTimeout(() => say(r.text === 'Réveil' ? `Debout, ${S.user} ! Il est ${hm(Date.now())}.` : `${S.user}, rappel : ${r.text}.`), 1200);
+  }
+}, 10000);
+
+/* ---------- Chronomètre ---------- */
+let chrono = null;
+function chronoLabel(ms) { const s = Math.round(ms / 1000); return durLabel(s) || '0 seconde'; }
+
+/* ---------- Calculs ---------- */
+function calc(n) {
+  let e = ' ' + n.replace(/^(combien (?:font|fait|ca fait)|calcule|c'est combien|ca fait combien)\s*/, '') + ' ';
+  e = e.replace(/(\d+(?:[.,]\d+)?)\s*(?:pour ?cent|%)\s*de\s*(\d+(?:[.,]\d+)?)/g, '($1/100*$2)')
+    .replace(/racine (?:carree )?de\s*(\d+(?:[.,]\d+)?)/g, 'Math.sqrt($1)')
+    .replace(/(\d+(?:[.,]\d+)?)\s*au carre/g, '($1**2)').replace(/(\d+(?:[.,]\d+)?)\s*au cube/g, '($1**3)')
+    .replace(/(\d),(\d)/g, '$1.$2').replace(/\bvirgule\b/g, '.')
+    .replace(/\b(plus)\b/g, '+').replace(/\b(moins)\b/g, '-')
+    .replace(/\b(fois|multiplie par)\b|×|\bx\b/g, '*').replace(/\b(divise par|sur)\b|÷/g, '/')
+    .replace(/\b(egal|egale|font|fait|combien|ca)\b/g, '').replace(/[?=]/g, '');
+  if (/\d\s+\d/.test(e)) return null;
+  const expr = e.replace(/Math\.sqrt/g, 'S').replace(/\s+/g, '');
+  if (!/^[\d+\-*/().S]+$/.test(expr) || !/\d/.test(expr) || !/[+\-*/S]/.test(expr)) return null;
+  try {
+    const v = Function('S', '"use strict";return (' + expr + ')')(Math.sqrt);
+    if (typeof v !== 'number' || !isFinite(v)) return 'Ce calcul est impossible.';
+    return `Ça fait ${v.toLocaleString('fr-FR', { maximumFractionDigits: 4 })}.`;
+  } catch { return null; }
+}
+
+/* ---------- Wikipédia (gratuit, sans clé) ---------- */
+async function wiki(subject) {
+  setMode('think');
+  try {
+    const s = await fetch('https://fr.wikipedia.org/w/api.php?action=opensearch&format=json&origin=*&limit=1&search=' + encodeURIComponent(subject)).then(r => r.json());
+    const title = s[1] && s[1][0]; if (!title) throw 0;
+    const d = await fetch('https://fr.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(title)).then(r => r.json());
+    const txt = (d.extract || '').split(/(?<=[.!?])\s+/).slice(0, 2).join(' ');
+    if (!txt) throw 0;
+    addLog('atlas', `<a href="${esc(d.content_urls?.desktop?.page || '#')}" target="_blank" rel="noopener">Wikipédia : ${esc(title)} ↗</a>`, true);
+    return say(txt);
+  } catch { say(`Je n'ai rien trouvé sur ${subject}.`); }
+}
+
+/* ---------- Lampe torche ---------- */
+let torchStream = null;
+async function torch(on) {
+  try {
+    if (!on) { if (torchStream) { torchStream.getTracks().forEach(t => t.stop()); torchStream = null; } else if (camStream) await camStream.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: false }] }); return say('Lampe éteinte.'); }
+    let track = camStream && camStream.getVideoTracks()[0];
+    if (!track || !(track.getCapabilities?.().torch)) { torchStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }); track = torchStream.getVideoTracks()[0]; }
+    if (!track.getCapabilities?.().torch) { if (torchStream) { torchStream.getTracks().forEach(t => t.stop()); torchStream = null; } return say('Ton appareil ne me laisse pas contrôler la lampe. Ça marche surtout sur Android avec Chrome.'); }
+    await track.applyConstraints({ advanced: [{ torch: true }] });
+    say('Lampe allumée.');
+  } catch { say('Je n\'arrive pas à allumer la lampe.'); }
+}
+
+/* ---------- Commandes ajoutées ---------- */
+async function extraCommands(raw, low, n) {
+  let m;
+  // Répéter / vitesse de la voix
+  if (/^(repete.*|tu peux repeter.*|quoi|hein|pardon|comment)$/.test(n) && lastSaid) return say(lastSaid, false), true;
+  if (/parle (plus )?(vite|rapidement)|accelere/.test(n)) { S.rate = Math.min(1.6, (S.rate || 1.03) + 0.2); saveSettings(); return say('D\'accord, je parle plus vite.'), true; }
+  if (/parle (plus )?(lentement|doucement)|moins vite|ralentis/.test(n)) { S.rate = Math.max(0.6, (S.rate || 1.03) - 0.2); saveSettings(); return say('D\'accord, je parle plus lentement.'), true; }
+  if (/parle normalement|vitesse normale/.test(n)) { S.rate = 1.03; saveSettings(); return say('Vitesse normale.'), true; }
+
+  // Rappels et réveil
+  if (/^(rappelle moi|fais moi penser|reveille moi|mets un reveil|mets une alarme|programme un reveil|alarme)\b/.test(n)) {
+    const isWake = /reveil|alarme/.test(n);
+    const dur = /\bdans\b/.test(n) ? parseDuration(n) : 0;
+    const t = dur ? Date.now() + dur * 1000 : parseAt(n);
+    if (!t) return say(isWake ? 'À quelle heure ? Dis par exemple : réveille-moi à 7 heures 30.' : 'Quand ? Dis par exemple : rappelle-moi d\'appeler maman à 18 heures.'), true;
+    let text = low.replace(/^(rappelle moi|fais moi penser|reveille moi|réveille moi|mets un réveil|mets un reveil|mets une alarme|programme un réveil|programme un reveil|alarme)\s*/, '')
+      .replace(/(?:^|\s)(demain\s+)?(à|a)\s+(midi|minuit|\d{1,2})\s*(h|heures?|:)?\s*\d{0,2}(\s+demain)?(?=\s|$)/, ' ').replace(/(?:^|\s)demain(?=\s|$)/, ' ')
+      .replace(/\bdans\s+\S+\s+(heures?|minutes?|secondes?|h|min|mn)(\s+et demie?)?/, ' ')
+      .replace(/^\s*(de |d'|qu'|que |pour )/, '').replace(/\s+/g, ' ').trim();
+    if (isWake || !text) text = 'Réveil';
+    return addReminder(t, text), true;
+  }
+  if (/\b(mes rappels|quels rappels|liste des rappels|mes alarmes|mes reveils)\b/.test(n)) {
+    if (!D.reminders.length) return say('Tu n\'as aucun rappel.'), true;
+    return say(`Tu as ${D.reminders.length} rappel${D.reminders.length > 1 ? 's' : ''} : ` + D.reminders.map(r => `${r.text}, ${whenLabel(r.t)}`).join(' ; ') + '.'), true;
+  }
+  if (/\b(annule|efface|supprime)\b.*\b(rappels?|alarmes?|reveils?)\b/.test(n)) { D.reminders = []; saveData(); return say('Tous les rappels sont annulés.'), true; }
+
+  // Minuteurs et chrono
+  if (/\b(annule|arrete|stoppe|supprime)\b.*\bminuteurs?\b/.test(n)) {
+    if (!timers.length) return say('Il n\'y a aucun minuteur en cours.'), true;
+    timers.splice(0).forEach(t => { clearInterval(t.iv); t.el.remove(); }); return say('Minuteur annulé.'), true;
+  }
+  if (/\b(lance|demarre|declenche)\b.*\bchrono(metre)?\b|^chrono(metre)?$/.test(n)) {
+    if (chrono) return say('Le chronomètre tourne déjà.'), true;
+    const el = document.createElement('div'); el.className = 'timer mono'; $('#timers').append(el);
+    chrono = { start: Date.now(), el, iv: setInterval(() => { const s = Math.floor((Date.now() - chrono.start) / 1000); el.innerHTML = `⏲ Chrono<b>${Math.floor(s / 60)}:${pad(s % 60)}</b>`; }, 250) };
+    return say('Chronomètre lancé.'), true;
+  }
+  if (/\b(arrete|stop|stoppe|pause)\b.*\bchrono(metre)?\b|\bcombien de temps\b.*\bchrono/.test(n)) {
+    if (!chrono) return say('Aucun chronomètre en cours.'), true;
+    const ms = Date.now() - chrono.start;
+    if (!/combien/.test(n)) { clearInterval(chrono.iv); chrono.el.remove(); chrono = null; }
+    return say(`${chronoLabel(ms)}.`), true;
+  }
+
+  // Notes
+  if ((m = low.match(/^(?:note|prends note|prend note|retiens|souviens toi)(?=\s|:)\s*(?:que |de |d'|:)?\s*(.+)/)) && !/\b(mes notes)\b/.test(n)) {
+    D.notes.push({ t: Date.now(), text: m[1].trim() }); saveData(); return say('C\'est noté.'), true;
+  }
+  if (/\b(lis|lit|montre|quelles sont|dis moi)\b.*\bnotes?\b|^mes notes$/.test(n)) {
+    if (!D.notes.length) return say('Tu n\'as aucune note.'), true;
+    addLog('atlas', D.notes.map(x => '• ' + x.text).join('\n'));
+    return say(`Tu as ${D.notes.length} note${D.notes.length > 1 ? 's' : ''} : ` + D.notes.map(x => x.text).join(' ; ') + '.', false), true;
+  }
+  if (/\b(efface|supprime|vide)\b.*\bnotes?\b/.test(n)) { D.notes = []; saveData(); return say('Notes effacées.'), true; }
+
+  // Liste de courses
+  if ((m = low.match(/^(?:ajoute|rajoute|mets|met)\s+(.+?)\s+(?:a|à|sur|dans)\s+(?:la |ma )?liste(?: de courses| des courses)?$|^(?:ajoute|rajoute|mets)\s+(.+?)\s+aux courses$/))) {
+    const items = (m[1] || m[2]).split(/\s*,\s*|\s+et\s+/).map(x => x.trim().replace(/^(du |de la |de l'|des |le |la |les |l'|un |une |d')/, '')).filter(Boolean);
+    D.courses.push(...items); saveData();
+    return say(`${cap(listFr(items))}, ajouté à la liste de courses.`), true;
+  }
+  if ((m = low.match(/^(?:enleve|enlève|retire|supprime)\s+(.+?)\s+(?:de|sur)\s+(?:la |ma )?liste/))) {
+    const it = noAcc(m[1].replace(/^(du |de la |de l'|des |le |la |les |l'|un |une )/, '')); const before = D.courses.length;
+    D.courses = D.courses.filter(x => !noAcc(x.toLowerCase()).includes(it)); saveData();
+    return say(before !== D.courses.length ? `${cap(m[1])}, retiré de la liste.` : `${cap(m[1])} n'est pas sur la liste.`), true;
+  }
+  if (/\b(vide|efface|supprime)\b.*\b(liste|courses)\b/.test(n)) { D.courses = []; saveData(); return say('Liste de courses vidée.'), true; }
+  if (/\b(liste de courses|liste des courses|ma liste|les courses)\b/.test(n)) {
+    if (!D.courses.length) return say('Ta liste de courses est vide.'), true;
+    addLog('atlas', '🛒 ' + D.courses.join(', '));
+    return say(`Sur ta liste : ${listFr(D.courses)}.`, false), true;
+  }
+
+  // Calculs
+  if (/\b(combien (font|fait|ca fait)|calcule|racine|au carre|pour ?cent de)\b|\d\s*%|\d\s*(plus|moins|fois|divise par|x|\+|\*|\/)\s*\d/.test(n)) {
+    const r = calc(noAcc(raw.toLowerCase().replace(/(\p{L})-(?=\p{L})/gu, '$1 '))); if (r) return say(r), true;
+  }
+
+  // Hasard
+  if (/\bpile ou face\b/.test(n)) return say(pickOne(['Pile !', 'Face !'])), true;
+  if (/\b(lance|jette)\s+(un de|les des|(\d+|deux|trois|quatre|cinq) des)\b/.test(n)) {
+    const k = (m = n.match(/(\d+|deux|trois|quatre|cinq) des/)) ? (NUM[m[1]] || +m[1]) : 1;
+    const r = Array.from({ length: Math.min(k, 10) }, () => 1 + Math.floor(Math.random() * 6));
+    return say(r.length > 1 ? `${listFr(r.map(String))}, total ${r.reduce((a, b) => a + b, 0)}.` : `${r[0]} !`), true;
+  }
+  if ((m = n.match(/nombre (?:au hasard|aleatoire)?\s*(?:entre )?(\d+) et (\d+)/))) {
+    const a = +m[1], b = +m[2], lo = Math.min(a, b), hi = Math.max(a, b);
+    return say(`${lo + Math.floor(Math.random() * (hi - lo + 1))}.`), true;
+  }
+
+  // Compte à rebours vers une date
+  if (/\bcombien de (jours|temps)\b.*\b(noel|nouvel an|jour de l'an)\b/.test(n)) {
+    const now = new Date(); let d;
+    if (/noel/.test(n)) { d = new Date(now.getFullYear(), 11, 25); if (d < now) d.setFullYear(d.getFullYear() + 1); }
+    else d = new Date(now.getFullYear() + 1, 0, 1);
+    const days = Math.ceil((d - now) / 86400000);
+    return say(`Encore ${days} jour${days > 1 ? 's' : ''} avant ${/noel/.test(n) ? 'Noël' : 'le nouvel an'}.`), true;
+  }
+
+  // Batterie
+  if (/\bbatterie\b/.test(n)) {
+    if (!navigator.getBattery) return say('Ce navigateur ne me donne pas le niveau de batterie.'), true;
+    const b = await navigator.getBattery();
+    return say(`Batterie à ${Math.round(b.level * 100)} pour cent${b.charging ? ', en charge' : ''}.`), true;
+  }
+
+  // Lampe torche
+  if (/\b(allume|active)\b.*\b(lampe|torche|flash)\b/.test(n)) return torch(true), true;
+  if (/\b(eteins|coupe|desactive)\b.*\b(lampe|torche|flash)\b/.test(n)) return torch(false), true;
+
+  // YouTube / Spotify
+  if ((m = raw.normalize('NFC').replace(/[?!.]/g, '').trim().match(/^(?:mets|met|joue|lance|cherche)\s+(.+?)\s+sur\s+(youtube|spotify|deezer)$/i))) {
+    const q = m[1], site = noAcc(m[2].toLowerCase());
+    const url = site === 'youtube' ? 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q)
+      : site === 'spotify' ? 'https://open.spotify.com/search/' + encodeURIComponent(q) : 'https://www.deezer.com/search/' + encodeURIComponent(q);
+    say(`Je lance ${q} sur ${cap(site)}.`); return link(url, `${q} sur ${cap(site)}`), true;
+  }
+
+  // Wikipédia
+  if ((m = low.match(/^(?:wikipedia|wikipédia|cherche sur wikipedia|cherche sur wikipédia)\s+(.+)/)) || (!S.apiKey && (m = low.match(/^(?:qui est|qui était|qui etait|c'est quoi|qu'est ce que c'est|qu'est ce qu'un|qu'est ce qu'une)\s+(.+)/)))) {
+    return wiki(m[1].replace(/^(le |la |les |l'|un |une )/, '')), true;
+  }
+
+  // Briefing
+  if (/\b(briefing|programme du jour|resume de la journee|fais moi le point|point du jour)\b/.test(n)) {
+    setMode('think');
+    const d = new Date(), h = d.getHours();
+    const parts = [`${h < 18 ? 'Bonjour' : 'Bonsoir'}, ${S.user}. Nous sommes le ${d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}, il est ${hm(d)}.`];
+    parts.push(await getWeather());
+    const today = D.reminders.filter(r => new Date(r.t).toDateString() === d.toDateString());
+    parts.push(today.length ? `Aujourd'hui, tu as ${today.length} rappel${today.length > 1 ? 's' : ''} : ${today.map(r => `${r.text} à ${hm(r.t)}`).join(', ')}.` : 'Aucun rappel aujourd\'hui.');
+    if (D.courses.length) parts.push(`Ta liste de courses contient ${D.courses.length} article${D.courses.length > 1 ? 's' : ''}.`);
+    return say(parts.join(' ')), true;
+  }
+
+  // Météo de demain
+  if (/\b(meteo|temps|pleuvoir)\b.*\bdemain\b|\bdemain\b.*\b(meteo|quel temps|pleuvoir)\b/.test(n)) return weather(true), true;
+
+  // Mode fête
+  if (/\b(mode|protocole) (fete|soiree|party)\b|\bc'est la fete\b/.test(n)) {
+    partyUntil = performance.now() + 30000;
+    say(`Protocole fête activé, ${S.user} !`);
+    return link(MUSIC_URL, 'Lancer la musique'), true;
+  }
+
+  // Pense-bête sur l'assistant
+  if (/\b(quel age|ton age)\b/.test(n)) return say('Je suis né aujourd\'hui, ou presque. Mais j\'apprends vite.'), true;
+  return false;
 }
 
 /* ---------- Commandes ---------- */
@@ -751,8 +999,20 @@ function parseWhen(n) {
   return null;
 }
 function helpText() {
-  return `Voici ce que je sais faire : l'heure et la date ; « minuteur de 10 minutes » ; « météo » ; « active la caméra » pour que je garde des souvenirs ; « où sont mes clés ? » ; « montre-moi ce qui s'est passé à 15 heures » ; « qu'est-ce que tu vois ? » ; « mets de la musique » ; « cherche » suivi d'un mot sur Google ; « raconte une blague » ; et « dors » pour la veille.`;
+  return `Je sais faire beaucoup de choses : l'heure, la météo, les minuteurs, le chrono, les rappels et le réveil, les notes, la liste de courses, les calculs, la caméra et la recherche d'objets, la musique, YouTube, Wikipédia, les blagues, pile ou face, et le mode fête. La liste complète est affichée à l'écran.`;
 }
+const HELP_HTML = `<b>Commandes</b><br>
+⏰ « Quelle heure ? » · « Minuteur de 10 minutes » · « Annule le minuteur » · « Lance le chrono » / « Arrête le chrono »<br>
+🔔 « Rappelle-moi d'appeler maman à 18h » · « Rappelle-moi dans 20 minutes de sortir le gâteau » · « Réveille-moi à 7h30 » · « Mes rappels »<br>
+📝 « Note que le code du wifi est… » · « Lis mes notes » · « Ajoute du lait et des œufs à la liste » · « Ma liste de courses » · « Enlève le lait de la liste »<br>
+🌦 « Météo » · « Météo demain » · « Briefing » (le point de la journée)<br>
+🧮 « Combien font 12 fois 7 » · « 15 pour cent de 80 » · « Racine de 144 » · « Pile ou face » · « Lance deux dés » · « Nombre entre 1 et 100 »<br>
+📷 « Active la caméra » · « Où sont mes clés ? » · « Montre-moi ce qui s'est passé à 15h » · « Qu'est-ce que tu vois ? »<br>
+🎵 « Mets de la musique » · « Mets Ninho sur YouTube » · « Joue Aya Nakamura sur Spotify » · « Mode fête »<br>
+🔎 « Cherche recette de crêpes » · « Wikipédia tour Eiffel » · « Ouvre YouTube »<br>
+🔦 « Allume la lampe » (Android) · « Batterie » · « Combien de jours avant Noël »<br>
+🗣 « Répète » · « Parle plus vite / plus lentement » · « Dors »<br>
+🤖 Avec la clé IA : pose n'importe quelle question.`;
 
 async function command(raw) {
   lastActivity = Date.now();
@@ -760,10 +1020,11 @@ async function command(raw) {
   let m;
 
   if (/^(dors|veille|mets toi en veille|au revoir|bonne nuit|c'est tout|tais toi|silence|stop)\b/.test(n)) return goSleep();
-  if (/\b(aide|que sais tu faire|qu'est ce que tu sais faire|tes commandes)\b/.test(n)) return say(helpText());
+  if (/\b(aide|que sais tu faire|qu'est ce que tu sais faire|tes commandes)\b/.test(n)) { addLog('atlas', HELP_HTML, true); return say(helpText(), false); }
+  if (await extraCommands(raw, low, n)) return;
   if (/\b(quelle heure|l'heure)\b/.test(n)) { const d = new Date(), h = d.getHours(), mi = d.getMinutes(); const hs = h === 0 ? 'minuit' : h === 12 ? 'midi' : `${h} heure${h > 1 ? 's' : ''}`; return say(`Il est ${hs}${mi ? ' ' + mi : ''}.`); }
   if (/\b(quel jour|la date|on est le combien|on est quel)\b/.test(n)) return say(`Nous sommes le ${new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}.`);
-  if (/\b(minuteur|timer|chrono|compte a rebours|rappelle moi dans|reveille moi dans)\b/.test(n)) {
+  if (/\b(minuteur|timer|compte a rebours)\b/.test(n)) {
     const s = parseDuration(n); return s ? startTimer(s) : say('Pour combien de temps ? Dis par exemple : minuteur de 5 minutes.');
   }
   if (/\b(meteo|quel temps|il fait combien|temperature dehors|va t il pleuvoir|il va pleuvoir)\b/.test(n)) return weather();
@@ -773,7 +1034,7 @@ async function command(raw) {
   }
   if (/\b(coupe|eteins|arrete|desactive|ferme)\b.*\b(camera|surveillance|observation)\b/.test(n)) { stopCam(); return say('Caméra coupée.'); }
 
-  if ((m = n.match(/(?:ou (?:est|sont|se trouve|se trouvent|ai je (?:mis|pose|laisse|range)|j'ai (?:mis|pose|laisse|range))|tu te souviens ou (?:j'ai (?:mis|pose|laisse|range)|est|sont)?|retrouve(?:-moi)?|j'ai perdu|tu as vu)\s+(.+)/))) {
+  if ((m = n.match(/(?:ou (?:est|sont|se trouve|se trouvent|ai je (?:mis|pose|laisse|range)|j'ai (?:mis|pose|laisse|range))|tu te souviens ou (?:j'ai (?:mis|pose|laisse|range)|est|sont)?|retrouve(?: moi)?|j'ai perdu|tu as vu)\s+(.+)/))) {
     const start = n.indexOf(m[1]);
     let obj = low.slice(start, start + m[1].length)
       .replace(/\b(la derniere fois|la dernière fois|en dernier|aujourd'hui|tout a l'heure|tout à l'heure|s'il te plait|s'il te plaît|stp)\b.*$/, '').trim();

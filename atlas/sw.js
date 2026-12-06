@@ -1,5 +1,5 @@
 // Atlas : permet d'ouvrir l'appli sans connexion (les commandes de base marchent hors-ligne).
-const CACHE = 'atlas-v1';
+const CACHE = 'atlas-v2';
 const ASSETS = ['./', 'index.html', 'manifest.json', 'atlas-192.png', 'atlas-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
