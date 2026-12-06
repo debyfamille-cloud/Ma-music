@@ -197,7 +197,7 @@
     <label class="chk"><input type="checkbox" id="oClap"> Réveil en tapant deux fois dans les mains</label>
     <label class="field"><span>Sensibilité du clap</span><input type="range" id="oClapSens" min="0" max="1" step="0.05"><small>Plus à droite = plus sensible.</small></label>
     <label class="chk"><input type="checkbox" id="oHands"> Écoute en continu (PC — sinon appuie sur le micro)</label>
-    <label class="field"><span>Reconnaissance de ta voix</span><select id="oStt"><option value="browser">Navigateur (rapide, gratuite)</option><option value="gemini">Gemini (comprend mieux, plus stable sur iPhone — utilise ta clé)</option></select>
+    <label class="field"><span>Reconnaissance de ta voix</span><select id="oStt"><option value="browser">Navigateur (rapide, gratuite)</option><option value="gemini">IA : Groq Whisper ou Gemini (comprend mieux, plus stable sur iPhone)</option></select>
       <small>Si je comprends mal ou si le micro se coupe souvent, choisis Gemini.</small></label>
     <label class="field"><span>Attendre la fin de ta phrase : <b id="oSilV"></b></span><input type="range" id="oSilence" min="0.8" max="4" step="0.2"><small>Plus à droite = je te laisse plus de temps avant de couper (si je te coupe au milieu des phrases).</small></label>
     <label class="chk"><input type="checkbox" id="oFollow"> Mode conversation : après ma réponse, je réécoute tout seul quelques secondes</label>
@@ -212,6 +212,8 @@
     <hr>
     <label class="field"><span>Clé Gemini (Google AI Studio — niveau gratuit)</span><input type="password" id="oGKey" placeholder="Colle ta clé Gemini" autocomplete="off">
       <small>Active l'IA (discussion, « qu'est-ce que tu vois ? », « où sont mes clés ? ») et la voix réaliste. Crée-la sur aistudio.google.com → Get API key.</small></label>
+    <label class="field"><span>Clé Groq (gratuite — optionnel)</span><input type="password" id="oQKey" placeholder="gsk_…" autocomplete="off">
+      <small>Prend le relais quand Gemini est à sa limite, et comprend très bien ta voix (Whisper). Crée-la sur console.groq.com → API Keys. Ne l'envoie à personne.</small></label>
     <label class="field"><span>Clé Claude (optionnel, payant)</span><input type="password" id="oKey" placeholder="sk-ant-…" autocomplete="off">
       <small>Si tu as les deux, Gemini est utilisé d'abord (gratuit) et Claude prend le relais en cas de problème. La clé Claude sert aussi pour le mode appel : « Appelle Claude ».</small></label>
     <div class="row"><button class="sbtn" id="oTestAI">🧪 Tester l'IA</button></div>
@@ -246,15 +248,16 @@ const isMobile = isIOS || /Android|Mobi/i.test(navigator.userAgent);
 const DEFAULTS = {
   name: 'JARVIS', user: 'Monsieur', voice: '', clap: !isMobile, clapSens: 0.5, handsFree: !isMobile,
   facing: isMobile ? 'environment' : 'user', interval: 5, hours: 24, camAuto: false, apiKey: '', geminiKey: '', realVoice: true, gVoice: 'Charon', fx: true, vol: 1, rate: 1.03, spClient: '',
-  realEco: false, stt: 'browser', silence: 1.6, followUp: true
+  groqKey: '', realEco: false, stt: 'browser', silence: 1.6, followUp: true
 };
 let S = Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem('atlas-settings') || '{}'));
 const saveSettings = () => localStorage.setItem('atlas-settings', JSON.stringify(S));
 // une clé non-Claude collée dans l'ancien champ = clé Gemini
 if (S.apiKey && !/^sk-ant-/.test(S.apiKey)) { if (!S.geminiKey) S.geminiKey = S.apiKey; S.apiKey = ''; saveSettings(); }
-const hasAI = () => !!(S.apiKey || S.geminiKey);
+const hasAI = () => !!(S.apiKey || S.geminiKey || S.groqKey);
+const sttKey = () => !!(S.groqKey || S.geminiKey);
 const MODEL = 'claude-opus-5-5';
-const APP_VERSION = '12';
+const APP_VERSION = '14';
 const MUSIC_URL = 'https://debyfamille-cloud.github.io/Ma-music/';
 
 const $ = s => document.querySelector(s);
@@ -284,8 +287,9 @@ function setMode(m) {
 function addLog(who, html, isHTML) {
   const log = $('#log');
   const div = document.createElement('div');
-  div.className = 'msg' + (who === 'me' ? ' me' : who === 'claude' ? ' claude' : '');
-  div.innerHTML = `<span class="who">${who === 'me' ? 'Toi' : who === 'claude' ? '📞 Claude' : esc(S.name)}</span>` + (isHTML ? html : esc(html));
+  div.className = 'msg' + (who === 'me' ? ' me' : who === 'callee' ? ' claude' : '');
+  if (who === 'callee' && callee) { div.style.borderLeftColor = callee.hex; }
+  div.innerHTML = `<span class="who"${who === 'callee' && callee ? ` style="color:${callee.hex}"` : ''}>${who === 'me' ? 'Toi' : who === 'callee' ? '📞 ' + esc(callee ? callee.name : 'Appel') : esc(S.name)}</span>` + (isHTML ? html : esc(html));
   log.append(div);
   while (log.children.length > 4) log.firstChild.remove();
   clearTimeout(div._t);
@@ -328,7 +332,7 @@ function draw(now) {
   smooth += (lv - smooth) * 0.2;
 
   let col = mode === 'think' ? '180,140,255' : mode === 'sleep' ? '40,120,170' : mode === 'speak' ? '160,235,255' : '63,208,255';
-  if (inCall) col = mode === 'speak' && speakingWho === 'claude' ? '255,170,130' : mode === 'speak' ? '160,235,255' : '232,135,95';
+  if (inCall && callee) col = mode === 'speak' && speakingWho === 'callee' ? callee.light : mode === 'speak' ? '160,235,255' : callee.rgb;
   if (now < partyUntil) { const hh = (t * 120) % 360, k = x => Math.round(255 * Math.max(0, Math.min(1, Math.abs((hh / 60 + x) % 6 - 3) - 1))); col = `${k(0)},${k(4)},${k(2)}`; smooth = Math.max(smooth, 0.3 + 0.3 * Math.abs(Math.sin(t * 8))); }
   const a = mode === 'sleep' ? 0.55 : 1;
   g.clearRect(0, 0, W, H);
@@ -472,7 +476,7 @@ function playPCM({ b64, rate }, phone) {
     const src = ctx.createBufferSource(); src.buffer = buf;
     const out = ctx.createGain(); out.gain.value = S.vol ?? 1; out.connect(playAn);
     if (phone) {
-      // Effet « téléphone » pour la voix de Claude pendant l'appel
+      // Effet « téléphone » pour la voix de l'IA appelée
       const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 320;
       const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3600;
       const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -24; comp.ratio.value = 5;
@@ -504,7 +508,7 @@ function stopSpeaking() {
 }
 function endSpeak() { speaking = false; speakEnd = Date.now(); setMode(awake ? (S.handsFree ? 'listen' : 'idle') : 'sleep'); maybeFollowUp(); }
 async function say(text, logIt = true, fromAI = false, who = 'jarvis') {
-  if (logIt) addLog(who === 'claude' ? 'claude' : 'atlas', text);
+  if (logIt) addLog(who === 'callee' ? 'callee' : 'atlas', text);
   lastSaid = text;
   stopSpeaking();
   const id = sayId;
@@ -512,11 +516,11 @@ async function say(text, logIt = true, fromAI = false, who = 'jarvis') {
   const cacheOnly = Date.now() < ttsCooldown || (S.realEco && !fromAI);
   if (S.realVoice && S.geminiKey) {
     try {
-      const a = await geminiTTS(text, cacheOnly, who === 'claude' ? claudeVoice() : S.gVoice);
+      const a = await geminiTTS(text, cacheOnly, who === 'callee' ? callVoice() : S.gVoice);
       if (id !== sayId) return;
       if (!a) return browserSay(text, id, who);
       speakingWho = who; speaking = true; setMode('speak');
-      await playPCM(a, who === 'claude');
+      await playPCM(a, who === 'callee');
       if (id === sayId) endSpeak();
       return;
     } catch (e) {
@@ -541,7 +545,7 @@ function browserSay(text, id, who = 'jarvis') {
     const u = new SpeechSynthesisUtterance(text.replace(/\bh(\d\d)\b/g, ' heures $1'));
     u.lang = 'fr-FR'; const v = pickVoice(); if (v) u.voice = v;
     u.rate = S.rate || 1.03; u.pitch = 0.92; u.volume = S.vol ?? 1;
-    if (who === 'claude') { const o = voices.filter(x => /^fr/i.test(x.lang) && x !== v).sort((a, b) => voiceScore(b) - voiceScore(a))[0]; if (o) u.voice = o; u.pitch = 1.08; }
+    if (who === 'callee') { const o = voices.filter(x => /^fr/i.test(x.lang) && x !== v).sort((a, b) => voiceScore(b) - voiceScore(a))[0]; if (o) u.voice = o; u.pitch = 1.08; }
     u.onstart = () => { if (id === sayId) { speakingWho = who; speaking = true; setMode('speak'); } };
     u.onend = u.onerror = () => { if (id === sayId) endSpeak(); res(); };
     speechSynthesis.speak(u);
@@ -690,7 +694,7 @@ function pttFinish(r) {
 function pttStart(follow) {
   if (ptt) return;
   awake = true; lastActivity = Date.now();
-  if (S.geminiKey && (S.stt === 'gemini' || !SR) && Date.now() > sttCooldown) return gemStart(follow);
+  if (sttKey() && (S.stt === 'gemini' || !SR) && Date.now() > sttCooldown) return gemStart(follow);
   if (!SR) { addLog('atlas', 'Ce navigateur ne gère pas la reconnaissance vocale. Ajoute une clé Gemini (reconnaissance Gemini), utilise Chrome, Edge ou Safari, ou écris ta commande.'); return; }
   if (rec) { const o = rec; rec = null; try { o.abort(); } catch {} }   // coupe l'écoute continue pendant ce temps
   const r = makeRec(false);
@@ -756,6 +760,10 @@ function encodeWav(chunks, rate, out = 16000) {
   return btoa(bin);
 }
 async function transcribe(b64) {
+  if (S.groqKey) {
+    try { return cleanTranscript(await groqSTT(b64)); }
+    catch (e) { if (!S.geminiKey) throw e; }
+  }
   const body = {
     contents: [{ role: 'user', parts: [{ inline_data: { mime_type: 'audio/wav', data: b64 } },
       { text: `Transcris mot pour mot, en français, ce que dit la personne dans cet audio (elle parle à un assistant vocal nommé ${S.name}). Réponds uniquement par la transcription, sans guillemets ni commentaire. S'il n'y a aucune parole, réponds exactement : (rien)` }] }],
@@ -764,6 +772,12 @@ async function transcribe(b64) {
   const { data } = await gTry('okText', body);
   const t = (data.candidates?.[0]?.content?.parts || []).map(x => x.text || '').join('').trim().replace(/^["«“\s]+|["»”\s]+$/g, '');
   return /^\(?rien\)?\.?$/i.test(t) ? '' : t;
+}
+// Whisper invente parfois des phrases sur un silence (« Sous-titres réalisés par… », « Merci d'avoir regardé »)
+function cleanTranscript(t) {
+  t = (t || '').trim();
+  if (/^(merci( d'avoir regard[ée]+| beaucoup)?|sous-titr|abonnez-vous|\.+|…)[\s.!]*$/i.test(t) || /sous-titres réalisés|amara\.org/i.test(t)) return '';
+  return t;
 }
 async function gemStop() {
   const p = ptt; if (!p || p.kind !== 'gemini' || p.stopping) return;
@@ -979,6 +993,73 @@ document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => {
   if (vPlayTimer) togglePlayback();
 });
 
+/* ---------- Groq (clé gratuite) : discussion + transcription de la voix (Whisper) ---------- */
+const QBASE = 'https://api.groq.com/openai/v1';
+const Q_TEXT = ['llama-3.3-70b-versatile', 'openai/gpt-oss-120b', 'qwen/qwen3-32b', 'llama-3.1-8b-instant'];
+const Q_VISION = ['meta-llama/llama-4-scout-17b-16e-instruct', 'meta-llama/llama-4-maverick-17b-128e-instruct'];
+const Q_STT = ['whisper-large-v3-turbo', 'whisper-large-v3'];
+let qCooldown = 0;
+async function qModels() {
+  const c = JSON.parse(localStorage.getItem('atlas-qmodels') || 'null'), tag = S.groqKey.slice(-6);
+  if (c && c.tag === tag && Date.now() - c.t < 6 * 3600e3) return c;
+  let ids = [];
+  try { const r = await fetch(QBASE + '/models', { headers: { Authorization: 'Bearer ' + S.groqKey } }); if (r.ok) ids = ((await r.json()).data || []).filter(m => m.active !== false).map(m => m.id); } catch {}
+  const pick = (pref, re) => { const l = pref.filter(x => !ids.length || ids.includes(x)); for (const id of ids) if (re.test(id) && !l.includes(id)) l.push(id); return l.length ? l : pref; };
+  const out = { tag, t: Date.now(), text: pick(Q_TEXT, /^(llama-3|openai\/gpt-oss|qwen)/), vision: pick(Q_VISION, /llama-4/), stt: pick(Q_STT, /whisper/) };
+  if (ids.length) localStorage.setItem('atlas-qmodels', JSON.stringify(out));
+  return out;
+}
+function qError(status, d) {
+  const m = d?.error?.message || '';
+  if (status === 401) return 'Ma clé Groq est refusée. Vérifie-la dans les réglages.';
+  if (status === 429) return 'J\'ai atteint la limite gratuite de Groq pour le moment.';
+  if (status >= 500) return 'Les serveurs de Groq sont surchargés. Réessaie dans un instant.';
+  return 'Groq ne répond pas (' + status + (m ? ' : ' + m.slice(0, 120) : '') + ').';
+}
+async function groq(messages, system, maxTokens = 1024) {
+  const imgs = messages.reduce((a, m) => a + m.parts.filter(p => p.img).length, 0);
+  if (imgs > 5) { const e = new Error('Groq ne peut pas regarder autant d\'images d\'un coup.'); e.status = 0; throw e; }
+  const ms = await qModels(), models = imgs ? ms.vision : ms.text;
+  const body = m => ({
+    model: m, max_tokens: Math.min(maxTokens, 2048), temperature: 0.6,
+    messages: [{ role: 'system', content: system }, ...messages.map(x => ({
+      role: x.role === 'assistant' ? 'assistant' : 'user',
+      content: x.parts.some(p => p.img) ? x.parts.map(p => p.img ? { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + p.img } } : { type: 'text', text: p.text })
+        : x.parts.map(p => p.text).join('\n')
+    }))]
+  });
+  let last;
+  for (const m of models) {
+    const r = await fetch(QBASE + '/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', Authorization: 'Bearer ' + S.groqKey }, body: JSON.stringify(body(m)) });
+    const d = await r.json().catch(() => ({}));
+    if (r.ok) {
+      localStorage.setItem('atlas-qok', m);
+      return (d.choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+    }
+    last = { r, d };
+    if (![400, 404, 429, 500, 502, 503].includes(r.status) || (r.status === 400 && !/model/i.test(d?.error?.message || ''))) break;
+  }
+  const e = new Error(qError(last.r.status, last.d)); e.status = last.r.status; e.detail = last.d?.error?.message || ''; throw e;
+}
+// Transcription de la voix avec Whisper (gratuit sur Groq)
+async function groqSTT(wavB64) {
+  const bin = atob(wavB64), u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  const ms = await qModels(); let last;
+  for (const m of ms.stt) {
+    const fd = new FormData();
+    fd.append('file', new Blob([u8], { type: 'audio/wav' }), 'voix.wav');
+    fd.append('model', m); fd.append('language', 'fr'); fd.append('response_format', 'json'); fd.append('temperature', '0');
+    fd.append('prompt', `Commande vocale pour l'assistant ${S.name}.`);
+    const r = await fetch(QBASE + '/audio/transcriptions', { method: 'POST', headers: { Authorization: 'Bearer ' + S.groqKey }, body: fd });
+    const d = await r.json().catch(() => ({}));
+    if (r.ok) return (d.text || '').trim();
+    last = { r, d };
+    if (![400, 404, 429, 500, 503].includes(r.status)) break;
+  }
+  const e = new Error(qError(last.r.status, last.d)); e.status = last.r.status; e.detail = last.d?.error?.message || ''; throw e;
+}
+
 /* ---------- IA : Gemini (gratuit) et/ou Claude ---------- */
 // Messages internes : [{ role: 'user' | 'assistant', parts: [{ text } | { img: base64 JPEG }] }]
 let chatHist = [];
@@ -1084,17 +1165,21 @@ async function claude(messages, system, maxTokens = 2000) {
   if (data.stop_reason === 'refusal') return 'Désolé, je ne peux pas répondre à ça.';
   return (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('').trim();
 }
+// Ordre : Gemini (gratuit) → Groq (gratuit) → Claude (payant). Si l'une est en panne ou à sa limite, la suivante prend le relais.
 async function ai(messages, system, maxTokens) {
-  if (S.geminiKey) {
-    try { return await gemini(messages, system); }
-    catch (e) { if (!S.apiKey) throw e; }
+  let err = null;
+  if (S.geminiKey) { try { return await gemini(messages, system); } catch (e) { err = e; } }
+  if (S.groqKey && Date.now() > qCooldown) {
+    try { return await groq(messages, system, maxTokens); }
+    catch (e) { if (e.status === 429) qCooldown = Date.now() + 60e3; err = e.status === 0 && err ? err : e; }
   }
-  return claude(messages, system, maxTokens);
+  if (S.apiKey) return claude(messages, system, maxTokens);
+  throw err || new Error('Aucune clé d\'IA.');
 }
 const SYSTEM = () => `Tu es ${S.name}, l'assistant vocal personnel de l'utilisateur, façon majordome IA futuriste : poli, efficace, une pointe d'humour. Tu appelles l'utilisateur « ${S.user} ». Tu réponds en français, en 1 à 3 phrases courtes faites pour être lues à voix haute : pas de listes, pas de markdown, pas d'émojis, pas d'abréviations. Date et heure actuelles : ${new Date().toLocaleString('fr-FR')}.${nowPlayingCtx()}`;
 const ROUTER = `
 Tu pilotes aussi une application. Si la demande de l'utilisateur correspond clairement à l'une de ces actions, réponds UNIQUEMENT par « CMD: » suivi de la commande, sans rien d'autre (adapte les valeurs entre crochets) :
-quelle heure est-il | quel jour on est | minuteur de [durée] | annule le minuteur | lance le chrono | arrête le chrono | rappelle-moi de [chose] à [heure]h[minutes] | rappelle-moi dans [durée] de [chose] | réveille-moi à [heure]h[minutes] | mes rappels | note que [texte] | lis mes notes | ajoute [articles] à la liste | ma liste de courses | enlève [article] de la liste | météo | météo demain | briefing | active la caméra | coupe la caméra | où sont mes [objet] | montre-moi ce qui s'est passé à [heure]h | qu'est-ce que tu vois | mets de la musique | joue [titre ou artiste] | mets [titre ou artiste] sur spotify | mets [titre ou artiste] sur youtube | c'est quoi cette musique | pause la musique | reprends la musique | chanson suivante | chanson précédente | monte la musique | baisse la musique | ouvre ma musique | connecte spotify | mode fête | appelle claude | ouvre [nom d'une appli] | mes projets | ouvre wikirésumé | ouvre le créateur de sonneries | ouvre la bibliothèque des poètes | ouvre les réglages | ferme | change de voix | voix d'homme | voix de femme | parle plus fort | parle moins fort | parle plus vite | parle plus lentement | appelle-moi [nom] | allume la lampe | batterie | raconte une blague | pile ou face | dors
+quelle heure est-il | quel jour on est | minuteur de [durée] | annule le minuteur | lance le chrono | arrête le chrono | rappelle-moi de [chose] à [heure]h[minutes] | rappelle-moi dans [durée] de [chose] | réveille-moi à [heure]h[minutes] | mes rappels | note que [texte] | lis mes notes | ajoute [articles] à la liste | ma liste de courses | enlève [article] de la liste | météo | météo demain | briefing | active la caméra | coupe la caméra | où sont mes [objet] | montre-moi ce qui s'est passé à [heure]h | qu'est-ce que tu vois | mets de la musique | joue [titre ou artiste] | mets [titre ou artiste] sur spotify | mets [titre ou artiste] sur youtube | c'est quoi cette musique | pause la musique | reprends la musique | chanson suivante | chanson précédente | monte la musique | baisse la musique | ouvre ma musique | connecte spotify | mode fête | appelle claude | appelle gemini | appelle groq | ouvre [nom d'une appli] | mes projets | ouvre wikirésumé | ouvre le créateur de sonneries | ouvre la bibliothèque des poètes | ouvre les réglages | ferme | change de voix | voix d'homme | voix de femme | parle plus fort | parle moins fort | parle plus vite | parle plus lentement | appelle-moi [nom] | allume la lampe | batterie | raconte une blague | pile ou face | dors
 Pour toute autre demande (question, discussion, conseil), réponds normalement.`;
 const blobB64 = b => new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result.split(',')[1]); fr.readAsDataURL(b); });
 
@@ -1557,9 +1642,9 @@ async function uiCommands(raw, low, n) {
     const eco = !/\b(desactive|arrete|plus d|tout le temps|toujours|partout)\b/.test(n);
     return setAndSay(() => { S.realEco = eco; }, eco ? 'Mode économie : je garde la voix réaliste pour mes vraies réponses, et les petites phrases déjà enregistrées.' : 'J\'utilise la voix réaliste tout le temps.');
   }
-  if (/\b(reconnaissance|micro|ecoute)\b.*\bgemini\b/.test(n)) {
-    if (!S.geminiKey) return say('Il me faut d\'abord ta clé Gemini dans les réglages.'), true;
-    return setAndSay(() => { S.stt = 'gemini'; }, 'D\'accord, Gemini écoute ta voix maintenant. Appuie sur le micro pour parler.');
+  if (/\b(reconnaissance|micro|ecoute)\b.*\b(gemini|groq|whisper|ia)\b/.test(n)) {
+    if (!sttKey()) return say('Il me faut d\'abord une clé Groq ou Gemini dans les réglages.'), true;
+    return setAndSay(() => { S.stt = 'gemini'; }, `D'accord, ${S.groqKey ? 'Whisper, sur Groq,' : 'Gemini'} écoute ta voix maintenant. Appuie sur le micro pour parler.`);
   }
   if (/\b(reconnaissance|micro|ecoute)\b.*\b(du )?navigateur\b/.test(n)) return setAndSay(() => { S.stt = 'browser'; }, 'Je repasse sur la reconnaissance du navigateur.');
   if (/\bmode conversation\b/.test(n)) {
@@ -1668,12 +1753,12 @@ const HELP_HTML = `<b>Commandes</b><br>
 🧮 « Combien font 12 fois 7 » · « 15 pour cent de 80 » · « Racine de 144 » · « Pile ou face » · « Lance deux dés » · « Nombre entre 1 et 100 »<br>
 📷 « Active la caméra » · « Où sont mes clés ? » · « Montre-moi ce qui s'est passé à 15h » · « Qu'est-ce que tu vois ? »<br>
 🎵 « Mets de la musique » · « Joue Ninho » · « C'est quoi cette musique ? » · « Pause » · « Reprends » · « Suivant » · « Précédent » · « Monte la musique » · « Mets Aya Nakamura sur Spotify » · « Ouvre ma musique » · « Connecte Spotify » · « Mode fête »<br>
-📞 « Appelle Claude » (avec la clé Claude) · pendant l'appel : parle-lui normalement · « Discute avec Jarvis » · « Raccroche »<br>
+📞 « Appelle Claude » · « Appelle Gemini » · « Appelle Groq » (avec leur clé) · pendant l'appel : parle-lui normalement · « Discute avec Jarvis » · « Appelle Gemini » (change d'interlocuteur) · « Raccroche »<br>
 🗂 « Mes projets » · « Ouvre WikiRésumé » · « Ouvre le créateur de sonneries » · « Ouvre la bibliothèque des poètes »<br>
 📱 « Ouvre Roblox » · « Lance Snapchat » · « Ouvre WhatsApp » · « Ouvre l'appli Duolingo » (jeux, réseaux, musique, vidéo…)<br>
 🔎 « Cherche recette de crêpes » · « Wikipédia tour Eiffel »<br>
 🔦 « Allume la lampe » (Android) · « Batterie » · « Combien de jours avant Noël »<br>
-🎤 « Micro Gemini » (comprend mieux) · « Mode conversation » · « Laisse-moi plus de temps » · « Économise la voix » · « Combien de voix il reste ? »<br>
+🎤 « Micro IA » (Groq Whisper ou Gemini, comprend mieux) · « Mode conversation » · « Laisse-moi plus de temps » · « Économise la voix » · « Combien de voix il reste ? »<br>
 🗣 « Répète » · « Chut » · « Parle plus vite / plus lentement / plus fort » · « Dors »<br>
 🎙 « Change de voix » · « Voix d'homme / de femme » · « Désactive l'effet » · « Appelle-moi Boss » · « Change ton nom en Jarvis »<br>
 🖥 « Ouvre les réglages » · « Ferme » · Dans la mémoire : « Recule de 10 minutes », « Va à 15h », « Lecture », « Pause », « Image suivante »<br>
@@ -1687,7 +1772,7 @@ async function command(raw, fromAI) {
   let m;
 
   if (inCall && !fromAI) return callInput(raw, n);
-  if (/\b(appelle|appeler|appel|appele|telephone a|passe moi|mets moi en relation avec|je veux parler a|contacte|sonne) (a |à )?claude\b|^claude$/.test(n)) return startCall();
+  if ((m = n.match(new RegExp(`\\b(appelle|appeler|appel|appele|telephone a|passe moi|mets moi en relation avec|je veux parler a|contacte|sonne) (a |à )?${CALL_NAMES}\\b|^${CALL_NAMES}$`)))) return startCall(calleeId(m[3] || m[4]));
   if (await uiCommands(raw, low, n)) return;
   if (await musicCommands(raw, low, n, low0)) return;
   if (/^(dors|veille|mets toi en veille|au revoir|bonne nuit|c'est tout|repose toi|a plus|a plus tard)\b/.test(n)) return goSleep();
@@ -1760,7 +1845,7 @@ function fillSettings() {
   $('#oName').value = S.name; $('#oUser').value = S.user; $('#oVoice').value = S.voice;
   $('#oClap').checked = S.clap; $('#oClapSens').value = S.clapSens; $('#oHands').checked = S.handsFree;
   $('#oFacing').value = S.facing; $('#oInterval').value = S.interval; $('#oHours').value = S.hours;
-  $('#oCamAuto').checked = S.camAuto; $('#oKey').value = S.apiKey; $('#oGKey').value = S.geminiKey;
+  $('#oCamAuto').checked = S.camAuto; $('#oKey').value = S.apiKey; $('#oGKey').value = S.geminiKey; $('#oQKey').value = S.groqKey || '';
   $('#oReal').checked = S.realVoice; $('#oGVoice').value = S.gVoice; $('#oFx').checked = S.fx; $('#oVol').value = S.vol ?? 1;
   $('#oAIResult').textContent = '';
   $('#oEco').checked = !!S.realEco; $('#oStt').value = S.stt || 'browser'; $('#oSilence').value = S.silence; $('#oSilV').textContent = S.silence + ' s'; $('#oFollow').checked = !!S.followUp;
@@ -1771,24 +1856,35 @@ function fillSettings() {
   $('#oSpState').textContent = spOn() ? '✅ Spotify connecté' : S.spClient ? 'Spotify pas encore connecté' : '';
 }
 function readKeys() {
-  let g = $('#oGKey').value.trim(), c = $('#oKey').value.trim();
+  let g = $('#oGKey').value.trim(), c = $('#oKey').value.trim(), q = $('#oQKey').value.trim();
+  // une clé collée dans la mauvaise case est remise à sa place
+  if (/^gsk_/.test(g) && !q) { q = g; g = ''; } if (/^gsk_/.test(c) && !q) { q = c; c = ''; }
+  if (q && !/^gsk_/.test(q)) { if (/^sk-ant-/.test(q) && !c) c = q; else if (!g) g = q; q = ''; }
   if (/^sk-ant-/.test(g) && !c) { c = g; g = ''; }          // collée dans la mauvaise case
   if (c && !/^sk-ant-/.test(c) && !g) { g = c; c = ''; }
-  return { g, c };
+  return { g, c, q };
 }
 function readVoiceForm() { S.voice = $('#oVoice').value; S.gVoice = $('#oGVoice').value; S.realVoice = $('#oReal').checked; S.fx = $('#oFx').checked; S.vol = +$('#oVol').value; }
 $('#oTestAI').onclick = async () => {
-  const { g, c } = readKeys(), old = [S.geminiKey, S.apiKey];
-  S.geminiKey = g; S.apiKey = c;
+  const { g, c, q } = readKeys(), old = [S.geminiKey, S.apiKey, S.groqKey];
   const box = $('#oAIResult');
-  if (!g && !c) { box.textContent = 'Colle d\'abord une clé.'; S.geminiKey = old[0]; S.apiKey = old[1]; return; }
+  if (!g && !c && !q) { box.textContent = 'Colle d\'abord une clé.'; return; }
   box.textContent = 'Test en cours…';
+  let qmsg = '';
+  if (q) {
+    S.groqKey = q; localStorage.removeItem('atlas-qmodels');
+    try { await groq([{ role: 'user', parts: [{ text: 'Réponds seulement : « Connexion établie. »' }] }], 'Tu es un test de connexion.', 50); qmsg = `✅ Groq OK (${localStorage.getItem('atlas-qok') || ''})`; }
+    catch (e) { qmsg = '❌ Groq : ' + e.message + (e.detail ? ` [${e.detail}]` : ''); }
+    S.groqKey = old[2];
+    if (!g && !c) { box.textContent = qmsg; return; }
+  }
+  S.geminiKey = g; S.apiKey = c;
   try {
     const r = await ai([{ role: 'user', parts: [{ text: 'Réponds seulement : « Connexion établie. »' }] }], 'Tu es un test de connexion.', 100);
     let msg = `✅ IA OK (${g ? 'Gemini ' + ((JSON.parse(localStorage.getItem('atlas-gmodels2') || '{}').okText) || '') : 'Claude'}) : ${r}`;
     if (g) { try { await geminiTTS('Connexion établie.'); msg += ' — ✅ voix réaliste OK'; } catch (e) { msg += ` — ⚠️ voix réaliste indisponible : ${e.message}${e.detail ? ' [' + e.detail + ']' : ''}`; } }
-    box.textContent = msg;
-  } catch (e) { box.textContent = '❌ ' + e.message + (e.detail ? ` [${e.detail}]` : ''); }
+    box.textContent = msg + (qmsg ? ' — ' + qmsg : '');
+  } catch (e) { box.textContent = '❌ ' + e.message + (e.detail ? ` [${e.detail}]` : '') + (qmsg ? ' — ' + qmsg : ''); }
   S.geminiKey = old[0]; S.apiKey = old[1];
 };
 $('#oSpConn').onclick = () => { S.spClient = $('#oSpClient').value.trim(); saveSettings(); if (!S.spClient) { $('#oSpState').textContent = 'Colle d\'abord le Client ID.'; return; } spConnect(); };
@@ -1798,7 +1894,7 @@ $('#hangBtn').onclick = () => endCall();
 function readMicForm() { S.stt = $('#oStt').value; S.silence = +$('#oSilence').value; S.followUp = $('#oFollow').checked; }
 $('#oSilence').oninput = () => { $('#oSilV').textContent = $('#oSilence').value + ' s'; };
 $('#oMicTest').onclick = () => {
-  readMicForm(); const { g } = readKeys(); if (g) S.geminiKey = g;
+  readMicForm(); const { g, q } = readKeys(); if (g) S.geminiKey = g; if (q) S.groqKey = q;
   stopSpeaking(); audioOut(); if (ptt) pttStop();
   micTest = true; sttCooldown = 0; $('#oMicResult').textContent = '🎙 Parle maintenant… (dis une phrase, puis tais-toi)';
   pttStart(false);
@@ -1820,7 +1916,7 @@ $('#oSave').onclick = async () => {
   S.interval = Math.max(1, parseInt($('#oInterval').value, 10) || 5);
   S.hours = Math.max(1, parseInt($('#oHours').value, 10) || 24);
   S.camAuto = $('#oCamAuto').checked;
-  const { g, c } = readKeys(); S.geminiKey = g; S.apiKey = c;
+  const { g, c, q } = readKeys(); S.geminiKey = g; S.apiKey = c; if (q !== S.groqKey) localStorage.removeItem('atlas-qmodels'); S.groqKey = q;
   S.spClient = $('#oSpClient').value.trim();
   readMicForm(); S.realEco = $('#oEco').checked;
   readVoiceForm(); ttsWarned = false; if (g !== prevG) setTtsCooldown(0);
@@ -2263,12 +2359,26 @@ async function appCommand(n) {
   return false;
 }
 
-/* ---------- Mode appel : « Appelle Claude » ----------
-   C'est vraiment Claude (l'IA d'Anthropic) qui répond : il faut une clé Claude. Sans elle, on n'appelle pas
-   (on ne fait jamais parler une autre IA à sa place). Gemini sert seulement à lire ses réponses à voix haute. */
-let inCall = false, callHist = [], callStart = 0, callTimer = 0, duoRunning = false, speakingWho = 'jarvis';
-const claudeVoice = () => S.gVoice === 'Sulafat' ? 'Iapetus' : 'Sulafat';
-const CLAUDE_SYS = () => `Tu es Claude, une IA créée par Anthropic. Tu es en appel vocal avec ${S.user}, qui t'appelle depuis ${S.name}, son assistant vocal fait maison. Parle français, comme au téléphone : 1 à 3 phrases courtes, naturelles et chaleureuses, avec une pointe d'humour. Pas de listes, pas de markdown, pas d'émojis. Si on te demande d'agir sur le téléphone (minuteur, musique…), rappelle gentiment qu'il suffit de raccrocher et de demander à ${S.name}. Date et heure : ${new Date().toLocaleString('fr-FR')}.`;
+/* ---------- Mode appel : « Appelle Claude / Gemini / Groq » ----------
+   Chaque IA répond vraiment elle-même, avec sa propre clé : on n'en fait jamais parler une à la place d'une autre.
+   Gemini sert aussi à lire les réponses à voix haute (voix réaliste). */
+const CALLEES = {
+  claude: { name: 'Claude', hex: '#e8875f', rgb: '232,135,95', light: '255,170,130', key: () => S.apiKey,
+    voice: () => S.gVoice === 'Sulafat' ? 'Iapetus' : 'Sulafat',
+    who: 'une IA créée par Anthropic', send: (m, s) => claude(m, s, 400),
+    help: 'il faut une <b>clé Claude</b> (payante) : crée-la sur <b>console.anthropic.com</b> → API Keys, ajoute un peu de crédit, puis colle-la dans Réglages → « Clé Claude ».' },
+  gemini: { name: 'Gemini', hex: '#7aa7ff', rgb: '110,150,255', light: '170,200,255', key: () => S.geminiKey,
+    voice: () => S.gVoice === 'Kore' ? 'Aoede' : 'Kore',
+    who: 'une IA créée par Google', send: (m, s) => gemini(m, s),
+    help: 'il faut une <b>clé Gemini</b> (gratuite) : crée-la sur <b>aistudio.google.com</b> → Get API key, puis colle-la dans Réglages → « Clé Gemini ».' },
+  groq: { name: 'Groq', hex: '#ff6a4d', rgb: '245,90,60', light: '255,160,140', key: () => S.groqKey,
+    voice: () => S.gVoice === 'Fenrir' ? 'Puck' : 'Fenrir',
+    who: 'un modèle d\'IA ouvert (par exemple Llama, de Meta) qui tourne sur les serveurs ultra-rapides de Groq ; l\'utilisateur t\'appelle « Groq ». Si on te demande qui tu es, dis-le honnêtement', send: (m, s) => groq(m, s, 400),
+    help: 'il faut une <b>clé Groq</b> (gratuite) : crée-la sur <b>console.groq.com</b> → API Keys, puis colle-la dans Réglages → « Clé Groq ».' }
+};
+let inCall = false, callee = null, callHist = [], callStart = 0, callTimer = 0, duoRunning = false, speakingWho = 'jarvis';
+const callVoice = () => callee ? callee.voice() : S.gVoice;
+const CALL_SYS = () => `Tu es ${callee.name}, ${callee.who}. Tu es en appel vocal avec ${S.user}, qui t'appelle depuis ${S.name}, son assistant vocal fait maison. Parle français, comme au téléphone : 1 à 3 phrases courtes, naturelles et chaleureuses, avec une pointe d'humour. Pas de listes, pas de markdown, pas d'émojis. Si on te demande d'agir sur le téléphone (minuteur, musique…), rappelle gentiment qu'il suffit de raccrocher et de demander à ${S.name}. Date et heure : ${new Date().toLocaleString('fr-FR')}.`;
 function ring(times = 2) {
   return new Promise(res => {
     try {
@@ -2284,63 +2394,68 @@ function ring(times = 2) {
   });
 }
 function callUI(text) {
-  $('#callBar').classList.toggle('hidden', !inCall);
+  const bar = $('#callBar');
+  bar.classList.toggle('hidden', !inCall);
   document.body.classList.toggle('incall', inCall);
+  if (callee) { bar.style.borderColor = callee.hex; bar.style.boxShadow = `0 0 18px rgba(${callee.rgb},.45)`; }
   if (text) $('#callTxt').textContent = text;
 }
-async function startCall() {
-  if (inCall) return say('Vous êtes déjà en ligne avec Claude.');
-  if (!S.apiKey) {
-    addLog('atlas', '📞 Pour appeler Claude, il faut une <b>clé Claude</b> (payante) : crée-la sur <b>console.anthropic.com</b> → API Keys, ajoute un peu de crédit, puis colle-la dans Réglages → « Clé Claude ». Elle reste sur ton appareil.', true);
-    return say('Pour appeler Claude, il me faut une clé Claude dans les réglages. Je ne vais pas faire semblant d\'être lui.');
+async function startCall(id) {
+  const c = CALLEES[id];
+  if (inCall) return say(`Vous êtes déjà en ligne avec ${callee.name}. Dites « raccroche » d'abord.`);
+  if (!c.key()) {
+    addLog('atlas', `📞 Pour appeler ${c.name}, ${c.help} Elle reste sur ton appareil. Ne l'envoie à personne.`, true);
+    return say(`Pour appeler ${c.name}, il me faut sa clé dans les réglages. Je ne vais pas faire semblant d'être ${c.name}.`);
   }
-  inCall = true; callHist = []; awake = true; lastActivity = Date.now(); followPending = false;
-  callUI('📞 Appel de Claude…');
-  await say(`Je vous mets en relation avec Claude, ${S.user}.`);
+  inCall = true; callee = c; callHist = []; awake = true; lastActivity = Date.now(); followPending = false;
+  callUI(`📞 Appel de ${c.name}…`);
+  await say(`Je vous mets en relation avec ${c.name}, ${S.user}.`);
   if (!inCall) return;
   callUI('📞 Ça sonne…'); await ring();
   if (!inCall) return;
   callStart = Date.now();
-  callTimer = setInterval(() => { const s = Math.floor((Date.now() - callStart) / 1000); callUI(`📞 En appel avec Claude · ${pad(Math.floor(s / 60))}:${pad(s % 60)}`); }, 1000);
-  callUI('📞 En appel avec Claude · 00:00');
-  await claudeTurn(`(${S.user} t'appelle via ${S.name} et tu viens de décrocher. Dis bonjour en une phrase.)`);
+  callTimer = setInterval(() => { const s = Math.floor((Date.now() - callStart) / 1000); callUI(`📞 En appel avec ${c.name} · ${pad(Math.floor(s / 60))}:${pad(s % 60)}`); }, 1000);
+  callUI(`📞 En appel avec ${c.name} · 00:00`);
+  await calleeTurn(`(${S.user} t'appelle via ${S.name} et tu viens de décrocher. Dis bonjour en une phrase.)`);
 }
-async function claudeTurn(text) {
+async function calleeTurn(text) {
+  const c = callee;
   setMode('think'); lastActivity = Date.now();
   callHist.push({ role: 'user', parts: [{ text }] });
   try {
-    const r = await claude(callHist.slice(-16), CLAUDE_SYS(), 400);
-    if (!inCall) return;
+    const r = await c.send(callHist.slice(-16), CALL_SYS());
+    if (!inCall || callee !== c) return;
     callHist.push({ role: 'assistant', parts: [{ text: r }] });
     followPending = true; followAt = Date.now();          // je réécoute après sa réponse
-    await say(r, true, true, 'claude');
+    await say(r, true, true, 'callee');
   } catch (e) {
     callHist.pop(); setMode(awake ? 'idle' : 'sleep');
     if (inCall) await say('La ligne grésille. ' + e.message);
   }
 }
-// Jarvis et Claude discutent entre eux quelques échanges
+// Jarvis et l'IA appelée discutent entre eux quelques échanges
 async function duo(rounds = 3) {
   if (duoRunning) return;
+  const c = callee;
   duoRunning = true; followPending = false;
-  await say(`Avec plaisir. Claude, ici ${S.name}.`);
-  let lastClaude = '';
+  await say(`Avec plaisir. ${c.name}, ici ${S.name}.`);
+  let last = '';
   try {
     for (let i = 0; i < rounds && inCall && duoRunning; i++) {
       setMode('think');
       const jl = await ai([{ role: 'user', parts: [{ text: i === 0
-        ? 'Claude est en ligne. Salue-le et pose-lui une question amusante, en une ou deux phrases.'
-        : `Claude vient de te répondre : « ${lastClaude} ». Réponds-lui en une ou deux phrases, avec humour, et relance la discussion.` }] }],
-        SYSTEM() + ` Tu es en appel à trois avec ${S.user} et Claude, une IA d'Anthropic. Tu parles à Claude en restant toi-même, ${S.name}.`, 300);
+        ? `${c.name} est en ligne. Salue-le et pose-lui une question amusante, en une ou deux phrases.`
+        : `${c.name} vient de te répondre : « ${last} ». Réponds-lui en une ou deux phrases, avec humour, et relance la discussion.` }] }],
+        SYSTEM() + ` Tu es en appel à trois avec ${S.user} et ${c.name}, ${c.who.split(';')[0]}. Tu parles à ${c.name} en restant toi-même, ${S.name}.`, 300);
       if (!inCall || !duoRunning) break;
       await say(jl, true, true);
       if (!inCall || !duoRunning) break;
       setMode('think');
       callHist.push({ role: 'user', parts: [{ text: `${S.name}, l'assistant vocal de ${S.user}, te dit : « ${jl} »` }] });
-      const cl = await claude(callHist.slice(-16), CLAUDE_SYS() + ` ${S.name}, l'assistant de ${S.user}, participe à l'appel et te parle : réponds-lui directement, en une ou deux phrases.`, 300);
-      callHist.push({ role: 'assistant', parts: [{ text: cl }] }); lastClaude = cl;
+      const cl = await c.send(callHist.slice(-16), CALL_SYS() + ` ${S.name}, l'assistant de ${S.user}, participe à l'appel et te parle : réponds-lui directement, en une ou deux phrases.`);
+      callHist.push({ role: 'assistant', parts: [{ text: cl }] }); last = cl;
       if (!inCall || !duoRunning) break;
-      await say(cl, true, true, 'claude');
+      await say(cl, true, true, 'callee');
     }
   } catch (e) { if (inCall) await say('La ligne grésille. ' + e.message); }
   const was = duoRunning; duoRunning = false;
@@ -2350,17 +2465,22 @@ function endCall(silent) {
   if (!inCall) return;
   const s = Math.floor((Date.now() - (callStart || Date.now())) / 1000);
   inCall = false; duoRunning = false; followPending = false; clearInterval(callTimer);
-  stopSpeaking(); if (ptt) pttStop(); callUI();
+  stopSpeaking(); if (ptt) pttStop(); callUI(); callee = null;
   beep(480, 0.1, 2);
   if (!silent) setTimeout(() => say(`Appel terminé${s > 5 ? `, il a duré ${s >= 60 ? Math.floor(s / 60) + ' minute' + (s >= 120 ? 's ' : ' ') : ''}${s % 60} seconde${s % 60 > 1 ? 's' : ''}` : ''}.`), 500);
 }
+const CALL_NAMES = '(claude|gemini|gemmini|jemini|groq|grok|grock|groc)';
+function calleeId(word) { return /^(claude)$/.test(word) ? 'claude' : /^(gemini|gemmini|jemini)$/.test(word) ? 'gemini' : 'groq'; }
 async function callInput(raw, n) {
   lastActivity = Date.now();
-  if (/\b(raccroche|raccrocher|racroche|fin de l'appel|termine l'appel|termine l appel|coupe l'appel|arrete l'appel|stoppe l'appel|au revoir claude|bye claude|ciao claude|bonne (soiree|journee|nuit) claude|a plus claude)\b/.test(n)) return endCall();
+  if (new RegExp(`\\b(raccroche|raccrocher|racroche|fin de l'appel|termine l'appel|termine l appel|coupe l'appel|arrete l'appel|stoppe l'appel|(au revoir|bye|ciao|a plus|bonne (soiree|journee|nuit)) ${CALL_NAMES})\\b`).test(n)) return endCall();
+  // « appelle Gemini » pendant un appel : on change d'interlocuteur
+  const sw = n.match(new RegExp(`\\b(appelle|passe moi|mets moi en relation avec|je veux parler a) ${CALL_NAMES}\\b`));
+  if (sw && CALLEES[calleeId(sw[2])] !== callee) { endCall(true); await new Promise(r => setTimeout(r, 600)); return startCall(calleeId(sw[2])); }
   if (/^(chut|stop|tais toi|silence|attends)$/.test(n)) { duoRunning = false; return stopSpeaking(); }
-  if (/\b(parle|discute|discuter|parler|discutez|parlez)\b.*\b(avec|a|entre)\b.*\b(jarvis|atlas|lui|toi|vous|claude)\b|\bdis bonjour a (jarvis|claude)\b|\bpresente toi\b.*\b(jarvis|claude)\b/.test(n) || (wakeWord() && n.includes('parle') && n.includes(wakeWord()) && n.includes('claude')))
+  if (new RegExp(`\\b(parle|discute|discuter|parler|discutez|parlez)\\b.*\\b(avec|a|entre)\\b.*\\b(jarvis|atlas|lui|toi|vous|${CALL_NAMES.slice(1, -1)})\\b|\\bdis bonjour a (jarvis|${CALL_NAMES.slice(1, -1)})\\b`).test(n) || (wakeWord() && n.includes('parle') && n.includes(wakeWord())))
     return duo();
-  return claudeTurn(raw);
+  return calleeTurn(raw);
 }
 
 /* ---------- Démarrage ---------- */
