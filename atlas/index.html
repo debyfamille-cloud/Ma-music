@@ -218,7 +218,7 @@ const saveSettings = () => localStorage.setItem('atlas-settings', JSON.stringify
 if (S.apiKey && !/^sk-ant-/.test(S.apiKey)) { if (!S.geminiKey) S.geminiKey = S.apiKey; S.apiKey = ''; saveSettings(); }
 const hasAI = () => !!(S.apiKey || S.geminiKey);
 const MODEL = 'claude-opus-5-5';
-const APP_VERSION = '5';
+const APP_VERSION = '6';
 const MUSIC_URL = 'https://debyfamille-cloud.github.io/Ma-music/';
 
 const $ = s => document.querySelector(s);
@@ -387,10 +387,10 @@ function audioOut() {
   return pctx;
 }
 async function geminiTTS(text) {
-  const key = S.gVoice + '|' + text;
+  const key = 'v2|' + S.gVoice + '|' + text;   // v2 : ignore les anciens enregistrements
   if (ttsMem.has(key)) return ttsMem.get(key);
   const cached = await ttsGet(key); if (cached) { ttsMem.set(key, cached); return cached; }
-  const body = { contents: [{ parts: [{ text: `Dis d'une voix calme, posée et assurée : ${text}` }] }],
+  const body = { contents: [{ parts: [{ text }] }],
     generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: S.gVoice } } } } };
   const { data } = await gTry('okTts', body);
   const part = (data.candidates?.[0]?.content?.parts || []).find(p => p.inlineData || p.inline_data);
@@ -631,6 +631,7 @@ function dbDeleteBefore(t) {
   });
 }
 function ttsGet(k) { return new Promise(res => { if (!db) return res(null); try { const q = db.transaction('tts').objectStore('tts').get(k); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); } catch { res(null); } }); }
+function ttsPurgeOld() { try { const st = db.transaction('tts', 'readwrite').objectStore('tts'); st.openCursor().onsuccess = e => { const c = e.target.result; if (c) { if (!String(c.key).startsWith('v2|')) c.delete(); c.continue(); } }; } catch {} }
 function ttsPut(k, v) { try { db && db.transaction('tts', 'readwrite').objectStore('tts').put(v, k); } catch {} }
 function dbClear() { return new Promise(res => { const tx = db.transaction('frames', 'readwrite'); tx.objectStore('frames').clear(); tx.oncomplete = res; }); }
 async function prune() {
@@ -1563,7 +1564,7 @@ $('#goBtn').onclick = async () => {
   say(`${S.name} en ligne. ${how}`);
 };
 (async () => {
-  try { db = await openDB(); frames = (await dbAll()).sort((a, b) => a.t - b.t); await prune(); }
+  try { db = await openDB(); frames = (await dbAll()).sort((a, b) => a.t - b.t); await prune(); ttsPurgeOld(); }
   catch { addLog('atlas', 'La mémoire locale est indisponible (navigation privée ?). La caméra ne pourra rien garder.'); }
   updateStatus(); setMode('boot');
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
