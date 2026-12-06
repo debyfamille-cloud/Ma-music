@@ -755,7 +755,7 @@ $('#search').addEventListener('input', e => {
 
 
 /* ================= Pont avec Jarvis (même site) =================
-   Jarvis (dossier atlas/) peut demander ce qui joue et piloter la lecture.
+   Jarvis (dossier jarvis/) peut demander ce qui joue et piloter la lecture.
    Tout passe par le navigateur (BroadcastChannel) : rien ne sort de l'appareil. */
 const mmNorm = s => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
 const bridge = 'BroadcastChannel' in self ? new BroadcastChannel('ma-musique') : null;

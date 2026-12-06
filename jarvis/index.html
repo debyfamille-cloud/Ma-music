@@ -1,0 +1,2266 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#02060c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>JARVIS</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="jarvis-192.png">
+<meta name="apple-mobile-web-app-title" content="Jarvis">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%2302060c'/%3E%3Ccircle cx='50' cy='50' r='34' fill='none' stroke='%233fd0ff' stroke-width='5' stroke-dasharray='14 6'/%3E%3Ccircle cx='50' cy='50' r='14' fill='%233fd0ff'/%3E%3C/svg%3E">
+<style>
+  :root { --c: #3fd0ff; --c2: #9be8ff; --dim: #2a6f8f; --bg: #02060c; --warn: #ffb347; --bad: #ff5c6c; --ok: #4dffb0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--c2);
+    font: 14px/1.4 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+  body::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 1;
+    background:
+      radial-gradient(ellipse at center, rgba(63,208,255,.08), transparent 60%),
+      repeating-linear-gradient(0deg, rgba(63,208,255,.035) 0 1px, transparent 1px 40px),
+      repeating-linear-gradient(90deg, rgba(63,208,255,.035) 0 1px, transparent 1px 40px); }
+  body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 2;
+    background: repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 1px, transparent 1px 3px); }
+  canvas#hud { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  .mono { font-family: ui-monospace, "SF Mono", Consolas, monospace; letter-spacing: .08em; }
+
+  .corner { position: fixed; z-index: 5; padding: 14px 18px; text-transform: uppercase; }
+  .tl { top: env(safe-area-inset-top, 0); left: 0; }
+  .tr { top: env(safe-area-inset-top, 0); right: 0; text-align: right; }
+  #clock { font-size: 34px; font-weight: 200; color: var(--c); text-shadow: 0 0 12px rgba(63,208,255,.6); }
+  #date { font-size: 12px; color: var(--dim); letter-spacing: .15em; }
+  .stat { font-size: 11px; letter-spacing: .15em; color: var(--dim); display: flex; gap: 8px; justify-content: flex-end; align-items: center; margin-bottom: 4px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #234; box-shadow: none; }
+  .dot.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+  .dot.rec { background: var(--bad); box-shadow: 0 0 8px var(--bad); animation: blink 1.2s infinite; }
+  @keyframes blink { 50% { opacity: .3; } }
+
+  #stateLabel { position: fixed; z-index: 5; left: 0; right: 0; top: 64%; text-align: center; font-size: 12px;
+    letter-spacing: .3em; text-transform: uppercase; color: var(--c); text-shadow: 0 0 10px rgba(63,208,255,.5); padding: 0 16px; }
+  #interim { position: fixed; z-index: 5; left: 0; right: 0; top: calc(64% + 24px); text-align: center; color: #fff; font-size: 16px; min-height: 22px; padding: 0 20px; opacity: .85; }
+
+  #log { position: fixed; z-index: 5; left: 50%; transform: translateX(-50%); bottom: calc(86px + env(safe-area-inset-bottom, 0));
+    width: min(680px, calc(100vw - 24px)); display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+  .msg { pointer-events: auto; padding: 8px 12px; border-radius: 6px; font-size: 14px; border-left: 2px solid var(--c);
+    background: rgba(3, 20, 32, .75); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: in .25s ease; }
+  .msg.me { border-left-color: #fff; color: #fff; align-self: flex-end; border-left: 0; border-right: 2px solid #fff; }
+  .msg .who { font-size: 10px; letter-spacing: .2em; color: var(--dim); display: block; text-transform: uppercase; }
+  .msg a { color: var(--c); }
+  @keyframes in { from { opacity: 0; transform: translateY(6px); } }
+
+  .bar { position: fixed; z-index: 6; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom, 0));
+    display: flex; gap: 8px; align-items: center; width: min(680px, calc(100vw - 24px)); }
+  .bar input { flex: 1; min-width: 0; background: rgba(3,20,32,.8); border: 1px solid rgba(63,208,255,.35); color: #fff;
+    border-radius: 999px; padding: 12px 16px; font: inherit; font-size: 16px; outline: none; }
+  .bar input:focus { border-color: var(--c); box-shadow: 0 0 12px rgba(63,208,255,.35); }
+  .rb { width: 46px; height: 46px; flex: none; border-radius: 50%; border: 1px solid rgba(63,208,255,.45);
+    background: rgba(3,20,32,.8); display: grid; place-items: center; font-size: 18px; }
+  .rb:hover, .rb.on { border-color: var(--c); box-shadow: 0 0 14px rgba(63,208,255,.5); }
+  .rb.big { width: 56px; height: 56px; background: rgba(63,208,255,.15); }
+  @media (max-width: 440px) { .bar { gap: 6px !important; } .rb { width: 40px; height: 40px; font-size: 15px; } .rb.big { width: 50px; height: 50px; } .bar input { padding-left: 12px; padding-right: 8px; } }
+  .rb.listening { background: var(--c); color: #001; animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 0 26px var(--c); } }
+  .rb svg { width: 22px; height: 22px; fill: currentColor; }
+
+  #timers { position: fixed; z-index: 5; left: 18px; top: 110px; display: flex; flex-direction: column; gap: 6px; }
+  .timer { font-size: 13px; padding: 6px 10px; border: 1px solid rgba(63,208,255,.35); border-radius: 4px; background: rgba(3,20,32,.7); }
+  .timer b { color: #fff; font-size: 18px; font-weight: 300; margin-left: 6px; }
+
+  #camPreview { position: fixed; z-index: 5; right: 18px; top: 110px; width: 160px; border: 1px solid rgba(63,208,255,.5);
+    border-radius: 6px; overflow: hidden; display: none; background: #000; }
+  #camPreview.show { display: block; }
+  #camPreview video { width: 100%; display: block; opacity: .85; }
+  #camPreview span { position: absolute; left: 6px; top: 4px; font-size: 10px; letter-spacing: .2em; color: var(--bad); }
+
+  .overlay { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; text-align: center; padding: 24px;
+    background: radial-gradient(circle, rgba(2,10,20,.85), rgba(2,6,12,.98)); }
+  .overlay h1 { font-weight: 200; letter-spacing: .5em; color: var(--c); font-size: 42px; margin: 0 0 6px; text-shadow: 0 0 18px rgba(63,208,255,.7); }
+  .overlay p { color: var(--dim); max-width: 460px; margin: 8px auto; }
+  .go { margin-top: 22px; padding: 16px 34px; border-radius: 999px; border: 1px solid var(--c); background: rgba(63,208,255,.15);
+    color: #fff; letter-spacing: .25em; text-transform: uppercase; font-size: 14px; box-shadow: 0 0 22px rgba(63,208,255,.35); }
+
+  .panel { position: fixed; z-index: 15; inset: 0; background: rgba(2,6,12,.94); display: flex; flex-direction: column;
+    padding: calc(14px + env(safe-area-inset-top, 0)) 16px calc(14px + env(safe-area-inset-bottom, 0)); }
+  .panel.hidden { display: none; }
+  .phead { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .phead h2 { flex: 1; margin: 0; font-weight: 300; letter-spacing: .25em; text-transform: uppercase; color: var(--c); font-size: 16px; }
+  .x { background: none; border: 1px solid rgba(63,208,255,.4); border-radius: 50%; width: 38px; height: 38px; font-size: 18px; }
+  #vImgWrap { flex: 1; min-height: 0; display: grid; place-items: center; border: 1px solid rgba(63,208,255,.25); border-radius: 8px; overflow: hidden; background: #000; position: relative; }
+  #vImg { max-width: 100%; max-height: 100%; object-fit: contain; }
+  #vStamp { position: absolute; left: 10px; top: 8px; color: #fff; background: rgba(0,0,0,.55); padding: 2px 8px; border-radius: 4px; font-size: 13px; }
+  #vEmpty { color: var(--dim); padding: 30px; text-align: center; }
+  .vctl { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+  .vctl input[type=range] { flex: 1; accent-color: var(--c); }
+  #vInfo { margin-top: 8px; color: #fff; min-height: 20px; }
+  .sbtn { border: 1px solid rgba(63,208,255,.45); background: rgba(3,20,32,.8); border-radius: 999px; padding: 9px 16px; }
+  .sbtn.danger { border-color: var(--bad); color: var(--bad); }
+
+  #settings .scroll { overflow-y: auto; flex: 1; padding-bottom: 120px; max-width: 560px; width: 100%; margin: 0 auto; }
+  .field { display: flex; flex-direction: column; gap: 4px; margin: 0 0 14px; }
+  .field > span { font-size: 11px; letter-spacing: .2em; text-transform: uppercase; color: var(--dim); }
+  .field small { color: #6d9cb3; }
+  .field input[type=text], .field input[type=password], .field select { background: rgba(3,20,32,.9); border: 1px solid rgba(63,208,255,.35);
+    border-radius: 6px; padding: 10px 12px; color: #fff; font: inherit; font-size: 16px; }
+  .field input[type=range] { accent-color: var(--c); }
+  .chk { display: flex; gap: 10px; align-items: center; margin: 0 0 14px; }
+  .chk input { width: 20px; height: 20px; accent-color: var(--c); }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 16px; }
+  hr { border: 0; border-top: 1px solid rgba(63,208,255,.2); margin: 18px 0; }
+
+  @media (max-width: 640px) {
+    #clock { font-size: 26px; }
+    #stateLabel { top: 60%; font-size: 11px; letter-spacing: .2em; }
+    #interim { top: calc(60% + 22px); }
+    #camPreview { width: 110px; top: 96px; right: 12px; }
+    #timers { top: 96px; left: 12px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="hud"></canvas>
+
+<div class="corner tl"><div id="clock" class="mono">00:00</div><div id="date"></div></div>
+<div class="corner tr">
+  <div class="stat">Micro <span id="sMic" class="dot"></span></div>
+  <div class="stat">Caméra <span id="sCam" class="dot"></span></div>
+  <div class="stat">Mémoire <b id="sMem" class="mono" style="color:var(--c)">0</b></div>
+  <div class="stat">IA <span id="sAI" class="dot"></span></div>
+</div>
+
+<div id="stateLabel">Initialisation…</div>
+<div id="interim"></div>
+<div id="timers"></div>
+<div id="camPreview"><video id="cam" playsinline muted autoplay></video><span>● REC</span></div>
+<div id="log"></div>
+
+<div class="bar">
+  <button class="rb" id="setBtn" title="Réglages">⚙</button>
+  <button class="rb" id="memBtn" title="Mémoire caméra">🕘</button>
+  <button class="rb" id="musBtn" title="Ma Musique">🎵</button>
+  <input id="txt" placeholder="Écris… (ou « aide »)" autocomplete="off" enterkeyhint="send">
+  <button class="rb" id="camBtn" title="Caméra">📷</button>
+  <button class="rb big" id="micBtn" title="Parler"><svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-2.1A7 7 0 0 0 19 12z"/></svg></button>
+</div>
+
+<div class="overlay" id="start">
+  <div>
+    <h1 id="startName">JARVIS</h1>
+    <p>Assistant vocal personnel</p>
+    <p>Il va demander l'accès au <b>micro</b> (pour t'écouter et détecter quand tu tapes dans tes mains). La caméra ne s'allume que si tu le demandes.</p>
+    <button class="go" id="goBtn">Activer</button>
+    <p style="margin-top:18px;font-size:12px">Tout reste sur cet appareil. Rien n'est envoyé en ligne, sauf vers l'IA si tu ajoutes une clé dans les réglages.</p>
+  </div>
+</div>
+
+<section class="panel hidden" id="music">
+  <div class="phead"><h2>Ma Musique</h2><button class="x" data-close="music">✕</button></div>
+  <iframe id="mmFrame" title="Ma Musique" allow="autoplay" style="flex:1;width:100%;border:0;border-radius:12px;background:#0f0f14"></iframe>
+</section>
+
+<section class="panel hidden" id="viewer">
+  <div class="phead"><h2>Mémoire caméra</h2><button class="x" data-close="viewer">✕</button></div>
+  <div id="vImgWrap"><img id="vImg" alt=""><div id="vStamp" class="mono"></div><div id="vEmpty">Aucun souvenir pour l'instant. Active la caméra (📷) pour que je commence à observer.</div></div>
+  <div class="vctl">
+    <button class="sbtn" id="vPrev">◀</button>
+    <button class="sbtn" id="vPlay">▶ Lecture</button>
+    <button class="sbtn" id="vNext">▶</button>
+    <input type="range" id="vSlider" min="0" max="0" value="0">
+  </div>
+  <div id="vInfo"></div>
+</section>
+
+<section class="panel hidden" id="settings">
+  <div class="phead"><h2>Réglages <small id="verTag" style="font-size:11px;color:var(--dim)"></small></h2><button class="x" data-close="settings">✕</button></div>
+  <div class="scroll">
+    <label class="field"><span>Nom de l'assistant (mot de réveil)</span><input type="text" id="oName"><small>C'est le mot à dire pour le réveiller.</small></label>
+    <label class="field"><span>Comment il t'appelle</span><input type="text" id="oUser" placeholder="Monsieur"></label>
+    <label class="chk"><input type="checkbox" id="oReal"> Voix réaliste (Gemini — il faut la clé Gemini plus bas)</label>
+    <label class="field"><span>Voix réaliste</span><select id="oGVoice"></select></label>
+    <label class="chk"><input type="checkbox" id="oEco"> Économiser la voix réaliste : seulement pour mes vraies réponses (Google limite le nombre de phrases gratuites par jour)</label>
+    <div id="oTtsInfo" style="margin:-6px 0 12px;font-size:12px;color:var(--dim)"></div>
+    <label class="chk"><input type="checkbox" id="oFx"> Effet « IA de film » sur la voix réaliste</label>
+    <label class="field"><span>Volume de la voix</span><input type="range" id="oVol" min="0.2" max="1" step="0.05"></label>
+    <label class="field"><span>Voix de secours (gratuite, celle de l'appareil)</span><select id="oVoice"></select>
+      <small>Astuce iPhone : Réglages → Accessibilité → Contenu énoncé → Voix → Français, et télécharge une voix « améliorée » ou « premium ».</small></label>
+    <div class="row"><button class="sbtn" id="oTest">🔊 Tester la voix</button></div>
+    <hr>
+    <label class="chk"><input type="checkbox" id="oClap"> Réveil en tapant deux fois dans les mains</label>
+    <label class="field"><span>Sensibilité du clap</span><input type="range" id="oClapSens" min="0" max="1" step="0.05"><small>Plus à droite = plus sensible.</small></label>
+    <label class="chk"><input type="checkbox" id="oHands"> Écoute en continu (PC — sinon appuie sur le micro)</label>
+    <label class="field"><span>Reconnaissance de ta voix</span><select id="oStt"><option value="browser">Navigateur (rapide, gratuite)</option><option value="gemini">Gemini (comprend mieux, plus stable sur iPhone — utilise ta clé)</option></select>
+      <small>Si je comprends mal ou si le micro se coupe souvent, choisis Gemini.</small></label>
+    <label class="field"><span>Attendre la fin de ta phrase : <b id="oSilV"></b></span><input type="range" id="oSilence" min="0.8" max="4" step="0.2"><small>Plus à droite = je te laisse plus de temps avant de couper (si je te coupe au milieu des phrases).</small></label>
+    <label class="chk"><input type="checkbox" id="oFollow"> Mode conversation : après ma réponse, je réécoute tout seul quelques secondes</label>
+    <div class="row"><button class="sbtn" id="oMicTest">🎤 Tester le micro</button></div>
+    <div id="oMicResult" style="margin:-8px 0 14px;color:#fff;font-size:13px"></div>
+    <hr>
+    <label class="field"><span>Caméra</span><select id="oFacing"><option value="user">Avant / webcam</option><option value="environment">Arrière (téléphone)</option></select></label>
+    <label class="field"><span>Photo toutes les (secondes)</span><input type="text" id="oInterval" inputmode="numeric"></label>
+    <label class="field"><span>Garder les souvenirs pendant (heures)</span><input type="text" id="oHours" inputmode="numeric"></label>
+    <label class="chk"><input type="checkbox" id="oCamAuto"> Allumer la caméra automatiquement au démarrage</label>
+    <div class="row"><button class="sbtn danger" id="oWipe">Effacer la mémoire caméra</button></div>
+    <hr>
+    <label class="field"><span>Clé Gemini (Google AI Studio — niveau gratuit)</span><input type="password" id="oGKey" placeholder="Colle ta clé Gemini" autocomplete="off">
+      <small>Active l'IA (discussion, « qu'est-ce que tu vois ? », « où sont mes clés ? ») et la voix réaliste. Crée-la sur aistudio.google.com → Get API key.</small></label>
+    <label class="field"><span>Clé Claude (optionnel, payant)</span><input type="password" id="oKey" placeholder="sk-ant-…" autocomplete="off">
+      <small>Si tu as les deux, Gemini est utilisé d'abord (gratuit) et Claude prend le relais en cas de problème.</small></label>
+    <div class="row"><button class="sbtn" id="oTestAI">🧪 Tester l'IA</button></div>
+    <div id="oAIResult" style="margin:-8px 0 14px;color:#fff"></div>
+    <hr>
+    <h3 style="font-weight:300;letter-spacing:.2em;color:var(--c);font-size:13px;margin:4px 0 10px">🗂 MES PROJETS</h3>
+    <div id="oProjects" style="font-size:14px;line-height:1.9;margin-bottom:14px"></div>
+    <hr>
+    <h3 style="font-weight:300;letter-spacing:.2em;color:var(--c);font-size:13px;margin:4px 0 10px">🎵 MUSIQUE</h3>
+    <p style="font-size:12px;color:var(--dim);margin:0 0 12px">Jarvis lit directement ta bibliothèque <b>Ma Musique</b> (rien à régler). Sur iPhone, si tes musiques n'apparaissent pas, ajoute-les depuis le bouton 🎵 de Jarvis.</p>
+    <label class="field"><span>Spotify — Client ID (optionnel)</span><input type="text" id="oSpClient" placeholder="ex. 3f9a…" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <small>Pour que je sache ce que tu écoutes sur Spotify et que je le pilote (pause, suivant…). Une seule fois, 5 minutes :<br>
+      1. Va sur <b>developer.spotify.com/dashboard</b>, connecte-toi, puis <b>Create app</b>.<br>
+      2. Nom : Jarvis. Dans <b>Redirect URIs</b>, colle exactement : <code id="spRedir" style="user-select:all;color:#fff"></code><br>
+      3. Coche <b>Web API</b>, accepte, enregistre. Copie le <b>Client ID</b> ici.<br>
+      4. Clique « Connecter Spotify ». (Pause, suivant et volume demandent Spotify Premium.)</small></label>
+    <div class="row"><button class="sbtn" id="oSpConn">🟢 Connecter Spotify</button><button class="sbtn" id="oSpOff">Déconnecter</button></div>
+    <div id="oSpState" style="margin:-8px 0 14px;color:#fff;font-size:13px"></div>
+    <div class="row"><button class="sbtn" id="oSave">💾 Enregistrer</button></div>
+  </div>
+</section>
+
+<script>
+'use strict';
+/* =====================================================================
+   JARVIS — assistant vocal personnel (fichier unique, tout reste local)
+   ===================================================================== */
+
+/* ---------- Réglages ---------- */
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isMobile = isIOS || /Android|Mobi/i.test(navigator.userAgent);
+const DEFAULTS = {
+  name: 'JARVIS', user: 'Monsieur', voice: '', clap: !isMobile, clapSens: 0.5, handsFree: !isMobile,
+  facing: isMobile ? 'environment' : 'user', interval: 5, hours: 24, camAuto: false, apiKey: '', geminiKey: '', realVoice: true, gVoice: 'Charon', fx: true, vol: 1, rate: 1.03, spClient: '',
+  realEco: false, stt: 'browser', silence: 1.6, followUp: true
+};
+let S = Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem('atlas-settings') || '{}'));
+const saveSettings = () => localStorage.setItem('atlas-settings', JSON.stringify(S));
+// une clé non-Claude collée dans l'ancien champ = clé Gemini
+if (S.apiKey && !/^sk-ant-/.test(S.apiKey)) { if (!S.geminiKey) S.geminiKey = S.apiKey; S.apiKey = ''; saveSettings(); }
+const hasAI = () => !!(S.apiKey || S.geminiKey);
+const MODEL = 'claude-opus-5-5';
+const APP_VERSION = '9';
+const MUSIC_URL = 'https://debyfamille-cloud.github.io/Ma-music/';
+
+const $ = s => document.querySelector(s);
+const pad = n => String(n).padStart(2, '0');
+const hm = t => { const d = new Date(t); return `${d.getHours()}h${pad(d.getMinutes())}`; };
+const hms = t => { const d = new Date(t); return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
+const dayLabel = t => { const d = new Date(t), n = new Date(); return d.toDateString() === n.toDateString() ? "aujourd'hui" : d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }); };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// Texte "propre" (minuscules, apostrophes, sans ponctuation) puis version sans accents de même longueur
+const clean = s => s.normalize('NFC').toLowerCase().replace(/[’`]/g, "'").replace(/(\p{L})-(?=\p{L})/gu, '$1 ').replace(/[?!.,;«»"]/g, ' ').replace(/\s+/g, ' ').trim();
+const noAcc = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
+const wakeWord = () => noAcc(clean(S.name)).replace(/[^a-z0-9 ]/g, '');
+
+/* ---------- Affichage ---------- */
+let mode = 'boot', awake = false, lastActivity = Date.now();
+const LABELS = {
+  boot: 'Initialisation…',
+  sleep: () => S.clap ? `En veille — tape deux fois dans tes mains ou dis « ${S.name} »` : (S.handsFree ? `En veille — dis « ${S.name} »` : 'Appuie sur le micro pour parler'),
+  listen: 'À l\'écoute…', idle: 'Prêt', think: 'Analyse en cours…', speak: ''
+};
+function setMode(m) {
+  mode = m;
+  try { musicDuck(m === 'speak' || (m === 'listen' && !S.handsFree)); } catch {}
+  const l = LABELS[m]; $('#stateLabel').textContent = typeof l === 'function' ? l() : l;
+  $('#micBtn').classList.toggle('listening', m === 'listen' && !S.handsFree);
+}
+function addLog(who, html, isHTML) {
+  const log = $('#log');
+  const div = document.createElement('div');
+  div.className = 'msg' + (who === 'me' ? ' me' : '');
+  div.innerHTML = `<span class="who">${who === 'me' ? 'Toi' : esc(S.name)}</span>` + (isHTML ? html : esc(html));
+  log.append(div);
+  while (log.children.length > 4) log.firstChild.remove();
+  clearTimeout(div._t);
+  setTimeout(() => { div.style.transition = 'opacity 1s'; div.style.opacity = '0'; setTimeout(() => div.remove(), 1000); }, 25000);
+}
+function tickClock() {
+  const d = new Date();
+  $('#clock').textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  $('#date').textContent = d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+}
+setInterval(tickClock, 1000); tickClock();
+function updateStatus() {
+  $('#sMic').className = 'dot' + (micReady || recRunning ? ' on' : '');
+  $('#sCam').className = 'dot' + (camStream ? ' rec' : '');
+  $('#sAI').className = 'dot' + (hasAI() ? ' on' : '');
+  $('#sMem').textContent = frames.length;
+  $('#camBtn').classList.toggle('on', !!camStream);
+}
+
+/* ---------- HUD animé (canvas) ---------- */
+const cv = $('#hud'), g = cv.getContext('2d');
+let lastLblTop = 0, W, H, DPR, level = 0, smooth = 0, scale = 0.6, partyUntil = 0, pfreq = null;
+function resize() { DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; g.setTransform(DPR, 0, 0, DPR, 0, 0); }
+addEventListener('resize', resize); resize();
+let freq = null;
+function draw(now) {
+  requestAnimationFrame(draw);
+  if (micReady) clapTick(now);
+  const t = now / 1000;
+  const target = mode === 'sleep' ? 0.62 : 1;
+  scale += (target - scale) * 0.06;
+  let lv = level;
+  let speakFreq = null;
+  if (mode === 'speak' && playAn && playing) {
+    if (!pfreq) pfreq = new Uint8Array(playAn.frequencyBinCount);
+    playAn.getByteFrequencyData(pfreq); let sm = 0; for (let i = 2; i < 66; i++) sm += pfreq[i];
+    lv = Math.min(1, sm / 64 / 255 * 1.6); speakFreq = pfreq;
+  } else if (mode === 'speak') lv = 0.25 + 0.2 * Math.abs(Math.sin(t * 9)) * Math.abs(Math.sin(t * 3.3));
+  if (mode === 'think') lv = 0.12 + 0.08 * Math.sin(t * 6);
+  smooth += (lv - smooth) * 0.2;
+
+  let col = mode === 'think' ? '180,140,255' : mode === 'sleep' ? '40,120,170' : mode === 'speak' ? '160,235,255' : '63,208,255';
+  if (now < partyUntil) { const hh = (t * 120) % 360, k = x => Math.round(255 * Math.max(0, Math.min(1, Math.abs((hh / 60 + x) % 6 - 3) - 1))); col = `${k(0)},${k(4)},${k(2)}`; smooth = Math.max(smooth, 0.3 + 0.3 * Math.abs(Math.sin(t * 8))); }
+  const a = mode === 'sleep' ? 0.55 : 1;
+  g.clearRect(0, 0, W, H);
+  const cx = W / 2, cy = H * (W < 640 ? 0.36 : 0.40);
+  const R = Math.min(W, H) * (W < 640 ? 0.36 : 0.26) * scale;
+  g.lineCap = 'round';
+
+  // anneau extérieur gradué
+  g.save(); g.translate(cx, cy); g.rotate(t * 0.05);
+  for (let i = 0; i < 120; i++) {
+    const ang = i / 120 * Math.PI * 2, long = i % 5 === 0;
+    g.strokeStyle = `rgba(${col},${(long ? 0.7 : 0.3) * a})`; g.lineWidth = long ? 2 : 1;
+    g.beginPath(); g.moveTo(Math.cos(ang) * R * 1.12, Math.sin(ang) * R * 1.12);
+    g.lineTo(Math.cos(ang) * R * (long ? 1.2 : 1.16), Math.sin(ang) * R * (long ? 1.2 : 1.16)); g.stroke();
+  }
+  g.restore();
+
+  // arcs tournants
+  const arcs = [[1.02, 0.35, 0.0, 6, 1.1], [1.02, 0.12, 2.1, 6, 1.1], [1.02, 0.55, 3.6, 6, 1.1], [0.9, 0.8, 1.0, 2, -0.6], [0.9, 0.3, 4.2, 2, -0.6], [0.78, 1.6, 0.5, 3, 0.35]];
+  for (const [rr, len, off, w, sp] of arcs) {
+    g.strokeStyle = `rgba(${col},${0.85 * a})`; g.lineWidth = w;
+    g.shadowColor = `rgba(${col},.8)`; g.shadowBlur = 12;
+    g.beginPath(); g.arc(cx, cy, R * rr, off + t * sp, off + t * sp + len); g.stroke();
+  }
+  g.shadowBlur = 0;
+
+  // anneau pointillé
+  g.save(); g.setLineDash([4, 10]); g.strokeStyle = `rgba(${col},${0.45 * a})`; g.lineWidth = 1.5;
+  g.beginPath(); g.arc(cx, cy, R * 0.68, t * -0.4, t * -0.4 + Math.PI * 2); g.stroke(); g.restore();
+
+  // barres audio
+  const N = 72;
+  if (micReady && analyser) { if (!freq) freq = new Uint8Array(analyser.frequencyBinCount); analyser.getByteFrequencyData(freq); }
+  for (let i = 0; i < N; i++) {
+    const ang = i / N * Math.PI * 2 - Math.PI / 2;
+    let v = smooth * (0.6 + 0.4 * Math.sin(i * 1.7 + t * 5));
+    if (speakFreq) v = Math.max(v, (speakFreq[(i % (N / 2)) * 2 + 3] / 255) * 0.9);
+    else if (freq && (mode === 'listen' || mode === 'idle' || mode === 'sleep')) v = Math.max(v, (freq[(i % (N / 2)) * 3 + 2] / 255) * 0.8);
+    const r0 = R * 0.5, r1 = r0 + R * (0.03 + v * 0.22);
+    g.strokeStyle = `rgba(${col},${(0.35 + v) * a})`; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(cx + Math.cos(ang) * r0, cy + Math.sin(ang) * r0); g.lineTo(cx + Math.cos(ang) * r1, cy + Math.sin(ang) * r1); g.stroke();
+  }
+
+  // noyau
+  const pulse = 1 + Math.sin(t * 2) * 0.04 + smooth * 0.5;
+  const rc = R * 0.3 * pulse;
+  const grd = g.createRadialGradient(cx, cy, 0, cx, cy, rc * 1.9);
+  grd.addColorStop(0, `rgba(255,255,255,${0.95 * a})`); grd.addColorStop(0.25, `rgba(${col},${0.9 * a})`);
+  grd.addColorStop(0.6, `rgba(${col},${0.25 * a})`); grd.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = grd; g.beginPath(); g.arc(cx, cy, rc * 1.9, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = `rgba(${col},${0.9 * a})`; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, rc, 0, Math.PI * 2); g.stroke();
+
+  // nom
+  g.fillStyle = `rgba(${col},${0.9 * a})`; g.font = `300 ${Math.max(12, R * 0.09)}px ui-monospace, Consolas, monospace`;
+  g.textAlign = 'center'; g.fillText(S.name.toUpperCase().split('').join(' '), cx, cy + R * 1.38);
+  const lblTop = Math.round(cy + R * 1.38 + 16);
+  if (lblTop !== lastLblTop) { lastLblTop = lblTop; $('#stateLabel').style.top = lblTop + 'px'; $('#interim').style.top = (lblTop + 24) + 'px'; }
+}
+requestAnimationFrame(draw);
+
+/* ---------- Voix (synthèse) ---------- */
+let speaking = false, speakEnd = 0, voices = [], lastSaid = '';
+function loadVoices() {
+  voices = (speechSynthesis.getVoices() || []).filter(v => v.lang && v.lang.toLowerCase().startsWith('fr'));
+  const sel = $('#oVoice');
+  sel.innerHTML = '<option value="">Automatique</option>' + voices.map(v => `<option value="${esc(v.name)}">${esc(v.name)} (${v.lang})</option>`).join('');
+  sel.value = S.voice;
+}
+if ('speechSynthesis' in window) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
+const MALE = /thomas|henri|remy|rémy|paul|claude|daniel|nicolas|mathieu|antoine|jacques|guillaume|fabrice|homme|male/i;
+const FEMALE = /amelie|amélie|audrey|aurelie|aurélie|marie|julie|denise|eloise|éloïse|virginie|celine|céline|hortense|sylvie|charlotte|vivienne|female|femme/i;
+function voiceScore(v) {
+  return (/natural|neural|online|premium|enhanced|amélior/i.test(v.name) ? 10 : 0) + (MALE.test(v.name) ? 3 : 0) +
+    (/^google/i.test(v.name) ? 2 : 0) + (v.lang === 'fr-FR' ? 2 : 0);
+}
+function pickVoice() {
+  if (S.voice) { const v = voices.find(v => v.name === S.voice); if (v) return v; }
+  return voices.slice().sort((a, b) => voiceScore(b) - voiceScore(a))[0] || null;
+}
+
+// Voix Gemini (homme / femme d'après leur description officielle)
+const GVOICES = [['Charon', 'Charon — grave et posée (homme)'], ['Orus', 'Orus — ferme (homme)'], ['Iapetus', 'Iapetus — claire (homme)'],
+  ['Alnilam', 'Alnilam — assurée (homme)'], ['Algenib', 'Algenib — rauque (homme)'], ['Fenrir', 'Fenrir — énergique (homme)'], ['Puck', 'Puck — enjouée (homme)'],
+  ['Kore', 'Kore — ferme (femme)'], ['Sulafat', 'Sulafat — chaleureuse (femme)'], ['Despina', 'Despina — douce (femme)'], ['Aoede', 'Aoede — légère (femme)'],
+  ['Leda', 'Leda — jeune (femme)'], ['Zephyr', 'Zephyr — lumineuse (femme)'], ['Achernar', 'Achernar — tendre (femme)']];
+$('#oGVoice').innerHTML = GVOICES.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+
+let pctx = null, playAn = null, playing = false, curSrc = null, sayId = 0, ttsWarned = false;
+let ttsCooldown = +localStorage.getItem('atlas-ttsCooldown') || 0;
+const setTtsCooldown = t => { ttsCooldown = t; localStorage.setItem('atlas-ttsCooldown', String(t)); };
+// Les quotas gratuits de Google repartent à minuit, heure de Californie
+function nextQuotaReset() {
+  const now = new Date(), la = new Date(now.toLocaleString('en-US', { timeZone: 'America/Los_Angeles' }));
+  const mid = new Date(la); mid.setHours(24, 0, 30, 0);
+  return now.getTime() + (mid - la);
+}
+const ttsDay = () => new Date().toDateString();
+function ttsCount(add) {
+  let c = JSON.parse(localStorage.getItem('atlas-ttsCount') || '{}');
+  if (c.d !== ttsDay()) c = { d: ttsDay(), n: 0 };
+  if (add) { c.n++; localStorage.setItem('atlas-ttsCount', JSON.stringify(c)); }
+  return c.n;
+}
+function ttsLimitHit(e) {
+  const msg = (e.detail || '') + ' ' + (e.message || '');
+  const perDay = /per.?day|perday|daily|RPD/i.test(msg);
+  const retry = +((msg.match(/retry in ([\d.]+)\s*s/i) || [])[1] || 0);
+  const until = perDay ? nextQuotaReset() : Date.now() + Math.max(60e3, (retry + 2) * 1000);
+  setTtsCooldown(until);
+  return { perDay, until };
+}
+const ttsMem = new Map();
+function audioOut() {
+  if (!pctx) pctx = new (window.AudioContext || window.webkitAudioContext)();
+  if (pctx.state === 'suspended') pctx.resume();
+  if (!playAn) { playAn = pctx.createAnalyser(); playAn.fftSize = 256; playAn.connect(pctx.destination); }
+  return pctx;
+}
+async function geminiTTS(text, cacheOnly) {
+  const key = 'v2|' + S.gVoice + '|' + text;   // v2 : ignore les anciens enregistrements
+  if (ttsMem.has(key)) return ttsMem.get(key);
+  const cached = await ttsGet(key); if (cached) { ttsMem.set(key, cached); return cached; }
+  if (cacheOnly) return null;
+  const body = { contents: [{ parts: [{ text }] }],
+    generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: S.gVoice } } } } };
+  const { data } = await gTry('okTts', body);
+  ttsCount(true);
+  const part = (data.candidates?.[0]?.content?.parts || []).find(p => p.inlineData || p.inline_data);
+  if (!part) throw new Error('pas d’audio');
+  const inl = part.inlineData || part.inline_data;
+  const entry = { b64: inl.data, rate: +(((inl.mimeType || inl.mime_type || '').match(/rate=(\d+)/) || [0, 24000])[1]) };
+  ttsMem.set(key, entry);
+  if (text.length < 140) ttsPut(key, entry);
+  return entry;
+}
+function playPCM({ b64, rate }) {
+  return new Promise(resolve => {
+    const ctx = audioOut();
+    const bin = atob(b64), n = bin.length >> 1, buf = ctx.createBuffer(1, n, rate), ch = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) { let v = bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8); if (v >= 32768) v -= 65536; ch[i] = v / 32768; }
+    const src = ctx.createBufferSource(); src.buffer = buf;
+    const out = ctx.createGain(); out.gain.value = S.vol ?? 1; out.connect(playAn);
+    if (S.fx) {
+      // Effet « IA de film » : voix nettoyée, présence, léger dédoublement métallique et petit écho
+      const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 110;
+      const pres = ctx.createBiquadFilter(); pres.type = 'peaking'; pres.frequency.value = 3200; pres.gain.value = 4; pres.Q.value = 0.8;
+      const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -20; comp.ratio.value = 4;
+      src.connect(hp); hp.connect(pres); pres.connect(comp);
+      const dry = ctx.createGain(); dry.gain.value = 0.9; comp.connect(dry); dry.connect(out);
+      const dbl = ctx.createDelay(); dbl.delayTime.value = 0.012; const dblG = ctx.createGain(); dblG.gain.value = 0.32;
+      comp.connect(dbl); dbl.connect(dblG); dblG.connect(out);
+      const lfo = ctx.createOscillator(), lfoG = ctx.createGain(); lfo.frequency.value = 0.8; lfoG.gain.value = 0.002;
+      lfo.connect(lfoG); lfoG.connect(dbl.delayTime); lfo.start(); src.addEventListener('ended', () => lfo.stop());
+      const echo = ctx.createDelay(); echo.delayTime.value = 0.085; const fb = ctx.createGain(); fb.gain.value = 0.18; const echoG = ctx.createGain(); echoG.gain.value = 0.14;
+      comp.connect(echo); echo.connect(fb); fb.connect(echo); echo.connect(echoG); echoG.connect(out);
+    } else src.connect(out);
+    src.onended = () => { playing = false; curSrc = null; resolve(); };
+    curSrc = src; playing = true; src.start();
+  });
+}
+function stopSpeaking() {
+  sayId++;
+  try { speechSynthesis.cancel(); } catch {}
+  if (curSrc) { try { curSrc.onended = null; curSrc.stop(); } catch {} curSrc = null; playing = false; }
+  if (speaking) { speaking = false; speakEnd = Date.now(); setMode(awake ? (S.handsFree ? 'listen' : 'idle') : 'sleep'); }
+}
+function endSpeak() { speaking = false; speakEnd = Date.now(); setMode(awake ? (S.handsFree ? 'listen' : 'idle') : 'sleep'); maybeFollowUp(); }
+async function say(text, logIt = true, fromAI = false) {
+  if (logIt) addLog('atlas', text);
+  lastSaid = text;
+  stopSpeaking();
+  const id = sayId;
+  // Mode économie : la voix réaliste seulement pour les réponses de l'IA (les phrases déjà enregistrées restent gratuites)
+  const cacheOnly = Date.now() < ttsCooldown || (S.realEco && !fromAI);
+  if (S.realVoice && S.geminiKey) {
+    try {
+      const a = await geminiTTS(text, cacheOnly);
+      if (id !== sayId) return;
+      if (!a) return browserSay(text, id);
+      speaking = true; setMode('speak');
+      await playPCM(a);
+      if (id === sayId) endSpeak();
+      return;
+    } catch (e) {
+      if (e.status === 429) {
+        const { perDay, until } = ttsLimitHit(e);
+        const at = new Date(until).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+        if (!ttsWarned) { ttsWarned = true; addLog('atlas', perDay
+          ? `🔇 La voix réaliste a atteint sa limite gratuite du jour (c'est Google qui limite, ${ttsCount()} phrases aujourd'hui). Elle revient vers ${at}. En attendant j'utilise la voix de secours. Astuce : dis « économise la voix » pour la garder pour les vraies réponses.`
+          : `🔇 Trop de phrases d'affilée pour la voix réaliste : elle revient vers ${at}. En attendant, voix de secours.`); }
+      } else {
+        setTtsCooldown(Date.now() + 60e3);
+        if (!ttsWarned) { ttsWarned = true; addLog('atlas', 'La voix réaliste ne répond pas : j\'utilise la voix de secours.'); }
+      }
+      if (id !== sayId) return;
+    }
+  }
+  return browserSay(text, id);
+}
+function browserSay(text, id) {
+  return new Promise(res => {
+    if (!('speechSynthesis' in window)) return res();
+    const u = new SpeechSynthesisUtterance(text.replace(/\bh(\d\d)\b/g, ' heures $1'));
+    u.lang = 'fr-FR'; const v = pickVoice(); if (v) u.voice = v;
+    u.rate = S.rate || 1.03; u.pitch = 0.92; u.volume = S.vol ?? 1;
+    u.onstart = () => { if (id === sayId) { speaking = true; setMode('speak'); } };
+    u.onend = u.onerror = () => { if (id === sayId) endSpeak(); res(); };
+    speechSynthesis.speak(u);
+    setTimeout(() => { if (speaking && id === sayId && !speechSynthesis.speaking) u.onend(); }, 20000);
+  });
+}
+function beep(f = 880, d = 0.15, times = 1) {
+  try {
+    const ctx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    for (let i = 0; i < times; i++) {
+      const o = ctx.createOscillator(), gn = ctx.createGain(), st = ctx.currentTime + i * (d + 0.12);
+      o.frequency.value = f; o.connect(gn); gn.connect(ctx.destination);
+      gn.gain.setValueAtTime(0.0001, st); gn.gain.exponentialRampToValueAtTime(0.3, st + 0.02); gn.gain.exponentialRampToValueAtTime(0.0001, st + d);
+      o.start(st); o.stop(st + d + 0.02);
+    }
+  } catch {}
+}
+
+/* ---------- Micro + détection du clap ---------- */
+let actx, analyser, micReady = false, td, bgLevel = 0.01, lastClap = 0, clapCount = 0, clapCooldown = 0;
+async function initMic() {
+  if (micReady || !navigator.mediaDevices?.getUserMedia) return;
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+  actx = new (window.AudioContext || window.webkitAudioContext)();
+  const src = actx.createMediaStreamSource(stream);
+  analyser = actx.createAnalyser(); analyser.fftSize = 1024; analyser.smoothingTimeConstant = 0.6;
+  src.connect(analyser);
+  td = new Float32Array(analyser.fftSize);
+  micReady = true; updateStatus();
+}
+function clapTick(now) {
+  analyser.getFloatTimeDomainData(td);
+  let peak = 0, sum = 0;
+  for (let i = 0; i < td.length; i++) { const v = td[i], av = v < 0 ? -v : v; if (av > peak) peak = av; sum += v * v; }
+  const rms = Math.sqrt(sum / td.length);
+  level = Math.min(1, rms * 6);
+  if (!S.clap || speaking || now < clapCooldown) { bgLevel = bgLevel * 0.98 + rms * 0.02; return; }
+  const thr = 0.12 + (1 - S.clapSens) * 0.55;
+  // Un clap = pic soudain dans le calme, qui retombe en moins de ~150 ms (la voix ou la musique durent plus)
+  if (pending) {
+    if (rms < pending.rms * 0.3) { pending = null; registerClap(now); }
+    else if (now - pending.t > 150) { pending = null; clapCooldown = now + 400; }
+    return;
+  }
+  if (peak > thr && peak > bgLevel * 10 && now - lastClap > 120) pending = { t: now, rms };
+  else bgLevel = bgLevel * 0.98 + rms * 0.02;
+}
+let pending = null;
+function registerClap(now) {
+  clapCount = now - lastClap < 800 ? clapCount + 1 : 1;
+  lastClap = now;
+  if (clapCount >= 2) { clapCount = 0; clapCooldown = now + 1500; onDoubleClap(); }
+}
+function onDoubleClap() { if (!awake) wake(); }
+
+/* ---------- Reconnaissance vocale ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, recRunning = false, wantContinuous = false, recErrs = 0, lastRecEvent = 0, lastRecStart = 0;
+let ptt = null;                    // écoute « appuie pour parler » en cours
+let followPending = false, followAt = 0, micTest = null, sttCooldown = 0, sttStream = null;
+const micWarned = {};
+function micNote(kind, msg) { if (micWarned[kind]) return; micWarned[kind] = true; addLog('atlas', msg); }
+function makeRec(hands) {
+  const r = new SR();
+  r.lang = 'fr-FR'; r.continuous = true; r.interimResults = true; r.maxAlternatives = 3;
+  r.onstart = () => { recRunning = true; lastRecEvent = Date.now(); updateStatus(); if (!hands) setMode('listen'); };
+  r.onaudiostart = r.onsoundstart = r.onspeechstart = () => { lastRecEvent = Date.now(); };
+  r.onresult = e => {
+    lastRecEvent = Date.now(); recErrs = 0;
+    let interim = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const res = e.results[i];
+      if (res.isFinal) {
+        if (!hands && ptt && ptt.r === r) { ptt.finals.push(res[0].transcript); ptt.alts = Array.from(res, a => a.transcript); }
+        else if (hands) { $('#interim').textContent = ''; onHeard(res[0].transcript, false, Array.from(res, a => a.transcript)); }
+      } else interim += res[0].transcript;
+    }
+    if (!hands && ptt && ptt.r === r) { ptt.heard = true; pttArm(); $('#interim').textContent = (ptt.finals.join(' ') + ' ' + interim).trim(); }
+    else if (interim && !speaking) $('#interim').textContent = interim;
+  };
+  r.onerror = e => {
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+      if (!hands && ptt?.follow) return;      // réécoute automatique refusée par le téléphone : pas grave
+      wantContinuous = false;
+      micNote('blocked', '🎤 Le micro est bloqué pour la reconnaissance vocale. Autorise-le (iPhone : Réglages → Safari → Micro ; PC : le cadenas à côté de l\'adresse), ou essaie « Reconnaissance : Gemini » dans les réglages.');
+    } else if (e.error === 'audio-capture') {
+      recErrs++;
+      micNote('capture', '🎤 Le micro est occupé' + (S.clap && isMobile ? ' : sur téléphone, le réveil par clap peut le bloquer. Désactive le clap dans les réglages.' : ' par autre chose. Je réessaie.'));
+    } else if (e.error === 'network') { recErrs++; micNote('network', '🎤 La reconnaissance vocale du navigateur a besoin d\'internet. Je réessaie.'); }
+    else if (e.error !== 'no-speech' && e.error !== 'aborted') recErrs++;
+  };
+  r.onend = () => {
+    recRunning = false; updateStatus();
+    if (!hands) return pttFinish(r);
+    $('#interim').textContent = '';
+    if (wantContinuous && rec === r) setTimeout(() => { if (rec === r && wantContinuous && !recRunning && !ptt) restartRec(); }, 250 + Math.min(recErrs, 8) * 500);
+  };
+  return r;
+}
+function restartRec() {
+  if (!SR || !wantContinuous || ptt) return;
+  const old = rec; rec = null;
+  try { old && old.abort(); } catch {}
+  rec = makeRec(true); lastRecStart = Date.now();
+  try { rec.start(); } catch {}
+}
+function startContinuous() { if (!SR) return; wantContinuous = true; restartRec(); }
+function stopContinuous() { wantContinuous = false; const r = rec; rec = null; try { r && r.stop(); } catch {} }
+// Chien de garde : relance le micro s'il s'est coupé tout seul (ça arrive souvent sur téléphone)
+setInterval(() => {
+  if (!SR || !wantContinuous || ptt || document.hidden) return;
+  const now = Date.now();
+  if (!recRunning && now - lastRecStart > 2500) restartRec();
+  else if (recRunning && !speaking && now - lastRecEvent > 60000) restartRec();   // figé
+}, 2000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && wantContinuous && !recRunning) restartRec(); });
+
+/* Appuie pour parler : on attend la fin de la phrase (réglable) au lieu de couper au premier silence */
+function pttArm() {
+  if (!ptt || ptt.kind !== 'browser') return;
+  clearTimeout(ptt.timer);
+  ptt.timer = setTimeout(pttStop, ptt.heard ? S.silence * 1000 : (ptt.follow ? 6000 : 9000));
+}
+function pttStop() {
+  if (!ptt) return;
+  if (ptt.kind === 'gemini') return gemStop();
+  clearTimeout(ptt.timer); try { ptt.r.stop(); } catch {}
+}
+function pttFinish(r) {
+  const p = ptt; if (!p || p.r !== r) return;
+  ptt = null; clearTimeout(p.timer); $('#interim').textContent = '';
+  if (mode === 'listen') setMode(awake ? 'idle' : 'sleep');
+  const text = p.finals.join(' ').trim();
+  if (micTest) return micTestDone(text);
+  if (!text) { if (!p.follow) addLog('atlas', 'Je n\'ai rien entendu. Appuie sur le micro, puis parle normalement.'); return; }
+  followPending = S.followUp; followAt = Date.now();
+  onHeard(text, true, p.finals.length === 1 && p.alts.length ? p.alts : [text]);
+}
+function pttStart(follow) {
+  if (ptt) return;
+  awake = true; lastActivity = Date.now();
+  if (S.geminiKey && (S.stt === 'gemini' || !SR) && Date.now() > sttCooldown) return gemStart(follow);
+  if (!SR) { addLog('atlas', 'Ce navigateur ne gère pas la reconnaissance vocale. Ajoute une clé Gemini (reconnaissance Gemini), utilise Chrome, Edge ou Safari, ou écris ta commande.'); return; }
+  if (rec) { const o = rec; rec = null; try { o.abort(); } catch {} }   // coupe l'écoute continue pendant ce temps
+  const r = makeRec(false);
+  ptt = { kind: 'browser', r, finals: [], alts: [], heard: false, follow, timer: 0 };
+  try { r.start(); } catch { ptt = null; return; }
+  pttArm();
+}
+function pushToTalk() {
+  stopSpeaking(); audioOut(); followPending = false;
+  if (ptt) return pttStop();                                   // 2e appui : j'arrête et j'envoie
+  if (S.handsFree && S.stt !== 'gemini') { wake(true); if (!recRunning) restartRec(); return; }
+  pttStart(false);
+}
+
+/* Reconnaissance Gemini : enregistre ta phrase (avec réduction de bruit) et la fait transcrire */
+async function gemStart(follow) {
+  if (rec) { const o = rec; rec = null; try { o.abort(); } catch {} }
+  const p = ptt = { kind: 'gemini', follow, heard: false, chunks: [] };
+  setMode('listen');
+  try {
+    if (!sttStream || sttStream.getAudioTracks().every(t => t.readyState === 'ended'))
+      sttStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+  } catch {
+    if (ptt === p) ptt = null; setMode(awake ? 'idle' : 'sleep');
+    if (micTest) return micTestDone('', 'Micro refusé.');
+    return micNote('blocked', '🎤 Le micro est bloqué. Autorise-le dans les réglages du téléphone ou du navigateur.');
+  }
+  if (ptt !== p) return;
+  const ctx = p.ctx = new (window.AudioContext || window.webkitAudioContext)();
+  try { await ctx.resume(); } catch {}
+  const src = ctx.createMediaStreamSource(sttStream), proc = ctx.createScriptProcessor(4096, 1, 1);
+  let noise = 0.008, speechMs = 0, quietSince = performance.now(), peak = 0;
+  const t0 = performance.now();
+  proc.onaudioprocess = e => {
+    if (ptt !== p) return;
+    const d = e.inputBuffer.getChannelData(0); p.chunks.push(new Float32Array(d));
+    let sum = 0; for (let i = 0; i < d.length; i++) sum += d[i] * d[i];
+    const rms = Math.sqrt(sum / d.length), now = performance.now();
+    level = Math.min(1, rms * 8);
+    if (rms > Math.max(0.015, noise * 3, peak * 0.22)) { speechMs += d.length / ctx.sampleRate * 1000; quietSince = now; if (speechMs > 200) p.heard = true; peak = Math.max(peak * 0.995, rms); }
+    else noise = noise * 0.95 + rms * 0.05;   // s'adapte au bruit de fond (musique, télé…)
+    $('#interim').textContent = p.heard ? '🎙 Je t\'écoute…' : '';
+    if ((p.heard && now - quietSince > S.silence * 1000) || (!p.heard && now - t0 > (follow ? 6000 : 9000)) || now - t0 > 15000) gemStop();
+  };
+  src.connect(proc); proc.connect(ctx.destination);
+  p.src = src; p.proc = proc;
+}
+function encodeWav(chunks, rate, out = 16000) {
+  const len = chunks.reduce((a, c) => a + c.length, 0), all = new Float32Array(len);
+  let o = 0; for (const c of chunks) { all.set(c, o); o += c.length; }
+  const ratio = rate / out, n = Math.floor(len / ratio), buf = new DataView(new ArrayBuffer(44 + n * 2));
+  const w = (p, s) => [...s].forEach((c, i) => buf.setUint8(p + i, c.charCodeAt(0)));
+  w(0, 'RIFF'); buf.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); buf.setUint32(16, 16, true); buf.setUint16(20, 1, true); buf.setUint16(22, 1, true);
+  buf.setUint32(24, out, true); buf.setUint32(28, out * 2, true); buf.setUint16(32, 2, true); buf.setUint16(34, 16, true); w(36, 'data'); buf.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) {
+    const a = Math.floor(i * ratio), b = Math.min(len, Math.floor((i + 1) * ratio)); let s = 0;
+    for (let j = a; j < b; j++) s += all[j];
+    const v = Math.max(-1, Math.min(1, s / Math.max(1, b - a)));
+    buf.setInt16(44 + i * 2, v < 0 ? v * 0x8000 : v * 0x7fff, true);
+  }
+  let bin = ''; const u8 = new Uint8Array(buf.buffer);
+  for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+async function transcribe(b64) {
+  const body = {
+    contents: [{ role: 'user', parts: [{ inline_data: { mime_type: 'audio/wav', data: b64 } },
+      { text: `Transcris mot pour mot, en français, ce que dit la personne dans cet audio (elle parle à un assistant vocal nommé ${S.name}). Réponds uniquement par la transcription, sans guillemets ni commentaire. S'il n'y a aucune parole, réponds exactement : (rien)` }] }],
+    generationConfig: { temperature: 0 }
+  };
+  const { data } = await gTry('okText', body);
+  const t = (data.candidates?.[0]?.content?.parts || []).map(x => x.text || '').join('').trim().replace(/^["«“\s]+|["»”\s]+$/g, '');
+  return /^\(?rien\)?\.?$/i.test(t) ? '' : t;
+}
+async function gemStop() {
+  const p = ptt; if (!p || p.kind !== 'gemini' || p.stopping) return;
+  p.stopping = true; ptt = null;
+  try { p.proc.disconnect(); p.src.disconnect(); } catch {}
+  const rate = p.ctx.sampleRate; p.ctx.close().catch(() => {});
+  if (!p.heard) {
+    $('#interim').textContent = ''; setMode(awake ? 'idle' : 'sleep');
+    if (micTest) return micTestDone('');
+    if (!p.follow) addLog('atlas', 'Je n\'ai rien entendu. Appuie sur le micro, puis parle normalement.');
+    return;
+  }
+  setMode('think'); $('#interim').textContent = 'Je transcris…';
+  try {
+    const text = await transcribe(encodeWav(p.chunks, rate));
+    $('#interim').textContent = ''; setMode(awake ? 'idle' : 'sleep');
+    if (micTest) return micTestDone(text);
+    if (!text) { if (!p.follow) say('Je n\'ai pas compris. Tu peux répéter ?'); return; }
+    followPending = S.followUp; followAt = Date.now();
+    onHeard(text, true, [text]);
+  } catch (e) {
+    $('#interim').textContent = ''; setMode(awake ? 'idle' : 'sleep');
+    if (e.status === 429) sttCooldown = e.detail && /per.?day/i.test(e.detail) ? nextQuotaReset() : Date.now() + 5 * 60e3;
+    if (micTest) return micTestDone('', e.message);
+    addLog('atlas', '🎤 ' + e.message + (SR ? ' En attendant, j\'utilise la reconnaissance du navigateur.' : ''));
+    if (SR) sttCooldown = Math.max(sttCooldown, Date.now() + 5 * 60e3);
+  }
+}
+// Mode conversation : après ma réponse, je réécoute quelques secondes sans qu'il faille réappuyer
+function maybeFollowUp() {
+  if (!followPending || S.handsFree || micTest) return;
+  followPending = false;
+  if (Date.now() - followAt > 45000) return;
+  setTimeout(() => { if (!speaking && !ptt && awake) pttStart(true); }, 350);
+}
+function micTestDone(text, err) {
+  micTest = null;
+  $('#oMicResult').textContent = err ? '❌ ' + err : text ? `✅ J'ai entendu : « ${text} »` : '⚠️ Je n\'ai rien entendu. Parle plus près du micro, ou choisis la reconnaissance Gemini.';
+}
+function lev(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length];
+}
+// Trouve le mot de réveil, même mal entendu (« atla », « at las », « atlass »…)
+function findWake(n) {
+  const w = wakeWord(); if (!w) return null;
+  const i = n.indexOf(w); if (i >= 0) return { i, len: w.length };
+  const words = n.split(' '), starts = []; let pos = 0;
+  for (const x of words) { starts.push(pos); pos += x.length + 1; }
+  const tol = w.length >= 7 ? 2 : 1;
+  for (let k = 0; k < words.length; k++) {
+    const cands = [[words[k], words[k].length]];
+    if (words[k + 1]) cands.push([words[k] + words[k + 1], words[k].length + 1 + words[k + 1].length]);
+    for (const [c, len] of cands) if (c.length >= w.length - 1 && lev(c, w) <= tol) return { i: starts[k], len };
+  }
+  return null;
+}
+function onHeard(text, direct, alts = [text]) {
+  text = text.trim(); if (!text) return;
+  if (!direct && (speaking || Date.now() - speakEnd < 500)) return; // évite qu'il s'entende parler
+  let hit = null, src = text;
+  for (const a of alts) { const h = findWake(noAcc(clean(a))); if (h) { hit = h; src = clean(a); break; } }
+  if (!awake && !direct) {
+    if (!hit) return;
+    const rest = src.slice(hit.i + hit.len).replace(/^[\s,]+/, '');
+    awake = true; lastActivity = Date.now(); beep(1200, 0.08);
+    addLog('me', text);
+    if (rest.length > 2) command(rest); else say(`Oui, ${S.user} ?`);
+    return;
+  }
+  lastActivity = Date.now();
+  addLog('me', text);
+  const cmd = hit && hit.i === 0 ? src.slice(hit.len).replace(/^[\s,]+/, '') || text : text;
+  command(cmd);
+}
+function wake(silent) {
+  awake = true; lastActivity = Date.now();
+  beep(1200, 0.08);
+  setMode(S.handsFree ? 'listen' : 'idle');
+  if (!silent) say(pickOne([`Je suis là, ${S.user}.`, `À votre service, ${S.user}.`, `Oui, ${S.user} ?`, `En ligne. Que puis-je faire pour vous ?`]));
+}
+function goSleep(msg) {
+  awake = false;
+  const done = () => setMode('sleep');
+  if (msg !== false) say(msg || pickOne([`Je me mets en veille, ${S.user}.`, 'Très bien. Je reste à l\'écoute.', 'Mise en veille.'])).then(done); else done();
+}
+setInterval(() => { if (awake && S.handsFree && !speaking && mode !== 'think' && Date.now() - lastActivity > 60000) goSleep(false); }, 5000);
+
+/* ---------- Mémoire (IndexedDB) ---------- */
+let db, frames = [];
+function openDB() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('atlas', 2);
+    r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains('frames')) d.createObjectStore('frames', { keyPath: 'id', autoIncrement: true }).createIndex('t', 't'); if (!d.objectStoreNames.contains('tts')) d.createObjectStore('tts'); };
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+}
+function dbAll() { return new Promise((res, rej) => { const q = db.transaction('frames').objectStore('frames').getAll(); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); }
+function dbAdd(f) { return new Promise((res, rej) => { const q = db.transaction('frames', 'readwrite').objectStore('frames').add(f); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); }
+function dbDeleteBefore(t) {
+  return new Promise(res => {
+    const tx = db.transaction('frames', 'readwrite');
+    tx.objectStore('frames').index('t').openCursor(IDBKeyRange.upperBound(t)).onsuccess = e => { const c = e.target.result; if (c) { c.delete(); c.continue(); } };
+    tx.oncomplete = res; tx.onerror = res;
+  });
+}
+function ttsGet(k) { return new Promise(res => { if (!db) return res(null); try { const q = db.transaction('tts').objectStore('tts').get(k); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); } catch { res(null); } }); }
+function ttsPurgeOld() { try { const st = db.transaction('tts', 'readwrite').objectStore('tts'); st.openCursor().onsuccess = e => { const c = e.target.result; if (c) { if (!String(c.key).startsWith('v2|')) c.delete(); c.continue(); } }; } catch {} }
+function ttsPut(k, v) { try { db && db.transaction('tts', 'readwrite').objectStore('tts').put(v, k); } catch {} }
+function dbClear() { return new Promise(res => { const tx = db.transaction('frames', 'readwrite'); tx.objectStore('frames').clear(); tx.oncomplete = res; }); }
+async function prune() {
+  const limit = Date.now() - S.hours * 3600e3;
+  if (frames.length && frames[0].t < limit) { await dbDeleteBefore(limit); frames = frames.filter(f => f.t >= limit); updateStatus(); }
+}
+
+/* ---------- Caméra ---------- */
+let camStream = null, camTimer = null, lastSmall = null, lastSave = 0;
+const video = $('#cam');
+const small = document.createElement('canvas'); small.width = 64; small.height = 48;
+const sctx = small.getContext('2d', { willReadFrequently: true });
+const big = document.createElement('canvas');
+async function startCam() {
+  if (camStream) return true;
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: S.facing, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+  } catch (e) {
+    camStream = null; updateStatus();
+    say('Je n\'ai pas accès à la caméra. Autorise-la dans le navigateur.');
+    return false;
+  }
+  video.srcObject = camStream; await video.play().catch(() => {});
+  $('#camPreview').classList.add('show');
+  camTimer = setInterval(captureTick, Math.max(1, +S.interval || 5) * 1000);
+  updateStatus();
+  return true;
+}
+function stopCam() {
+  clearInterval(camTimer); camTimer = null;
+  if (camStream) camStream.getTracks().forEach(t => t.stop());
+  camStream = null; video.srcObject = null; lastSmall = null;
+  $('#camPreview').classList.remove('show'); updateStatus();
+}
+function grabJPEG(maxW = 640, q = 0.62) {
+  return new Promise(res => {
+    const vw = video.videoWidth, vh = video.videoHeight; if (!vw) return res(null);
+    const w = Math.min(maxW, vw), h = Math.round(vh * w / vw);
+    big.width = w; big.height = h; big.getContext('2d').drawImage(video, 0, 0, w, h);
+    big.toBlob(b => res(b), 'image/jpeg', q);
+  });
+}
+async function captureTick() {
+  if (!video.videoWidth || document.hidden) return;
+  sctx.drawImage(video, 0, 0, 64, 48);
+  const d = sctx.getImageData(0, 0, 64, 48).data, gray = new Uint8Array(64 * 48);
+  for (let i = 0; i < gray.length; i++) gray[i] = (d[i * 4] * 3 + d[i * 4 + 1] * 6 + d[i * 4 + 2]) / 10;
+  let motion = 0;
+  if (lastSmall) { for (let i = 0; i < gray.length; i++) motion += Math.abs(gray[i] - lastSmall[i]); motion /= gray.length; } else motion = 99;
+  lastSmall = gray;
+  const now = Date.now();
+  if (motion > 4 || now - lastSave > 60000) {   // on garde ce qui bouge + 1 image/minute
+    const blob = await grabJPEG(); if (!blob) return;
+    try {
+      const f = { t: now, motion: Math.round(motion * 10) / 10, blob };
+      f.id = await dbAdd(f); frames.push(f); lastSave = now;
+      if (frames.length % 50 === 0) prune();
+      updateStatus();
+      if ($('#viewer').classList.contains('hidden') === false && vFollow) showFrame(frames.length - 1);
+    } catch (e) {
+      if (e && e.name === 'QuotaExceededError') { await dbDeleteBefore(frames[Math.floor(frames.length / 3)]?.t || now); frames = await dbAll(); }
+    }
+  }
+}
+
+/* ---------- Visionneuse de la mémoire ---------- */
+let vIdx = 0, vURL = null, vPlayTimer = null, vFollow = true;
+function openViewer(i, info = '') {
+  $('#viewer').classList.remove('hidden');
+  $('#vInfo').textContent = info;
+  $('#vSlider').max = Math.max(0, frames.length - 1);
+  if (!frames.length) { $('#vEmpty').style.display = ''; $('#vImg').style.display = 'none'; $('#vStamp').textContent = ''; return; }
+  $('#vEmpty').style.display = 'none'; $('#vImg').style.display = '';
+  showFrame(i == null ? frames.length - 1 : i);
+}
+function showFrame(i) {
+  if (!frames.length) return;
+  vIdx = Math.max(0, Math.min(frames.length - 1, i));
+  vFollow = vIdx === frames.length - 1;
+  if (vURL) URL.revokeObjectURL(vURL);
+  vURL = URL.createObjectURL(frames[vIdx].blob);
+  $('#vImg').src = vURL;
+  $('#vSlider').max = frames.length - 1; $('#vSlider').value = vIdx;
+  $('#vStamp').textContent = `${dayLabel(frames[vIdx].t)} · ${hms(frames[vIdx].t)}  (${vIdx + 1}/${frames.length})`;
+}
+function nearestIndex(t) {
+  let best = 0, bd = Infinity;
+  frames.forEach((f, i) => { const d = Math.abs(f.t - t); if (d < bd) { bd = d; best = i; } });
+  return best;
+}
+function togglePlayback() {
+  if (vPlayTimer) { clearInterval(vPlayTimer); vPlayTimer = null; $('#vPlay').textContent = '▶ Lecture'; return; }
+  $('#vPlay').textContent = '❚❚ Pause';
+  vPlayTimer = setInterval(() => { if (vIdx >= frames.length - 1) return togglePlayback(); showFrame(vIdx + 1); }, 220);
+}
+$('#vSlider').oninput = e => showFrame(+e.target.value);
+$('#vPrev').onclick = () => showFrame(vIdx - 1);
+$('#vNext').onclick = () => showFrame(vIdx + 1);
+$('#vPlay').onclick = togglePlayback;
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => {
+  $('#' + b.dataset.close).classList.add('hidden');
+  if (vPlayTimer) togglePlayback();
+});
+
+/* ---------- IA : Gemini (gratuit) et/ou Claude ---------- */
+// Messages internes : [{ role: 'user' | 'assistant', parts: [{ text } | { img: base64 JPEG }] }]
+let chatHist = [];
+const GBASE = 'https://generativelanguage.googleapis.com/v1beta';
+async function gFetch(path, body) {
+  const init = { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', 'x-goog-api-key': S.geminiKey } };
+  if (body) init.body = JSON.stringify(body);
+  let res = await fetch(GBASE + path, init);
+  if (res.status === 401 || res.status === 403) { // certaines clés passent mieux en paramètre
+    const init2 = { ...init, headers: { 'content-type': 'application/json' } };
+    const r2 = await fetch(GBASE + path + (path.includes('?') ? '&' : '?') + 'key=' + encodeURIComponent(S.geminiKey), init2);
+    if (r2.ok || r2.status !== res.status) res = r2;
+  }
+  const data = await res.json().catch(() => ({}));
+  return { res, data };
+}
+const gVer = n => parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/) || [0, 0])[1]);
+const RETRY = [404, 429, 500, 502, 503, 504];
+async function gModels(force) {
+  const tag = S.geminiKey.slice(-6);
+  const c = JSON.parse(localStorage.getItem('atlas-gmodels2') || 'null');
+  if (!force && c && c.tag === tag && Date.now() - c.t < 6 * 3600e3) return c;
+  let list = [];
+  try { const { res, data } = await gFetch('/models?pageSize=1000'); if (res.ok) list = (data.models || []).map(m => ({ n: m.name.replace(/^models\//, ''), g: (m.supportedGenerationMethods || []).includes('generateContent') })); } catch {}
+  // Ordre : versions stables d'abord (plus fiables), puis les « preview » ; les « lite » en dernier recours
+  const rank = n => (/preview|exp/.test(n) ? 100 : 0) + (/lite/.test(n) ? 50 : 0) + (/pro/.test(n) ? 200 : 0) - gVer(n);
+  const sorted = (f, fb) => { const r = list.filter(m => m.g && f(m.n)).map(m => m.n).sort((a, b) => rank(a) - rank(b) || a.length - b.length); for (const x of fb) if (!r.includes(x)) r.push(x); return r; };
+  const out = {
+    tag, t: Date.now(),
+    texts: sorted(n => /^gemini-[\d.]+-flash/.test(n) && !/tts|image|live|audio|embed|thinking|8b|native/.test(n), ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-2.0-flash']).slice(0, 6),
+    ttss: sorted(n => /tts/.test(n), ['gemini-2.5-flash-preview-tts', 'gemini-2.5-pro-preview-tts']).slice(0, 4)
+  };
+  if (c && c.tag === tag) { // garde en tête le dernier modèle qui a marché
+    if (c.okText && out.texts.includes(c.okText)) out.texts = [c.okText, ...out.texts.filter(x => x !== c.okText)];
+    if (c.okTts && out.ttss.includes(c.okTts)) out.ttss = [c.okTts, ...out.ttss.filter(x => x !== c.okTts)];
+    out.okText = c.okText; out.okTts = c.okTts;
+  }
+  localStorage.setItem('atlas-gmodels2', JSON.stringify(out));
+  return out;
+}
+function rememberOk(kind, model) {
+  const c = JSON.parse(localStorage.getItem('atlas-gmodels2') || 'null'); if (!c) return;
+  c[kind] = model; const arr = kind === 'okText' ? 'texts' : 'ttss';
+  c[arr] = [model, ...c[arr].filter(x => x !== model)];
+  localStorage.setItem('atlas-gmodels2', JSON.stringify(c));
+}
+// Essaie les modèles un par un tant que Google répond « surchargé », « quota » ou « introuvable »
+async function gTry(kind, body) {
+  const ms = await gModels(), models = kind === 'okText' ? ms.texts : ms.ttss;
+  let last = null;
+  for (const model of models) {
+    const { res, data } = await gFetch(`/models/${model}:generateContent`, body);
+    if (res.ok) { rememberOk(kind, model); return { data, model }; }
+    last = { res, data, model };
+    if (!RETRY.includes(res.status)) break;
+  }
+  const e = new Error(gError(last.res, last.data)); e.status = last.res.status; e.detail = `${last.model} : ${last.data?.error?.message || ''}`; throw e;
+}
+function gError(res, data) {
+  const m = data?.error?.message || '';
+  if (res.status === 503 || res.status === 500 || res.status === 502 || res.status === 504) return 'Les serveurs de Gemini sont surchargés en ce moment. Réessaie dans un instant.';
+  if (res.status === 429) return 'J\'ai atteint la limite gratuite de Gemini pour le moment. Réessaie un peu plus tard.';
+  if (res.status === 400 && /api key/i.test(m)) return 'Ma clé Gemini est refusée. Vérifie-la dans les réglages.';
+  if (res.status === 401 || res.status === 403) return 'Ma clé Gemini n\'a pas accès à ce service. Vérifie dans AI Studio qu\'elle est bien active.';
+  return 'Gemini ne répond pas (' + res.status + ').';
+}
+async function gemini(messages, system) {
+  const body = {
+    system_instruction: { parts: [{ text: system }] },
+    contents: messages.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: m.parts.map(p => p.img ? { inline_data: { mime_type: 'image/jpeg', data: p.img } } : { text: p.text }) }))
+  };
+  let r;
+  try { r = await gTry('okText', body); }
+  catch (e) { if (e.status >= 500) { await new Promise(x => setTimeout(x, 1500)); r = await gTry('okText', body); } else throw e; }
+  const data = r.data;
+  const out = (data.candidates?.[0]?.content?.parts || []).filter(p => p.text && !p.thought).map(p => p.text).join('').trim();
+  if (!out) return data.promptFeedback?.blockReason || data.candidates?.[0]?.finishReason === 'SAFETY' ? 'Désolé, je ne peux pas répondre à ça.' : '…';
+  return out;
+}
+async function claude(messages, system, maxTokens = 2000) {
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-api-key': S.apiKey,
+      'anthropic-version': '2026-10-21',
+      'anthropic-beta': 'server-side-fallback-2026-07-01',
+      'anthropic-dangerous-direct-browser-access': 'true'
+    },
+    body: JSON.stringify({
+      model: MODEL, max_tokens: maxTokens, system, output_config: { effort: 'low' }, fallbacks: 'default',
+      messages: messages.map(m => ({ role: m.role, content: m.parts.map(p => p.img ? { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: p.img } } : { type: 'text', text: p.text }) }))
+    })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const m = data?.error?.message || '';
+    if (res.status === 401) throw new Error('Ma clé Claude est refusée. Vérifie-la dans les réglages.');
+    if (res.status === 429) throw new Error('Trop de demandes d\'un coup. Réessaie dans un instant.');
+    if (/credit|billing|balance/i.test(m)) throw new Error('Il n\'y a plus de crédit sur le compte Claude.');
+    throw new Error('Claude ne répond pas (' + res.status + ').');
+  }
+  if (data.stop_reason === 'refusal') return 'Désolé, je ne peux pas répondre à ça.';
+  return (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('').trim();
+}
+async function ai(messages, system, maxTokens) {
+  if (S.geminiKey) {
+    try { return await gemini(messages, system); }
+    catch (e) { if (!S.apiKey) throw e; }
+  }
+  return claude(messages, system, maxTokens);
+}
+const SYSTEM = () => `Tu es ${S.name}, l'assistant vocal personnel de l'utilisateur, façon majordome IA futuriste : poli, efficace, une pointe d'humour. Tu appelles l'utilisateur « ${S.user} ». Tu réponds en français, en 1 à 3 phrases courtes faites pour être lues à voix haute : pas de listes, pas de markdown, pas d'émojis, pas d'abréviations. Date et heure actuelles : ${new Date().toLocaleString('fr-FR')}.${nowPlayingCtx()}`;
+const ROUTER = `
+Tu pilotes aussi une application. Si la demande de l'utilisateur correspond clairement à l'une de ces actions, réponds UNIQUEMENT par « CMD: » suivi de la commande, sans rien d'autre (adapte les valeurs entre crochets) :
+quelle heure est-il | quel jour on est | minuteur de [durée] | annule le minuteur | lance le chrono | arrête le chrono | rappelle-moi de [chose] à [heure]h[minutes] | rappelle-moi dans [durée] de [chose] | réveille-moi à [heure]h[minutes] | mes rappels | note que [texte] | lis mes notes | ajoute [articles] à la liste | ma liste de courses | enlève [article] de la liste | météo | météo demain | briefing | active la caméra | coupe la caméra | où sont mes [objet] | montre-moi ce qui s'est passé à [heure]h | qu'est-ce que tu vois | mets de la musique | joue [titre ou artiste] | mets [titre ou artiste] sur spotify | mets [titre ou artiste] sur youtube | c'est quoi cette musique | pause la musique | reprends la musique | chanson suivante | chanson précédente | monte la musique | baisse la musique | ouvre ma musique | connecte spotify | mode fête | ouvre [nom d'une appli] | mes projets | ouvre wikirésumé | ouvre le créateur de sonneries | ouvre la bibliothèque des poètes | ouvre les réglages | ferme | change de voix | voix d'homme | voix de femme | parle plus fort | parle moins fort | parle plus vite | parle plus lentement | appelle-moi [nom] | allume la lampe | batterie | raconte une blague | pile ou face | dors
+Pour toute autre demande (question, discussion, conseil), réponds normalement.`;
+const blobB64 = b => new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result.split(',')[1]); fr.readAsDataURL(b); });
+
+async function aiChat(text, withImage, fromAI) {
+  if (!hasAI()) return say(noAIHint(text));
+  setMode('think');
+  try {
+    const parts = [];
+    if (withImage) { const blob = await grabJPEG(800, 0.7); if (blob) parts.push({ img: await blobB64(blob) }); }
+    parts.push({ text: withImage ? text + ' (Image : ce que voit ma caméra en ce moment.)' : text });
+    if (/musique|chanson|\bson\b|titre|artiste|chant|ecout|album|rappeur|groupe|morceau|parole|clip/.test(noAcc(text.toLowerCase())))
+      await Promise.race([whatsPlaying().catch(() => {}), new Promise(r => setTimeout(r, 1500))]);
+    const msgs = [...chatHist.slice(-12), { role: 'user', parts }];
+    let reply = await ai(msgs, SYSTEM() + (withImage || fromAI ? '' : ROUTER), 1500);
+    const cm = reply.match(/^\s*CMD\s*:\s*(.+)$/im);
+    if (cm && !fromAI) { setMode(awake ? 'idle' : 'sleep'); return command(cm[1].trim(), true); }
+    reply = reply.replace(/^\s*CMD\s*:.*$/gim, '').trim();
+    chatHist.push({ role: 'user', parts: [{ text: withImage ? text + ' [image de la caméra]' : text }] }, { role: 'assistant', parts: [{ text: reply }] });
+    await say(reply || '…', true, true);
+  } catch (e) { setMode(awake ? 'idle' : 'sleep'); say(e.message); }
+}
+
+function selectFrames(n) {
+  if (frames.length <= n) return frames.map((f, i) => i);
+  const set = new Set();
+  for (let k = 1; k <= 4; k++) set.add(frames.length - k);
+  const moving = frames.map((f, i) => [f.motion, i]).sort((a, b) => b[0] - a[0]);
+  for (const [, i] of moving.slice(0, Math.floor(n / 3))) set.add(i);
+  const rest = n - set.size;
+  for (let k = 0; k < rest; k++) set.add(Math.round(k * (frames.length - 5) / Math.max(1, rest - 1)));
+  return [...set].sort((a, b) => a - b).slice(-n);
+}
+async function findObject(obj) {
+  if (!frames.length) return say(`Je n'ai encore aucun souvenir, ${S.user}. Dis « active la caméra » et je commencerai à observer.`);
+  if (!hasAI()) {
+    openViewer(frames.length - 1, `Tu cherches : ${obj}. Fais glisser la barre pour remonter le temps.`);
+    return say(`Sans clé d'IA, je ne peux pas analyser les images moi-même. Je t'ouvre ma mémoire caméra : remonte le temps pour retrouver ${obj}.`);
+  }
+  setMode('think');
+  say(`Je fouille mes souvenirs pour ${obj}…`);
+  try {
+    const idxs = selectFrames(24), parts = [];
+    for (let k = 0; k < idxs.length; k++) {
+      const f = frames[idxs[k]];
+      parts.push({ text: `Image ${k + 1} — ${dayLabel(f.t)} à ${hms(f.t)}` }, { img: await blobB64(f.blob) });
+    }
+    parts.push({ text:
+      `Ces images viennent de la caméra de la pièce, dans l'ordre chronologique. L'utilisateur cherche : « ${obj} ».\n` +
+      `Trouve la DERNIÈRE image où cet objet est visible, ou le moment où quelqu'un l'a posé ou rangé, et dis précisément où il se trouve.\n` +
+      `Réponds UNIQUEMENT avec ce JSON, sans rien autour : {"trouve": true ou false, "image": numéro de l'image, "endroit": "où il est", "phrase": "réponse courte à lire à voix haute, qui donne l'heure et l'endroit, en appelant l'utilisateur ${S.user}"}` });
+    const txt = await ai([{ role: 'user', parts }], SYSTEM(), 3000);
+    let r = null; try { r = JSON.parse((txt.match(/\{[\s\S]*\}/) || ['null'])[0]); } catch {}
+    if (r && r.trouve && r.image >= 1 && r.image <= idxs.length) {
+      const fi = idxs[r.image - 1];
+      openViewer(fi, `📍 ${r.endroit || ''}`);
+      await say(r.phrase || `Je l'ai vu à ${hm(frames[fi].t)} : ${r.endroit}.`);
+    } else {
+      openViewer(frames.length - 1, `Pas trouvé : ${obj}.`);
+      await say((r && r.phrase) || `Je ne retrouve pas ${obj} dans mes souvenirs, ${S.user}. Il n'est peut-être pas passé devant la caméra.`);
+    }
+  } catch (e) { setMode(awake ? 'idle' : 'sleep'); say(e.message); }
+}
+
+/* ---------- Météo (open-meteo, gratuit) ---------- */
+const WMO = { 0: 'ciel dégagé', 1: 'plutôt dégagé', 2: 'partiellement nuageux', 3: 'couvert', 45: 'brouillard', 48: 'brouillard givrant', 51: 'bruine légère', 53: 'bruine', 55: 'forte bruine', 61: 'pluie faible', 63: 'pluie', 65: 'forte pluie', 66: 'pluie verglaçante', 67: 'pluie verglaçante', 71: 'neige faible', 73: 'neige', 75: 'forte neige', 77: 'grésil', 80: 'averses', 81: 'averses', 82: 'fortes averses', 85: 'averses de neige', 86: 'averses de neige', 95: 'orages', 96: 'orages avec grêle', 99: 'orages avec grêle' };
+function getWeather() {
+  return new Promise(resolve => {
+    if (!navigator.geolocation) return resolve('Je n\'ai pas accès à ta position pour la météo.');
+    navigator.geolocation.getCurrentPosition(async p => {
+      try {
+        const { latitude: la, longitude: lo } = p.coords;
+        const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&current=temperature_2m,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=2`);
+        const d = await r.json(), c = d.current, dl = d.daily;
+        resolve(`Il fait ${Math.round(c.temperature_2m)} degrés, ${WMO[c.weather_code] || 'temps variable'}, vent à ${Math.round(c.wind_speed_10m)} kilomètres heure. Aujourd'hui, entre ${Math.round(dl.temperature_2m_min[0])} et ${Math.round(dl.temperature_2m_max[0])} degrés, ${dl.precipitation_probability_max[0]} pour cent de risque de pluie.`);
+        weatherTomorrow = `Demain, entre ${Math.round(dl.temperature_2m_min[1])} et ${Math.round(dl.temperature_2m_max[1])} degrés, ${dl.precipitation_probability_max[1]} pour cent de risque de pluie.`;
+      } catch { resolve('Le service météo ne répond pas.'); }
+    }, () => resolve('Je n\'ai pas accès à ta position. Autorise la localisation pour la météo.'), { timeout: 10000 });
+  });
+}
+let weatherTomorrow = '';
+async function weather(tomorrow) { setMode('think'); const txt = await getWeather(); say(tomorrow && weatherTomorrow ? weatherTomorrow : txt); }
+
+/* ---------- Minuteurs ---------- */
+const NUM = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12, quinze: 15, vingt: 20, trente: 30, quarante: 40, cinquante: 50, soixante: 60 };
+function parseDuration(n) {
+  let total = 0, found = false;
+  const re = /(\d+(?:[.,]\d+)?|un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|quinze|vingt|trente|quarante|cinquante|soixante)\s*(h\b|heures?|min\b|minutes?|mn|s\b|sec|secondes?)(?![a-z])/g;
+  let m; while ((m = re.exec(n))) { found = true; const v = NUM[m[1]] ?? parseFloat(m[1].replace(',', '.')); const u = m[2][0]; total += v * (u === 'h' ? 3600 : u === 'm' ? 60 : 1); }
+  if (/et demie?/.test(n) && found) total += /heure/.test(n) ? 1800 : 30;
+  if (/\b(1|un|une) quart( d'heure)?\b|\bquart d'heure\b/.test(n)) { total += 900; found = true; }
+  if (/\b(1|une) demi heure\b|\bdemi heure\b/.test(n)) { total += 1800; found = true; }
+  if (/\btrois quarts? d'heure\b|\b3 quarts? d'heure\b/.test(n)) { total += 2700 - 900; found = true; }
+  return found ? total : 0;
+}
+function durLabel(s) { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = Math.round(s % 60); return [h && `${h} heure${h > 1 ? 's' : ''}`, m && `${m} minute${m > 1 ? 's' : ''}`, sec && `${sec} seconde${sec > 1 ? 's' : ''}`].filter(Boolean).join(' '); }
+const timers = [];
+function startTimer(sec) {
+  const end = Date.now() + sec * 1000, label = durLabel(sec);
+  const el = document.createElement('div'); el.className = 'timer mono';
+  $('#timers').append(el);
+  const tm = { el };
+  timers.push(tm);
+  const iv = tm.iv = setInterval(() => {
+    const left = Math.max(0, Math.round((end - Date.now()) / 1000));
+    el.innerHTML = `⏱ ${esc(label)}<b>${Math.floor(left / 60)}:${pad(left % 60)}</b>`;
+    if (!left) { clearInterval(iv); el.remove(); timers.splice(timers.indexOf(tm), 1); beep(880, 0.25, 4); setTimeout(() => say(`${S.user}, le minuteur de ${label} est terminé.`), 1200); }
+  }, 250);
+  say(`Minuteur de ${label} lancé.`);
+}
+
+
+/* ---------- Données perso (notes, courses, rappels) ---------- */
+const D = Object.assign({ notes: [], courses: [], reminders: [] }, JSON.parse(localStorage.getItem('atlas-data') || '{}'));
+const saveData = () => localStorage.setItem('atlas-data', JSON.stringify(D));
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+const listFr = a => a.length <= 1 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' et ' + a[a.length - 1];
+function whenLabel(t) {
+  const d = new Date(t), now = new Date(), tm = new Date(); tm.setDate(now.getDate() + 1);
+  const day = d.toDateString() === now.toDateString() ? "aujourd'hui" : d.toDateString() === tm.toDateString() ? 'demain' : d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  return `${day} à ${hm(t)}`;
+}
+// "à 18h30", "à 7 heures", "demain à 8h", "à midi"
+function parseAt(n) {
+  let m = n.match(/\ba (midi|minuit|\d{1,2})\s*(?:h|heures?|:)?\s*(\d{1,2})?\b/);
+  if (!m) return null;
+  const h = m[1] === 'midi' ? 12 : m[1] === 'minuit' ? 0 : +m[1];
+  if (h > 23) return null;
+  const d = new Date(); d.setHours(h, +(m[2] || 0), 0, 0);
+  if (/\bdemain\b/.test(n)) d.setDate(d.getDate() + 1);
+  else if (d <= new Date()) d.setDate(d.getDate() + 1);
+  return d.getTime();
+}
+function addReminder(t, text) {
+  D.reminders.push({ t, text }); D.reminders.sort((a, b) => a.t - b.t); saveData();
+  if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
+  say(`C'est noté : ${text}, ${whenLabel(t)}.`);
+}
+setInterval(() => {
+  const now = Date.now(), due = D.reminders.filter(r => r.t <= now);
+  if (!due.length) return;
+  D.reminders = D.reminders.filter(r => r.t > now); saveData();
+  for (const r of due) {
+    beep(990, 0.2, 3);
+    try { if ('Notification' in window && Notification.permission === 'granted') new Notification(S.name, { body: r.text }); } catch {}
+    setTimeout(() => say(r.text === 'Réveil' ? `Debout, ${S.user} ! Il est ${hm(Date.now())}.` : `${S.user}, rappel : ${r.text}.`), 1200);
+  }
+}, 10000);
+
+/* ---------- Chronomètre ---------- */
+let chrono = null;
+function chronoLabel(ms) { const s = Math.round(ms / 1000); return durLabel(s) || '0 seconde'; }
+
+/* ---------- Calculs ---------- */
+function calc(n) {
+  let e = ' ' + n.replace(/^(combien (?:font|fait|ca fait)|calcule|c'est combien|ca fait combien)\s*/, '') + ' ';
+  e = e.replace(/(\d+(?:[.,]\d+)?)\s*(?:pour ?cent|%)\s*de\s*(\d+(?:[.,]\d+)?)/g, '($1/100*$2)')
+    .replace(/racine (?:carree )?de\s*(\d+(?:[.,]\d+)?)/g, 'Math.sqrt($1)')
+    .replace(/(\d+(?:[.,]\d+)?)\s*au carre/g, '($1**2)').replace(/(\d+(?:[.,]\d+)?)\s*au cube/g, '($1**3)')
+    .replace(/(\d),(\d)/g, '$1.$2').replace(/\bvirgule\b/g, '.')
+    .replace(/\b(plus)\b/g, '+').replace(/\b(moins)\b/g, '-')
+    .replace(/\b(fois|multiplie par)\b|×|\bx\b/g, '*').replace(/\b(divise par|sur)\b|÷/g, '/')
+    .replace(/\b(egal|egale|font|fait|combien|ca)\b/g, '').replace(/[?=]/g, '');
+  if (/\d\s+\d/.test(e)) return null;
+  const expr = e.replace(/Math\.sqrt/g, 'S').replace(/\s+/g, '');
+  if (!/^[\d+\-*/().S]+$/.test(expr) || !/\d/.test(expr) || !/[+\-*/S]/.test(expr)) return null;
+  try {
+    const v = Function('S', '"use strict";return (' + expr + ')')(Math.sqrt);
+    if (typeof v !== 'number' || !isFinite(v)) return 'Ce calcul est impossible.';
+    return `Ça fait ${v.toLocaleString('fr-FR', { maximumFractionDigits: 4 })}.`;
+  } catch { return null; }
+}
+
+/* ---------- Wikipédia (gratuit, sans clé) ---------- */
+async function wiki(subject) {
+  setMode('think');
+  try {
+    const s = await fetch('https://fr.wikipedia.org/w/api.php?action=opensearch&format=json&origin=*&limit=1&search=' + encodeURIComponent(subject)).then(r => r.json());
+    const title = s[1] && s[1][0]; if (!title) throw 0;
+    const d = await fetch('https://fr.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(title)).then(r => r.json());
+    const txt = (d.extract || '').split(/(?<=[.!?])\s+/).slice(0, 2).join(' ');
+    if (!txt) throw 0;
+    addLog('atlas', `<a href="${esc(d.content_urls?.desktop?.page || '#')}" target="_blank" rel="noopener">Wikipédia : ${esc(title)} ↗</a>`, true);
+    return say(txt);
+  } catch { say(`Je n'ai rien trouvé sur ${subject}.`); }
+}
+
+/* ---------- Lampe torche ---------- */
+let torchStream = null;
+async function torch(on) {
+  try {
+    if (!on) { if (torchStream) { torchStream.getTracks().forEach(t => t.stop()); torchStream = null; } else if (camStream) await camStream.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: false }] }); return say('Lampe éteinte.'); }
+    let track = camStream && camStream.getVideoTracks()[0];
+    if (!track || !(track.getCapabilities?.().torch)) { torchStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }); track = torchStream.getVideoTracks()[0]; }
+    if (!track.getCapabilities?.().torch) { if (torchStream) { torchStream.getTracks().forEach(t => t.stop()); torchStream = null; } return say('Ton appareil ne me laisse pas contrôler la lampe. Ça marche surtout sur Android avec Chrome.'); }
+    await track.applyConstraints({ advanced: [{ torch: true }] });
+    say('Lampe allumée.');
+  } catch { say('Je n\'arrive pas à allumer la lampe.'); }
+}
+
+/* ---------- Commandes ajoutées ---------- */
+async function extraCommands(raw, low, n) {
+  let m;
+  // Répéter / vitesse de la voix
+  if (/^(repete.*|tu peux repeter.*|quoi|hein|pardon|comment)$/.test(n) && lastSaid) return say(lastSaid, false), true;
+  if (/parle (plus )?(vite|rapidement)|accelere/.test(n)) { S.rate = Math.min(1.6, (S.rate || 1.03) + 0.2); saveSettings(); return say('D\'accord, je parle plus vite.'), true; }
+  if (/parle (plus )?(lentement|doucement)|moins vite|ralentis/.test(n)) { S.rate = Math.max(0.6, (S.rate || 1.03) - 0.2); saveSettings(); return say('D\'accord, je parle plus lentement.'), true; }
+  if (/parle normalement|vitesse normale/.test(n)) { S.rate = 1.03; saveSettings(); return say('Vitesse normale.'), true; }
+
+  // Rappels et réveil
+  if (/^(rappelle moi|fais moi penser|reveille moi|mets un reveil|mets une alarme|programme un reveil|alarme)\b/.test(n)) {
+    const isWake = /reveil|alarme/.test(n);
+    const dur = /\bdans\b/.test(n) ? parseDuration(n) : 0;
+    const t = dur ? Date.now() + dur * 1000 : parseAt(n);
+    if (!t) return say(isWake ? 'À quelle heure ? Dis par exemple : réveille-moi à 7 heures 30.' : 'Quand ? Dis par exemple : rappelle-moi d\'appeler maman à 18 heures.'), true;
+    let text = low.replace(/^(rappelle moi|fais moi penser|reveille moi|réveille moi|mets un réveil|mets un reveil|mets une alarme|programme un réveil|programme un reveil|alarme)\s*/, '')
+      .replace(/(?:^|\s)(demain\s+)?(à|a)\s+(midi|minuit|\d{1,2})\s*(h|heures?|:)?\s*\d{0,2}(\s+demain)?(?=\s|$)/, ' ').replace(/(?:^|\s)demain(?=\s|$)/, ' ')
+      .replace(/\bdans\s+\S+\s+(heures?|minutes?|secondes?|h|min|mn)(\s+et demie?)?|\bdans\s+(un |une |3 |trois )?(quarts?|demi)( d'heure| heure)?/, ' ')
+      .replace(/^\s*(de |d'|qu'|que |pour )/, '').replace(/\s+/g, ' ').trim();
+    if (isWake || !text) text = 'Réveil';
+    return addReminder(t, text), true;
+  }
+  if (/\b(mes rappels|quels rappels|liste des rappels|mes alarmes|mes reveils)\b/.test(n)) {
+    if (!D.reminders.length) return say('Tu n\'as aucun rappel.'), true;
+    return say(`Tu as ${D.reminders.length} rappel${D.reminders.length > 1 ? 's' : ''} : ` + D.reminders.map(r => `${r.text}, ${whenLabel(r.t)}`).join(' ; ') + '.'), true;
+  }
+  if (/\b(annule|efface|supprime)\b.*\b(rappels?|alarmes?|reveils?)\b/.test(n)) { D.reminders = []; saveData(); return say('Tous les rappels sont annulés.'), true; }
+
+  // Minuteurs et chrono
+  if (/\b(annule|arrete|stoppe|supprime)\b.*\bminuteurs?\b/.test(n)) {
+    if (!timers.length) return say('Il n\'y a aucun minuteur en cours.'), true;
+    timers.splice(0).forEach(t => { clearInterval(t.iv); t.el.remove(); }); return say('Minuteur annulé.'), true;
+  }
+  if (/\b(lance|demarre|declenche)\b.*\bchrono(metre)?\b|^chrono(metre)?$/.test(n)) {
+    if (chrono) return say('Le chronomètre tourne déjà.'), true;
+    const el = document.createElement('div'); el.className = 'timer mono'; $('#timers').append(el);
+    chrono = { start: Date.now(), el, iv: setInterval(() => { const s = Math.floor((Date.now() - chrono.start) / 1000); el.innerHTML = `⏲ Chrono<b>${Math.floor(s / 60)}:${pad(s % 60)}</b>`; }, 250) };
+    return say('Chronomètre lancé.'), true;
+  }
+  if (/\b(arrete|stop|stoppe|pause)\b.*\bchrono(metre)?\b|\bcombien de temps\b.*\bchrono/.test(n)) {
+    if (!chrono) return say('Aucun chronomètre en cours.'), true;
+    const ms = Date.now() - chrono.start;
+    if (!/combien/.test(n)) { clearInterval(chrono.iv); chrono.el.remove(); chrono = null; }
+    return say(`${chronoLabel(ms)}.`), true;
+  }
+
+  // Notes
+  if ((m = low.match(/^(?:note|prends note|prend note|retiens|souviens toi)(?=\s|:)\s*(?:que |de |d'|:)?\s*(.+)/)) && !/\b(mes notes)\b/.test(n)) {
+    D.notes.push({ t: Date.now(), text: m[1].trim() }); saveData(); return say('C\'est noté.'), true;
+  }
+  if (/\b(lis|lit|montre|quelles sont|dis moi)\b.*\bnotes?\b|^mes notes$/.test(n)) {
+    if (!D.notes.length) return say('Tu n\'as aucune note.'), true;
+    addLog('atlas', D.notes.map(x => '• ' + x.text).join('\n'));
+    return say(`Tu as ${D.notes.length} note${D.notes.length > 1 ? 's' : ''} : ` + D.notes.map(x => x.text).join(' ; ') + '.', false), true;
+  }
+  if (/\b(efface|supprime|vide)\b.*\bnotes?\b/.test(n)) { D.notes = []; saveData(); return say('Notes effacées.'), true; }
+
+  // Liste de courses
+  if ((m = low.match(/^(?:ajoute|rajoute|mets|met)\s+(.+?)\s+(?:a|à|sur|dans)\s+(?:la |ma )?liste(?: de courses| des courses)?$|^(?:ajoute|rajoute|mets)\s+(.+?)\s+aux courses$/))) {
+    const items = (m[1] || m[2]).split(/\s*,\s*|\s+et\s+/).map(x => x.trim().replace(/^(du |de la |de l'|des |le |la |les |l'|un |une |d')/, '')).filter(Boolean);
+    D.courses.push(...items); saveData();
+    return say(`${cap(listFr(items))}, ajouté à la liste de courses.`), true;
+  }
+  if ((m = low.match(/^(?:enleve|enlève|retire|supprime)\s+(.+?)\s+(?:de|sur)\s+(?:la |ma )?liste/))) {
+    const it = noAcc(m[1].replace(/^(du |de la |de l'|des |le |la |les |l'|un |une )/, '')); const before = D.courses.length;
+    D.courses = D.courses.filter(x => !noAcc(x.toLowerCase()).includes(it)); saveData();
+    return say(before !== D.courses.length ? `${cap(m[1])}, retiré de la liste.` : `${cap(m[1])} n'est pas sur la liste.`), true;
+  }
+  if (/\b(vide|efface|supprime)\b.*\b(liste|courses)\b/.test(n)) { D.courses = []; saveData(); return say('Liste de courses vidée.'), true; }
+  if (/\b(liste de courses|liste des courses|ma liste|les courses)\b/.test(n)) {
+    if (!D.courses.length) return say('Ta liste de courses est vide.'), true;
+    addLog('atlas', '🛒 ' + D.courses.join(', '));
+    return say(`Sur ta liste : ${listFr(D.courses)}.`, false), true;
+  }
+
+  // Calculs
+  if (/\b(combien (font|fait|ca fait)|calcule|racine|au carre|pour ?cent de)\b|\d\s*%|\d\s*(plus|moins|fois|divise par|x|\+|\*|\/)\s*\d/.test(n)) {
+    const r = calc(frNumbers(noAcc(raw.toLowerCase().replace(/(\p{L})-(?=\p{L})/gu, '$1 ')))); if (r) return say(r), true;
+  }
+
+  // Hasard
+  if (/\bpile ou face\b/.test(n)) return say(pickOne(['Pile !', 'Face !'])), true;
+  if (/\b(lance|jette)\s+(un de|1 de|les des|(\d+|deux|trois|quatre|cinq) des)\b/.test(n)) {
+    const k = (m = n.match(/(\d+|deux|trois|quatre|cinq) des/)) && +m[1] !== 1 ? (NUM[m[1]] || +m[1]) : 1;
+    const r = Array.from({ length: Math.min(k, 10) }, () => 1 + Math.floor(Math.random() * 6));
+    return say(r.length > 1 ? `${listFr(r.map(String))}, total ${r.reduce((a, b) => a + b, 0)}.` : `${r[0]} !`), true;
+  }
+  if ((m = n.match(/nombre (?:au hasard|aleatoire)?\s*(?:entre )?(\d+) et (\d+)/))) {
+    const a = +m[1], b = +m[2], lo = Math.min(a, b), hi = Math.max(a, b);
+    return say(`${lo + Math.floor(Math.random() * (hi - lo + 1))}.`), true;
+  }
+
+  // Compte à rebours vers une date
+  if (/\bcombien de (jours|temps)\b.*\b(noel|nouvel an|jour de l'an)\b/.test(n)) {
+    const now = new Date(); let d;
+    if (/noel/.test(n)) { d = new Date(now.getFullYear(), 11, 25); if (d < now) d.setFullYear(d.getFullYear() + 1); }
+    else d = new Date(now.getFullYear() + 1, 0, 1);
+    const days = Math.ceil((d - now) / 86400000);
+    return say(`Encore ${days} jour${days > 1 ? 's' : ''} avant ${/noel/.test(n) ? 'Noël' : 'le nouvel an'}.`), true;
+  }
+
+  // Batterie
+  if (/\bbatterie\b/.test(n)) {
+    if (!navigator.getBattery) return say('Ce navigateur ne me donne pas le niveau de batterie.'), true;
+    const b = await navigator.getBattery();
+    return say(`Batterie à ${Math.round(b.level * 100)} pour cent${b.charging ? ', en charge' : ''}.`), true;
+  }
+
+  // Lampe torche
+  if (/\b(allume|active)\b.*\b(lampe|torche|flash)\b/.test(n)) return torch(true), true;
+  if (/\b(eteins|coupe|desactive)\b.*\b(lampe|torche|flash)\b/.test(n)) return torch(false), true;
+
+  // YouTube / Spotify
+  if ((m = raw.normalize('NFC').replace(/[?!.]/g, '').trim().match(/^(?:mets|met|joue|lance|cherche)\s+(.+?)\s+sur\s+(youtube|spotify|deezer)$/i))) {
+    const q = m[1], site = noAcc(m[2].toLowerCase());
+    if (site === 'spotify' && spOn()) return spPlay(q), true;
+    const url = site === 'youtube' ? 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q)
+      : site === 'spotify' ? 'https://open.spotify.com/search/' + encodeURIComponent(q) : 'https://www.deezer.com/search/' + encodeURIComponent(q);
+    say(`Je lance ${q} sur ${cap(site)}.`); return link(url, `${q} sur ${cap(site)}`), true;
+  }
+
+  // Wikipédia
+  if ((m = low.match(/^(?:wikipedia|wikipédia|cherche sur wikipedia|cherche sur wikipédia)\s+(.+)/)) || (!hasAI() && (m = low.match(/^(?:qui est|qui était|qui etait|c'est quoi|qu'est ce que c'est|qu'est ce qu'un|qu'est ce qu'une)\s+(.+)/)))) {
+    return wiki(m[1].replace(/^(le |la |les |l'|un |une )/, '')), true;
+  }
+
+  // Briefing
+  if (/\b(briefing|programme du jour|resume de la journee|fais moi le point|point du jour)\b/.test(n)) {
+    setMode('think');
+    const d = new Date(), h = d.getHours();
+    const parts = [`${h < 18 ? 'Bonjour' : 'Bonsoir'}, ${S.user}. Nous sommes le ${d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}, il est ${hm(d)}.`];
+    parts.push(await getWeather());
+    const today = D.reminders.filter(r => new Date(r.t).toDateString() === d.toDateString());
+    parts.push(today.length ? `Aujourd'hui, tu as ${today.length} rappel${today.length > 1 ? 's' : ''} : ${today.map(r => `${r.text} à ${hm(r.t)}`).join(', ')}.` : 'Aucun rappel aujourd\'hui.');
+    if (D.courses.length) parts.push(`Ta liste de courses contient ${D.courses.length} article${D.courses.length > 1 ? 's' : ''}.`);
+    return say(parts.join(' ')), true;
+  }
+
+  // Météo de demain
+  if (/\b(meteo|temps|pleuvoir)\b.*\bdemain\b|\bdemain\b.*\b(meteo|quel temps|pleuvoir)\b/.test(n)) return weather(true), true;
+
+  // Mode fête
+  if (/\b(mode|protocole) (fete|soiree|party)\b|\bc'est la fete\b/.test(n)) {
+    partyUntil = performance.now() + 30000;
+    await say(`Protocole fête activé, ${S.user} !`);
+    if (!musicBusy()) await musicShuffle();
+    return true;
+  }
+
+  // Pense-bête sur l'assistant
+  if (/\b(quel age|ton age)\b/.test(n)) return say('Je suis né aujourd\'hui, ou presque. Mais j\'apprends vite.'), true;
+  return false;
+}
+
+
+/* ---------- Compréhension : nombres en lettres, mots de politesse, suggestions ---------- */
+const UNITS = { zero: 0, 'zéro': 0, un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12, treize: 13, quatorze: 14, quinze: 15, seize: 16 };
+const TENS = { vingt: 20, trente: 30, quarante: 40, cinquante: 50, soixante: 60 };
+const NUM_CTX = /^(heures?|h|minutes?|min|mn|secondes?|sec|s|jours?|fois|plus|moins|sur|divise|et|pour|des|de|dés)$/;
+function parseNumAt(w, i) {
+  let v = 0, j = i, got = false;
+  if (UNITS[w[j]] > 1 && /^cents?$/.test(w[j + 1])) { v = UNITS[w[j]] * 100; j += 2; got = true; }
+  else if (w[j] === 'cent' && w[j - 1] !== 'pour') { v = 100; j++; got = true; }
+  let t = 0;
+  if (w[j] === 'quatre' && /^vingts?$/.test(w[j + 1])) { t = 80; j += 2; }
+  else if (TENS[w[j]]) { t = TENS[w[j]]; j++; }
+  if (t) {
+    got = true;
+    if (w[j] === 'et' && /^(un|une|onze)$/.test(w[j + 1])) { t += w[j + 1] === 'onze' ? 11 : 1; j += 2; }
+    else if ((t === 60 || t === 80) && w[j] === 'dix' && /^(sept|huit|neuf)$/.test(w[j + 1])) { t += 10 + UNITS[w[j + 1]]; j += 2; }
+    else if ((t === 60 || t === 80) && UNITS[w[j]] >= 10) { t += UNITS[w[j]]; j++; }
+    else if (UNITS[w[j]] > 0 && UNITS[w[j]] < 10) { t += UNITS[w[j]]; j++; }
+    v += t;
+  } else if (w[j] === 'dix' && /^(sept|huit|neuf)$/.test(w[j + 1])) { v += 10 + UNITS[w[j + 1]]; j += 2; got = true; }
+  else if (UNITS[w[j]] != null && w[j - 1] !== 'pour') {
+    // « un », « une », « neuf »… seuls ne sont des nombres que devant une unité ou un calcul
+    if (got || j - i > 0 || /^(un|une|neuf)$/.test(w[j]) === false || NUM_CTX.test(w[j + 1] || '')) { v += UNITS[w[j]]; j++; got = true; }
+  }
+  return got ? [v, j] : null;
+}
+function frNumbers(str) {
+  const w = str.split(' '), out = [];
+  for (let i = 0; i < w.length;) { const r = parseNumAt(w, i); if (r) { out.push(String(r[0])); i = r[1]; } else out.push(w[i++]); }
+  return out.join(' ');
+}
+function stripFillers(t) {
+  const name = clean(S.name);
+  let prev;
+  do {
+    prev = t;
+    t = t.replace(/^(euh+|heu+|bon|alors|ok|okay|hey|eh|oh|dis|dis moi|s'il te pla[iî]t|stp|est ce que tu peux|est ce que tu pourrais|tu peux|tu pourrais|peux tu|pourrais tu|j'aimerais que tu|je voudrais que tu|je veux que tu|il faut que tu|merci de|vas y|allez)[\s,]+/, '').trim();
+    if (name && t.startsWith(name + ' ')) t = t.slice(name.length + 1).trim();
+  } while (t !== prev);
+  return t.replace(/[\s,]+(s'il te pla[iî]t|stp|merci)$/, '').trim() || prev;
+}
+const HINTS = [[/heure|horloge/, '« Quelle heure est-il ? »'], [/minut|timer|compte/, '« Minuteur de 5 minutes »'], [/rappel|reveil|alarme|reveille/, '« Rappelle-moi d’appeler maman à 18h »'],
+  [/course|liste|acheter/, '« Ajoute du pain à la liste »'], [/note|ecri/, '« Note que… »'], [/meteo|pluie|froid|chaud|soleil|temps/, '« Météo »'],
+  [/camera|video|photo|cle|perdu|trouve/, '« Où sont mes clés ? »'], [/musique|son|chanson|youtube|spotify|ecouter/, '« Mets de la musique »'],
+  [/calcul|combien|plus|moins|fois/, '« Combien font 12 fois 7 »'], [/regl|parametre|option/, '« Ouvre les réglages »'], [/voix|parle/, '« Change de voix »']];
+function noAIHint(text) {
+  const n = noAcc(clean(text)), h = HINTS.find(([re]) => re.test(n));
+  return h ? `Je n'ai pas bien compris, ${S.user}. Tu voulais peut-être dire : ${h[1]} ?`
+    : `Je n'ai pas compris, ${S.user}. Dis « aide » pour voir mes commandes, ou ajoute une clé Gemini gratuite dans les réglages pour que je comprenne tout.`;
+}
+
+/* ---------- Tout faire à la voix : fenêtres, mémoire, réglages ---------- */
+let pendingConfirm = null;
+function refreshSettingsForm() { if (!$('#settings').classList.contains('hidden')) fillSettings(); }
+function setAndSay(fn, msg) { fn(); saveSettings(); updateStatus(); refreshSettingsForm(); return say(msg), true; }
+async function uiCommands(raw, low, n) {
+  const viewerOpen = !$('#viewer').classList.contains('hidden'), setOpen = !$('#settings').classList.contains('hidden') || !$('#music').classList.contains('hidden');
+  let m;
+  if (pendingConfirm) {
+    const f = pendingConfirm; pendingConfirm = null;
+    if (/^(oui|ouais|vas y|confirme|je confirme|d'accord|ok|exactement|c'est ca)\b/.test(n)) return f(), true;
+    if (/^(non|annule|laisse tomber|surtout pas|nan)\b/.test(n)) return say('Annulé.'), true;
+  }
+  if (/^(stop|pause)$/.test(n) && !speaking && musicBusy()) return musicCtl('pause'), true;
+  if (/^(chut|tais toi|silence|stop|arrete de parler|ca suffit)$/.test(n)) return stopSpeaking(), true;
+  if ((viewerOpen || setOpen) && /\b(ferme|quitte|cache|retour|sors|enleve)\b/.test(n) && !/camera|youtube|lampe/.test(n) || /^(ferme|retour|ferme ca|ferme tout)$/.test(n)) {
+    ['viewer', 'settings', 'music'].forEach(id => $('#' + id).classList.add('hidden')); if (vPlayTimer) togglePlayback();
+    return say('C\'est fermé.'), true;
+  }
+  if (/\b(ouvre|affiche|montre|va dans|va sur)\b.*\b(reglages|parametres|options|configuration)\b|^(reglages|parametres)$/.test(n)) {
+    fillSettings(); $('#settings').classList.remove('hidden'); return say('Voici les réglages.'), true;
+  }
+  if (/\b(plein ecran)\b/.test(n)) {
+    try { if (/quitte|sors|enleve|desactive/.test(n)) await document.exitFullscreen(); else await document.documentElement.requestFullscreen(); return say('C\'est fait.'), true; }
+    catch { return say('Le navigateur refuse le plein écran sans appui sur l\'écran.'), true; }
+  }
+
+  // Navigation dans la mémoire caméra
+  if (viewerOpen && frames.length) {
+    if ((m = n.match(/\b(recule|reviens|retourne|avance|va)\b.*?(\d+)\s*(minutes?|min|mn|heures?|h|secondes?|sec)\b/))) {
+      const sec = parseDuration(m[2] + ' ' + m[3]), sign = /avance/.test(m[1]) ? 1 : -1;
+      showFrame(nearestIndex(frames[vIdx].t + sign * sec * 1000)); return say(`${hm(frames[vIdx].t)}.`), true;
+    }
+    if ((m = n.match(/\b(?:va|vas|montre|reviens|retourne)\b.*?\b(?:a|vers)\s+(\d{1,2})\s*(?:h|heures?|:)\s*(\d{1,2})?/))) {
+      const t = parseWhen(`${m[1]}h${m[2] || ''}`); if (t) { showFrame(nearestIndex(t)); return say(`Voici ${hm(frames[vIdx].t)}.`), true; }
+    }
+    if (/\b(suivante?|d'apres|image d'apres)\b|^avance$/.test(n)) return showFrame(vIdx + 1), true;
+    if (/\b(precedente?|d'avant|image d'avant)\b|^recule$/.test(n)) return showFrame(vIdx - 1), true;
+    if (/^(lecture|play|lance|joue|reprends|lis la video|lance la video)\b/.test(n)) { if (!vPlayTimer) togglePlayback(); return true; }
+    if (/^(pause|arrete|stop la video)\b/.test(n)) { if (vPlayTimer) togglePlayback(); return true; }
+    if (/\b(derniere|plus recente|en direct)\b/.test(n)) return showFrame(frames.length - 1), true;
+    if (/\b(premiere|plus ancienne|tout debut)\b/.test(n)) return showFrame(0), true;
+  }
+
+  // Réglages à la voix
+  if ((m = low.match(/^(?:appelle moi|tu m'appelles|tu peux m'appeler|mon nom c'est|je m'appelle)\s+(.+)/))) {
+    const name = cap(m[1].replace(/^(de |par )/, '').trim()); return setAndSay(() => { S.user = name; }, `Entendu, ${name}.`);
+  }
+  if ((m = low.match(/^(?:change ton nom en|tu t'appelles maintenant|ton nom est|ton nouveau nom est|je vais t'appeler|je t'appelle|renomme toi( en)?)\s+(.+)/))) {
+    const name = cap(m[m.length - 1].trim().split(' ')[0]);
+    return setAndSay(() => { S.name = name; document.title = name; }, `Très bien, je m'appelle désormais ${name}. Dis « ${name} » pour me réveiller.`);
+  }
+  if (/\bvoix\b.*\b(homme|masculine|grave|garcon|mec)\b|\b(homme|masculine)\b.*\bvoix\b/.test(n)) return setVoiceGender('m'), true;
+  if (/\bvoix\b.*\b(femme|feminine|fille|meuf)\b|\b(femme|feminine)\b.*\bvoix\b/.test(n)) return setVoiceGender('f'), true;
+  if (/\b(change|autre|prochaine|nouvelle|suivante)\b.*\bvoix\b|\bvoix suivante\b|\bchange de voix\b/.test(n)) return cycleVoice(), true;
+  if (/\b(economise|economiser|economie|economies)\b.*\bvoix\b|\bmode economie\b|\bvoix realiste (tout le temps|toujours|partout)\b/.test(n)) {
+    const eco = !/\b(desactive|arrete|plus d|tout le temps|toujours|partout)\b/.test(n);
+    return setAndSay(() => { S.realEco = eco; }, eco ? 'Mode économie : je garde la voix réaliste pour mes vraies réponses, et les petites phrases déjà enregistrées.' : 'J\'utilise la voix réaliste tout le temps.');
+  }
+  if (/\b(reconnaissance|micro|ecoute)\b.*\bgemini\b/.test(n)) {
+    if (!S.geminiKey) return say('Il me faut d\'abord ta clé Gemini dans les réglages.'), true;
+    return setAndSay(() => { S.stt = 'gemini'; }, 'D\'accord, Gemini écoute ta voix maintenant. Appuie sur le micro pour parler.');
+  }
+  if (/\b(reconnaissance|micro|ecoute)\b.*\b(du )?navigateur\b/.test(n)) return setAndSay(() => { S.stt = 'browser'; }, 'Je repasse sur la reconnaissance du navigateur.');
+  if (/\bmode conversation\b/.test(n)) {
+    const on = !/\b(desactive|coupe|enleve|arrete|eteins|sans)\b/.test(n);
+    return setAndSay(() => { S.followUp = on; }, on ? 'Mode conversation activé : je réécoute après chaque réponse.' : 'Mode conversation désactivé.');
+  }
+  if (/\b(laisse moi|plus de) (plus de )?temps\b|\btu me coupes\b|\bcoupe pas\b/.test(n)) return setAndSay(() => { S.silence = Math.min(4, +(S.silence + 0.6).toFixed(1)); }, `D'accord, je t'attends plus longtemps avant de couper : ${S.silence + 0.6 > 4 ? 4 : +(S.silence + 0.6).toFixed(1)} secondes.`);
+  if (/\b(limite|quota|combien)\b.*\bvoix\b/.test(n)) {
+    const left = Date.now() < ttsCooldown;
+    return say(`J'ai prononcé ${ttsCount()} phrases avec la voix réaliste aujourd'hui. ` + (left ? `La limite gratuite de Google est atteinte : elle revient vers ${new Date(ttsCooldown).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}.` : 'La limite n\'est pas atteinte.')), true;
+  }
+  if (/\bvoix realiste\b/.test(n)) {
+    const on = !/\b(desactive|coupe|enleve|arrete|eteins|plus de)\b/.test(n);
+    if (on && !S.geminiKey) return say('Pour la voix réaliste, ajoute d\'abord ta clé Gemini dans les réglages.'), true;
+    return setAndSay(() => { S.realVoice = on; }, on ? 'Voix réaliste activée.' : 'Voix réaliste désactivée.');
+  }
+  if (/\beffet\b/.test(n) && !/\ben effet\b/.test(n)) {
+    const on = !/\b(desactive|coupe|enleve|arrete|sans)\b/.test(n);
+    return setAndSay(() => { S.fx = on; }, on ? 'Effet activé.' : 'Effet désactivé.');
+  }
+  if (/\b(monte|augmente|baisse|diminue)\b.*\b(son|volume)\b/.test(n) && !/\b(parle|ta voix|tu parles)\b/.test(n) && musicBusy()) return musicCtl(/monte|augmente/.test(n) ? 'up' : 'down'), true;
+  if (/\b(parle plus fort|monte le (son|volume)|plus fort|augmente le volume)\b/.test(n)) return setAndSay(() => { S.vol = Math.min(1, (S.vol ?? 1) + 0.2); }, 'D\'accord, je parle plus fort.');
+  if (/\b(parle moins fort|baisse le (son|volume)|moins fort|diminue le volume)\b/.test(n)) return setAndSay(() => { S.vol = Math.max(0.2, (S.vol ?? 1) - 0.2); }, 'D\'accord, je parle moins fort.');
+  if (/\b(clap|claquement|applaudissement|tape dans les mains)\b/.test(n) && /\b(active|desactive|allume|coupe|enleve|arrete|remets)\b/.test(n)) {
+    const on = !/\b(desactive|coupe|enleve|arrete)\b/.test(n);
+    if (on && !micReady) initMic().catch(() => {});
+    return setAndSay(() => { S.clap = on; }, on ? 'Réveil par clap activé.' : 'Réveil par clap désactivé.');
+  }
+  if (/\b(plus|moins) sensible\b/.test(n)) {
+    const up = /plus sensible/.test(n);
+    return setAndSay(() => { S.clapSens = Math.max(0, Math.min(1, S.clapSens + (up ? 0.15 : -0.15))); }, up ? 'Je serai plus sensible aux claps.' : 'Je serai moins sensible aux claps.');
+  }
+  if (/\becoute?r? en (continu|permanence)\b|\bmains libres\b/.test(n)) {
+    if (!SR) return say('Ce navigateur ne gère pas l\'écoute vocale.'), true;
+    const on = !/\b(desactive|arrete|coupe|stop|plus)\b/.test(n);
+    if (on && !S.handsFree) startContinuous(); else if (!on && S.handsFree) stopContinuous();
+    return setAndSay(() => { S.handsFree = on; }, on ? `Écoute continue activée. Dis « ${S.name} » pour m'appeler.` : 'Écoute continue désactivée. Appuie sur le micro pour me parler.');
+  }
+  if (/\bcamera (arriere|de derriere|du dos)\b/.test(n) || /\bcamera (avant|de devant|selfie|frontale)\b/.test(n)) {
+    const f = /arriere|derriere|dos/.test(n) ? 'environment' : 'user';
+    S.facing = f; saveSettings(); refreshSettingsForm();
+    if (camStream) { stopCam(); await startCam(); }
+    return say(f === 'environment' ? 'Caméra arrière sélectionnée.' : 'Caméra avant sélectionnée.'), true;
+  }
+  if ((m = n.match(/\b(?:une )?photo toutes les (\d+) secondes\b/))) {
+    S.interval = Math.max(1, +m[1]); saveSettings(); refreshSettingsForm(); if (camStream) { stopCam(); await startCam(); }
+    return say(`Une photo toutes les ${S.interval} secondes.`), true;
+  }
+  if ((m = n.match(/\bgarde\b.*?(\d+)\s*(heures?|jours?)\b/))) {
+    S.hours = +m[1] * (/jour/.test(m[2]) ? 24 : 1); saveSettings(); refreshSettingsForm(); prune();
+    return say(`Je garderai mes souvenirs ${m[1]} ${m[2]}.`), true;
+  }
+  if (/\b(efface|vide|supprime)\b.*\b(memoire|souvenirs)\b/.test(n)) {
+    pendingConfirm = async () => { await dbClear(); frames = []; updateStatus(); say('Mémoire caméra effacée.'); };
+    return say('Tu veux vraiment effacer tous mes souvenirs de la caméra ? Dis oui ou non.'), true;
+  }
+  return false;
+}
+function setVoiceGender(g) {
+  if (S.realVoice && S.geminiKey) {
+    S.gVoice = g === 'm' ? 'Charon' : 'Kore';
+  } else {
+    const re = g === 'm' ? MALE : FEMALE, v = voices.filter(v => re.test(v.name)).sort((a, b) => voiceScore(b) - voiceScore(a))[0];
+    if (!v) { say(g === 'm' ? 'Je n\'ai pas trouvé de voix d\'homme sur cet appareil.' : 'Je n\'ai pas trouvé de voix de femme sur cet appareil.'); return; }
+    S.voice = v.name;
+  }
+  saveSettings(); refreshSettingsForm(); say('Voici ma nouvelle voix. Elle te plaît ?');
+}
+function cycleVoice() {
+  if (S.realVoice && S.geminiKey) {
+    const i = GVOICES.findIndex(([v]) => v === S.gVoice); S.gVoice = GVOICES[(i + 1) % GVOICES.length][0];
+    saveSettings(); refreshSettingsForm(); return say(`Voici la voix ${S.gVoice}. Elle te plaît ?`);
+  }
+  if (!voices.length) return say('Il n\'y a qu\'une seule voix sur cet appareil.');
+  const i = voices.findIndex(v => v.name === (pickVoice() || {}).name); S.voice = voices[(i + 1) % voices.length].name;
+  saveSettings(); refreshSettingsForm(); say('Voici une autre voix. Elle te plaît ?');
+}
+
+/* ---------- Commandes ---------- */
+const pickOne = a => a[Math.floor(Math.random() * a.length)];
+const JOKES = [
+  'Pourquoi les plongeurs plongent-ils toujours en arrière ? Parce que sinon ils tombent dans le bateau.',
+  'Que dit une imprimante dans l\'eau ? J\'ai papier.',
+  'Quel est le comble pour un électricien ? De ne pas être au courant.',
+  'Pourquoi les poissons détestent l\'ordinateur ? À cause du net.',
+  'Que fait une fraise sur un cheval ? Tagada, tagada.',
+  'Quel est le sport le plus fruité ? La boxe : on s\'y prend des pêches et on tombe dans les pommes.'
+];
+function link(url, label) { addLog('atlas', `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(label)} ↗</a>`, true); const w = window.open(url, '_blank'); return !!w; }
+function parseWhen(n) {
+  let m = n.match(/il y a (\d+|une?|deux|trois|quatre|cinq|dix|quinze|vingt|trente) (minutes?|heures?)/);
+  if (m) { const v = NUM[m[1]] ?? +m[1]; return Date.now() - v * (m[2][0] === 'h' ? 3600e3 : 60e3); }
+  m = n.match(/(\d{1,2})\s*(?:h|heures?|:)\s*(\d{1,2})?/);
+  if (m) { const d = new Date(); d.setHours(+m[1], +(m[2] || 0), 0, 0); if (d > new Date()) d.setDate(d.getDate() - 1); return d.getTime(); }
+  if (/ce matin/.test(n)) { const d = new Date(); d.setHours(9, 0, 0, 0); return d.getTime(); }
+  return null;
+}
+function helpText() {
+  return `Je sais faire beaucoup de choses : l'heure, la météo, les minuteurs, le chrono, les rappels et le réveil, les notes, la liste de courses, les calculs, la caméra et la recherche d'objets, la musique, YouTube, Wikipédia, les blagues, pile ou face, et le mode fête. La liste complète est affichée à l'écran.`;
+}
+const HELP_HTML = `<b>Commandes</b><br>
+⏰ « Quelle heure ? » · « Minuteur de 10 minutes » · « Annule le minuteur » · « Lance le chrono » / « Arrête le chrono »<br>
+🔔 « Rappelle-moi d'appeler maman à 18h » · « Rappelle-moi dans 20 minutes de sortir le gâteau » · « Réveille-moi à 7h30 » · « Mes rappels »<br>
+📝 « Note que le code du wifi est… » · « Lis mes notes » · « Ajoute du lait et des œufs à la liste » · « Ma liste de courses » · « Enlève le lait de la liste »<br>
+🌦 « Météo » · « Météo demain » · « Briefing » (le point de la journée)<br>
+🧮 « Combien font 12 fois 7 » · « 15 pour cent de 80 » · « Racine de 144 » · « Pile ou face » · « Lance deux dés » · « Nombre entre 1 et 100 »<br>
+📷 « Active la caméra » · « Où sont mes clés ? » · « Montre-moi ce qui s'est passé à 15h » · « Qu'est-ce que tu vois ? »<br>
+🎵 « Mets de la musique » · « Joue Ninho » · « C'est quoi cette musique ? » · « Pause » · « Reprends » · « Suivant » · « Précédent » · « Monte la musique » · « Mets Aya Nakamura sur Spotify » · « Ouvre ma musique » · « Connecte Spotify » · « Mode fête »<br>
+🗂 « Mes projets » · « Ouvre WikiRésumé » · « Ouvre le créateur de sonneries » · « Ouvre la bibliothèque des poètes »<br>
+📱 « Ouvre Roblox » · « Lance Snapchat » · « Ouvre WhatsApp » · « Ouvre l'appli Duolingo » (jeux, réseaux, musique, vidéo…)<br>
+🔎 « Cherche recette de crêpes » · « Wikipédia tour Eiffel »<br>
+🔦 « Allume la lampe » (Android) · « Batterie » · « Combien de jours avant Noël »<br>
+🎤 « Micro Gemini » (comprend mieux) · « Mode conversation » · « Laisse-moi plus de temps » · « Économise la voix » · « Combien de voix il reste ? »<br>
+🗣 « Répète » · « Chut » · « Parle plus vite / plus lentement / plus fort » · « Dors »<br>
+🎙 « Change de voix » · « Voix d'homme / de femme » · « Désactive l'effet » · « Appelle-moi Boss » · « Change ton nom en Jarvis »<br>
+🖥 « Ouvre les réglages » · « Ferme » · Dans la mémoire : « Recule de 10 minutes », « Va à 15h », « Lecture », « Pause », « Image suivante »<br>
+⚙ « Active / désactive le clap » · « Plus sensible » · « Écoute en continu » · « Caméra arrière » · « Une photo toutes les 3 secondes » · « Efface la mémoire »<br>
+🤖 Avec la clé IA : pose n'importe quelle question.`;
+
+async function command(raw, fromAI) {
+  lastActivity = Date.now();
+  const low0 = stripFillers(clean(raw)), n0 = noAcc(low0);   // texte tel quel (pour extraire un objet)
+  const low = frNumbers(low0), n = frNumbers(n0);            // nombres en lettres -> chiffres
+  let m;
+
+  if (await uiCommands(raw, low, n)) return;
+  if (await musicCommands(raw, low, n, low0)) return;
+  if (/^(dors|veille|mets toi en veille|au revoir|bonne nuit|c'est tout|repose toi|a plus|a plus tard)\b/.test(n)) return goSleep();
+  if (/\b(aide|que sais tu faire|qu'est ce que tu sais faire|tes commandes)\b/.test(n)) { addLog('atlas', HELP_HTML, true); return say(helpText(), false); }
+  if (await extraCommands(raw, low, n)) return;
+  if (/\b(quelle heure|l'heure)\b/.test(n)) { const d = new Date(), h = d.getHours(), mi = d.getMinutes(); const hs = h === 0 ? 'minuit' : h === 12 ? 'midi' : `${h} heure${h > 1 ? 's' : ''}`; return say(`Il est ${hs}${mi ? ' ' + mi : ''}.`); }
+  if (/\b(quel jour|la date|on est le combien|on est quel)\b/.test(n)) return say(`Nous sommes le ${new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}.`);
+  if (/\b(minuteur|timer|compte a rebours)\b/.test(n)) {
+    const s = parseDuration(n); return s ? startTimer(s) : say('Pour combien de temps ? Dis par exemple : minuteur de 5 minutes.');
+  }
+  if (/\b(meteo|quel temps|il fait combien|temperature dehors|va t il pleuvoir|il va pleuvoir)\b/.test(n)) return weather();
+
+  if (/\b(active|allume|demarre|lance|ouvre)\b.*\b(camera|surveillance|observation|yeux)\b/.test(n)) {
+    if (await startCam()) say(`Caméra activée. Je garde en mémoire ce qui se passe pendant ${S.hours} heures.`); return;
+  }
+  if (/\b(coupe|eteins|arrete|desactive|ferme)\b.*\b(camera|surveillance|observation)\b/.test(n)) { stopCam(); return say('Caméra coupée.'); }
+
+  if ((m = n0.match(/(?:ou (?:est|sont|etait|etaient|etais|etai|se trouve|se trouvent|se trouvait|ai je (?:mis|pose|laisse|range)|j'ai (?:mis|pose|laisse|range)|j'avais (?:mis|pose|laisse|range))|t'as vu|tu te souviens ou (?:j'ai (?:mis|pose|laisse|range)|est|sont)?|retrouve(?: moi)?|j'ai perdu|tu as vu)\s+(.+)/))) {
+    const start = n0.indexOf(m[1]);
+    let obj = low0.slice(start, start + m[1].length)
+      .replace(/\b(la derniere fois|la dernière fois|en dernier|aujourd'hui|tout a l'heure|tout à l'heure|s'il te plait|s'il te plaît|stp)\b.*$/, '').trim();
+    if (obj) return findObject(obj);
+  }
+  if (/\b(montre|affiche|ouvre|rejoue)\b.*\b(memoire|souvenirs?|camera|enregistrements?|passe)\b|qu'est ce qui s'est passe/.test(n)) {
+    if (!frames.length) return say('Je n\'ai encore aucun souvenir. Active la caméra d\'abord.');
+    const t = parseWhen(n);
+    const i = t ? nearestIndex(t) : frames.length - 1;
+    openViewer(i);
+    return say(t ? `Voici ce que j'ai vu vers ${hm(frames[i].t)}.` : 'Voici ma mémoire caméra.');
+  }
+  if (/\b(qu'est ce que tu vois|que vois tu|tu vois quoi|regarde|decris ce que)\b/.test(n)) {
+    if (!camStream) { if (!(await startCam())) return; await new Promise(r => setTimeout(r, 1200)); }
+    if (!hasAI()) return say('La caméra est allumée, mais il me faut une clé d\'IA pour comprendre les images. Ajoute-la dans les réglages.');
+    return aiChat(raw, true);
+  }
+
+  if (await appCommand(n)) return;
+  if (await musicPlayCommand(raw, low0)) return;
+  if (/\b(musique|chanson|playlist|du son)\b/.test(n) && /\b(mets|lance|joue|ouvre|envoie|met)\b/.test(n)) return musicShuffle();
+  if (/\bouvre\s+google\b/.test(n)) { say('J\'ouvre Google.'); return link('https://www.google.com', 'Google'); }
+  let q = null;
+  if ((m = low.match(/^(?:cherche|recherche|google)\s+(?:sur (?:internet|google)\s+)?(.+)/))) q = m[1];
+  else if (!hasAI() && /^(qui est|c'est quoi|qu'est-ce que|qu'est ce que)\s/.test(low)) q = low;
+  if (q) { say(`Je cherche ${q}.`); return link('https://www.google.com/search?q=' + encodeURIComponent(q), 'Résultats pour « ' + q + ' »'); }
+  if (/\b(blague|fais moi rire|un truc drole)\b/.test(n)) return say(pickOne(JOKES));
+  if (/^(merci|super|parfait|genial|nickel)\b/.test(n)) return say(pickOne([`Avec plaisir, ${S.user}.`, 'Toujours à votre service.', 'Je vous en prie.']));
+  if (/^(bonjour|salut|hello|coucou|yo|wesh|bonsoir|hey)\b/.test(n) && n.split(' ').length <= 3) {
+    const h = new Date().getHours();
+    return say(`${h < 18 ? 'Bonjour' : 'Bonsoir'}, ${S.user}. Il est ${h} heures ${pad(new Date().getMinutes())}. Que puis-je faire pour vous ?`);
+  }
+  if (/\b(comment tu t'appelles|qui es tu|t'es qui)\b/.test(n)) return say(`Je suis ${S.name}, votre assistant personnel.`);
+  if (/\b(ca va|comment vas tu|tu vas bien)\b/.test(n) && !hasAI()) return say(`Tous mes systèmes sont opérationnels, ${S.user}. Et vous ?`);
+
+  if (fromAI) return say(`Je n'ai pas réussi à faire ça, ${S.user}.`);
+  return aiChat(raw, false);
+}
+
+/* ---------- Boutons ---------- */
+$('#micBtn').onclick = pushToTalk;
+$('#camBtn').onclick = async () => { if (camStream) { stopCam(); say('Caméra coupée.'); } else if (await startCam()) say('Caméra activée. Je garde en mémoire ce qui se passe.'); };
+$('#memBtn').onclick = () => openViewer(frames.length - 1, frames.length ? 'Fais glisser la barre pour remonter le temps.' : '');
+$('#txt').addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  const v = e.target.value.trim(); if (!v) return;
+  e.target.value = ''; awake = true; addLog('me', v); command(v);
+});
+
+/* ---------- Réglages ---------- */
+function fillSettings() {
+  $('#oName').value = S.name; $('#oUser').value = S.user; $('#oVoice').value = S.voice;
+  $('#oClap').checked = S.clap; $('#oClapSens').value = S.clapSens; $('#oHands').checked = S.handsFree;
+  $('#oFacing').value = S.facing; $('#oInterval').value = S.interval; $('#oHours').value = S.hours;
+  $('#oCamAuto').checked = S.camAuto; $('#oKey').value = S.apiKey; $('#oGKey').value = S.geminiKey;
+  $('#oReal').checked = S.realVoice; $('#oGVoice').value = S.gVoice; $('#oFx').checked = S.fx; $('#oVol').value = S.vol ?? 1;
+  $('#oAIResult').textContent = '';
+  $('#oEco').checked = !!S.realEco; $('#oStt').value = S.stt || 'browser'; $('#oSilence').value = S.silence; $('#oSilV').textContent = S.silence + ' s'; $('#oFollow').checked = !!S.followUp;
+  $('#oTtsInfo').textContent = `Voix réaliste aujourd'hui : ${ttsCount()} phrase(s)` + (Date.now() < ttsCooldown ? ` — limite gratuite atteinte, elle revient vers ${new Date(ttsCooldown).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}.` : '.');
+  $('#oMicResult').textContent = '';
+  $('#oSpClient').value = S.spClient || '';
+  $('#oProjects').innerHTML = PROJECTS.map(p => `<a href="${esc(p[2])}" target="_blank" rel="noopener" style="color:#fff">${esc(p[1])} ↗</a> <small style="color:var(--dim)">— ${esc(p[3])} · dis « ouvre ${esc(p[1])} »</small>`).join('<br>'); $('#spRedir').textContent = spRedirect();
+  $('#oSpState').textContent = spOn() ? '✅ Spotify connecté' : S.spClient ? 'Spotify pas encore connecté' : '';
+}
+function readKeys() {
+  let g = $('#oGKey').value.trim(), c = $('#oKey').value.trim();
+  if (/^sk-ant-/.test(g) && !c) { c = g; g = ''; }          // collée dans la mauvaise case
+  if (c && !/^sk-ant-/.test(c) && !g) { g = c; c = ''; }
+  return { g, c };
+}
+function readVoiceForm() { S.voice = $('#oVoice').value; S.gVoice = $('#oGVoice').value; S.realVoice = $('#oReal').checked; S.fx = $('#oFx').checked; S.vol = +$('#oVol').value; }
+$('#oTestAI').onclick = async () => {
+  const { g, c } = readKeys(), old = [S.geminiKey, S.apiKey];
+  S.geminiKey = g; S.apiKey = c;
+  const box = $('#oAIResult');
+  if (!g && !c) { box.textContent = 'Colle d\'abord une clé.'; S.geminiKey = old[0]; S.apiKey = old[1]; return; }
+  box.textContent = 'Test en cours…';
+  try {
+    const r = await ai([{ role: 'user', parts: [{ text: 'Réponds seulement : « Connexion établie. »' }] }], 'Tu es un test de connexion.', 100);
+    let msg = `✅ IA OK (${g ? 'Gemini ' + ((JSON.parse(localStorage.getItem('atlas-gmodels2') || '{}').okText) || '') : 'Claude'}) : ${r}`;
+    if (g) { try { await geminiTTS('Connexion établie.'); msg += ' — ✅ voix réaliste OK'; } catch (e) { msg += ` — ⚠️ voix réaliste indisponible : ${e.message}${e.detail ? ' [' + e.detail + ']' : ''}`; } }
+    box.textContent = msg;
+  } catch (e) { box.textContent = '❌ ' + e.message + (e.detail ? ` [${e.detail}]` : ''); }
+  S.geminiKey = old[0]; S.apiKey = old[1];
+};
+$('#oSpConn').onclick = () => { S.spClient = $('#oSpClient').value.trim(); saveSettings(); if (!S.spClient) { $('#oSpState').textContent = 'Colle d\'abord le Client ID.'; return; } spConnect(); };
+$('#oSpOff').onclick = () => { SP = null; spSave(); $('#oSpState').textContent = 'Spotify déconnecté.'; };
+$('#musBtn').onclick = () => openMusicPanel();
+function readMicForm() { S.stt = $('#oStt').value; S.silence = +$('#oSilence').value; S.followUp = $('#oFollow').checked; }
+$('#oSilence').oninput = () => { $('#oSilV').textContent = $('#oSilence').value + ' s'; };
+$('#oMicTest').onclick = () => {
+  readMicForm(); const { g } = readKeys(); if (g) S.geminiKey = g;
+  stopSpeaking(); audioOut(); if (ptt) pttStop();
+  micTest = true; sttCooldown = 0; $('#oMicResult').textContent = '🎙 Parle maintenant… (dis une phrase, puis tais-toi)';
+  pttStart(false);
+};
+$('#setBtn').onclick = () => { fillSettings(); $('#settings').classList.remove('hidden'); };
+$('#oTest').onclick = () => {
+  audioOut(); readVoiceForm(); const { g } = readKeys(); const oldG = S.geminiKey; S.geminiKey = g; ttsCooldown = 0;
+  say(`Bonjour ${$('#oUser').value || 'Monsieur'}, voici ma voix.`, false).finally(() => { S.geminiKey = oldG; });
+};
+$('#oWipe').onclick = async () => { if (!confirm('Effacer tous les souvenirs de la caméra ?')) return; await dbClear(); frames = []; updateStatus(); say('Mémoire caméra effacée.'); };
+$('#oSave').onclick = async () => {
+  const prevHands = S.handsFree, prevFacing = S.facing, prevInterval = S.interval, prevG = S.geminiKey;
+  S.name = $('#oName').value.trim() || 'JARVIS';
+  S.user = $('#oUser').value.trim() || 'Monsieur';
+  S.voice = $('#oVoice').value;
+  S.clap = $('#oClap').checked; S.clapSens = +$('#oClapSens').value;
+  S.handsFree = $('#oHands').checked && !!SR;
+  S.facing = $('#oFacing').value;
+  S.interval = Math.max(1, parseInt($('#oInterval').value, 10) || 5);
+  S.hours = Math.max(1, parseInt($('#oHours').value, 10) || 24);
+  S.camAuto = $('#oCamAuto').checked;
+  const { g, c } = readKeys(); S.geminiKey = g; S.apiKey = c;
+  S.spClient = $('#oSpClient').value.trim();
+  readMicForm(); S.realEco = $('#oEco').checked;
+  readVoiceForm(); ttsWarned = false; if (g !== prevG) setTtsCooldown(0);
+  saveSettings(); updateStatus();
+  document.title = S.name;
+  if (S.clap && !micReady) initMic().catch(() => {});
+  if (S.handsFree && !prevHands) startContinuous(); else if (!S.handsFree && prevHands) stopContinuous();
+  if (camStream && (prevFacing !== S.facing || prevInterval !== S.interval)) { stopCam(); await startCam(); }
+  prune();
+  $('#settings').classList.add('hidden');
+  setMode(awake ? 'idle' : 'sleep');
+  say('Réglages enregistrés.');
+};
+
+/* ---------- Musique : Ma Musique (même site) + Spotify ---------- */
+const mmBus = 'BroadcastChannel' in self ? new BroadcastChannel('ma-musique') : null;
+let mmInfo = null, mmSeen = 0, mmReqId = 0, lastSrc = null, ducked = false, spLast = null;
+const mmWait = new Map();
+if (mmBus) mmBus.onmessage = e => {
+  const m = e.data || {};
+  if (m.info) { mmInfo = m.info; mmSeen = Date.now(); if (m.info.playing && jPlaying()) jAudio.pause(); }
+  if (m.type === 'result' && mmWait.has(m.id)) { mmWait.get(m.id)(m); mmWait.delete(m.id); }
+};
+function mmAsk(type, extra = {}, ms = 2500) {
+  if (!mmBus) return Promise.resolve(null);
+  const id = ++mmReqId;
+  return new Promise(res => {
+    mmWait.set(id, res); mmBus.postMessage({ type, id, ...extra });
+    setTimeout(() => { if (mmWait.has(id)) { mmWait.delete(id); res(null); } }, ms);
+  });
+}
+async function mmAlive() {
+  if (!mmBus) return false;
+  const t = Date.now(); mmBus.postMessage({ type: 'ping' });
+  await new Promise(r => setTimeout(r, 400));
+  return mmSeen >= t;
+}
+
+// Lecteur intégré à Jarvis : lit directement la bibliothèque de Ma Musique (même site = même stockage)
+const jAudio = new Audio(); jAudio.preload = 'auto';
+let jq = [], jqi = -1, jURL = null, jCur = null, jVol = 1;
+const jPlaying = () => !!jCur && !jAudio.paused;
+function libDB() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('ma-musique');
+    r.onupgradeneeded = () => r.transaction.abort();     // n'existe pas : on ne crée rien
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+}
+async function libGet(store, key) {
+  try {
+    const d = await libDB();
+    if (!d.objectStoreNames.contains(store)) { d.close(); return key === undefined ? [] : null; }
+    const out = await new Promise((res, rej) => {
+      const os = d.transaction(store).objectStore(store), q = key === undefined ? os.getAll() : os.get(key);
+      q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error);
+    });
+    d.close(); return out;
+  } catch { return key === undefined ? [] : null; }
+}
+const mnorm = s => noAcc((s || '').toLowerCase()).replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+const shuf = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const artistOf = t => t.artist || 'Artiste inconnu';
+function findMusic(tracks, q) {
+  const nq = mnorm(q); if (!nq) return null;
+  const T = tracks.map(t => ({ t, ti: mnorm(t.title), ar: mnorm(t.artist), al: mnorm(t.album) }));
+  const byArtist = T.filter(x => x.ar && (x.ar === nq || x.ar.includes(nq) || (nq.includes(x.ar) && x.ar.length > 2)));
+  const exact = T.find(x => x.ti === nq) || T.find(x => x.ti.includes(nq) && nq.length > 2);
+  if (exact && !(byArtist.length && byArtist[0].ar === nq))
+    return { list: [exact.t, ...shuf(T.filter(x => x !== exact && x.ar === exact.ar).map(x => x.t))], label: `« ${exact.t.title} » de ${artistOf(exact.t)}` };
+  if (byArtist.length) return { list: shuf(byArtist.map(x => x.t)), label: artistOf(byArtist[0].t) };
+  const byAlbum = T.filter(x => x.al && (x.al.includes(nq) || (nq.includes(x.al) && x.al.length > 3)));
+  if (byAlbum.length) return { list: byAlbum.map(x => x.t), label: 'l\'album ' + byAlbum[0].t.album };
+  const words = nq.split(' ');
+  const loose = T.filter(x => words.every(w => `${x.ti} ${x.ar} ${x.al}`.includes(w)));
+  if (loose.length) return { list: loose.map(x => x.t), label: `« ${loose[0].t.title} » de ${artistOf(loose[0].t)}` };
+  return null;
+}
+async function jPlay(list) { jq = list; jqi = 0; lastSrc = 'jarvis'; return jLoad(); }
+async function jLoad() {
+  const t = jq[jqi]; if (!t) return false;
+  const blob = await libGet('files', t.id); if (!blob) return false;
+  if (jURL) URL.revokeObjectURL(jURL);
+  jURL = URL.createObjectURL(blob); jCur = t;
+  jAudio.src = jURL; jAudio.volume = ducked ? Math.min(jVol, 0.15) : jVol;
+  if (mmBus) mmBus.postMessage({ type: 'pause' });     // pas deux musiques en même temps
+  try { await jAudio.play(); } catch (e) { addLog('atlas', 'Appuie sur ▶ pour lancer la musique (le téléphone bloque la lecture automatique).'); jShowPlay(); }
+  if ('mediaSession' in navigator) {
+    navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: artistOf(t), album: t.album || '' });
+    const h = { play: () => jAudio.play(), pause: () => jAudio.pause(), nexttrack: () => jStep(1), previoustrack: () => jStep(-1) };
+    for (const k in h) try { navigator.mediaSession.setActionHandler(k, h[k]); } catch {}
+  }
+  return true;
+}
+function jStep(d) {
+  if (!jq.length) return false;
+  if (d < 0 && jAudio.currentTime > 3) { jAudio.currentTime = 0; return true; }
+  jqi = (jqi + d + jq.length) % jq.length; jLoad(); return true;
+}
+function jShowPlay() { addLog('atlas', '<button class="sbtn" onclick="jAudio.play();this.remove()">▶ Lancer la musique</button>', true); }
+jAudio.addEventListener('ended', () => jStep(1));
+// Débloque la lecture audio sur iPhone (à appeler pendant un geste)
+function unlockMusic() {
+  try {
+    const b = new Uint8Array(46), v = new DataView(b.buffer), w = (o, s) => [...s].forEach((c, i) => b[o + i] = c.charCodeAt(0));
+    w(0, 'RIFF'); v.setUint32(4, 38, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, 8000, true); v.setUint32(28, 16000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, 2, true);
+    jAudio.src = URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+    jAudio.play().then(() => jAudio.pause()).catch(() => {});
+  } catch {}
+}
+function musicDuck(on) {
+  if (on === ducked) return; ducked = on;
+  if (jCur) jAudio.volume = on ? Math.min(jVol, 0.15) : jVol;
+  if (mmBus && mmSeen) mmBus.postMessage({ type: 'duck', on });
+}
+
+/* Spotify (connexion PKCE : aucune clé secrète, tout reste dans ce navigateur) */
+const SP_SCOPES = 'user-read-currently-playing user-read-playback-state user-modify-playback-state';
+const spRedirect = () => location.origin + location.pathname.replace(/[^/]*$/, '');
+let SP = JSON.parse(localStorage.getItem('atlas-spotify') || 'null');
+const spSave = () => SP ? localStorage.setItem('atlas-spotify', JSON.stringify(SP)) : localStorage.removeItem('atlas-spotify');
+const spOn = () => !!(SP && SP.refresh && S.spClient);
+const b64url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+async function spConnect() {
+  if (!S.spClient) { fillSettings(); $('#settings').classList.remove('hidden'); setTimeout(() => $('#oSpClient').scrollIntoView({ block: 'center' }), 50); return say('Il me faut d\'abord ton identifiant Spotify, le Client ID. Les étapes sont dans les réglages.'); }
+  if (!crypto.subtle) return say('La connexion Spotify demande une page sécurisée, en https.');
+  const verifier = b64url(crypto.getRandomValues(new Uint8Array(48)));
+  const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+  const state = b64url(crypto.getRandomValues(new Uint8Array(12)));
+  localStorage.setItem('atlas-sp-pkce', JSON.stringify({ verifier, state }));
+  location.href = 'https://accounts.spotify.com/authorize?' + new URLSearchParams({
+    client_id: S.spClient, response_type: 'code', redirect_uri: spRedirect(),
+    code_challenge_method: 'S256', code_challenge: challenge, scope: SP_SCOPES, state
+  });
+}
+async function spToken(params) {
+  const r = await fetch('https://accounts.spotify.com/api/token', {
+    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ client_id: S.spClient, ...params })
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(d.error_description || d.error || 'HTTP ' + r.status); e.status = r.status; throw e; }
+  SP = { access: d.access_token, refresh: d.refresh_token || SP?.refresh, exp: Date.now() + ((d.expires_in || 3600) - 60) * 1000 };
+  spSave();
+}
+async function spReturn() {
+  const p = new URLSearchParams(location.search);
+  if (!p.has('code') && !p.has('error')) return;
+  const saved = JSON.parse(localStorage.getItem('atlas-sp-pkce') || 'null');
+  history.replaceState(null, '', spRedirect());
+  localStorage.removeItem('atlas-sp-pkce');
+  if (p.get('error')) return addLog('atlas', 'Connexion Spotify annulée.');
+  if (!saved || saved.state !== p.get('state')) return addLog('atlas', 'Connexion Spotify : réponse inattendue. Recommence depuis les réglages.');
+  try {
+    await spToken({ grant_type: 'authorization_code', code: p.get('code'), redirect_uri: spRedirect(), code_verifier: saved.verifier });
+    addLog('atlas', '✅ Spotify connecté ! Pendant que tu écoutes, dis « c\'est quoi cette musique ? », « pause », « suivant » ou « mets Ninho sur Spotify ».');
+  } catch (e) { addLog('atlas', '❌ Connexion Spotify impossible : ' + e.message); }
+}
+function spErr(status, d) {
+  const reason = d?.error?.reason || '', msg = d?.error?.message || '';
+  if (status === 404 || reason === 'NO_ACTIVE_DEVICE') return 'Spotify n\'est ouvert sur aucun appareil. Lance un son dans l\'appli Spotify, puis redemande-moi.';
+  if (reason === 'PREMIUM_REQUIRED' || /premium/i.test(msg)) return 'Spotify demande un compte Premium pour piloter la lecture.';
+  if (reason === 'VOLUME_CONTROL_DISALLOW') return 'Spotify ne me laisse pas régler le volume sur cet appareil.';
+  if (status === 403) return 'Spotify refuse l\'accès. Vérifie que ton compte est bien ajouté dans « User Management » de ton appli Spotify.';
+  if (status === 429) return 'Spotify est surchargé, réessaie dans un instant.';
+  return 'Spotify ne répond pas (' + status + ').';
+}
+async function sp(path, opts = {}, retry = true) {
+  if (!spOn()) throw new Error('Spotify n\'est pas connecté. Dis « connecte Spotify ».');
+  if (Date.now() > SP.exp) {
+    try { await spToken({ grant_type: 'refresh_token', refresh_token: SP.refresh }); }
+    catch (e) { if (e.status === 400) { SP = null; spSave(); throw new Error('La connexion Spotify a expiré. Dis « connecte Spotify ».'); } throw e; }
+  }
+  const r = await fetch('https://api.spotify.com/v1' + path, { ...opts, headers: { Authorization: 'Bearer ' + SP.access, ...(opts.body ? { 'Content-Type': 'application/json' } : {}) } });
+  if (r.status === 401 && retry) { SP.exp = 0; return sp(path, opts, false); }
+  const d = await r.json().catch(() => null);
+  if (!r.ok) { const e = new Error(spErr(r.status, d)); e.status = r.status; throw e; }
+  return d;
+}
+async function spNow() {
+  const d = await sp('/me/player/currently-playing?additional_types=episode');
+  if (!d || !d.item) { spLast = null; return null; }
+  const it = d.item;
+  spLast = { title: it.name, artist: (it.artists || []).map(a => a.name).join(', ') || it.show?.name || '', album: it.album?.name || '', playing: !!d.is_playing, at: Date.now(), src: 'Spotify' };
+  return spLast;
+}
+async function spPlay(q, strict) {
+  let d;
+  try { d = await sp('/search?' + new URLSearchParams({ q, type: 'track,artist', limit: '5' })); }
+  catch (e) { if (strict) return false; say(e.message); return true; }
+  const ar = (d?.artists?.items || []).find(a => mnorm(a.name) === mnorm(q));
+  let tr = d?.tracks?.items?.[0];
+  if (strict && !ar) tr = (d?.tracks?.items || []).find(t => mnorm(q).includes(mnorm(t.name)) || mnorm(t.name) === mnorm(q));
+  if (!ar && !tr) { if (strict) return false; say(`Je ne trouve pas « ${q} » sur Spotify.`); return true; }
+  const label = ar ? ar.name : `« ${tr.name} » de ${tr.artists.map(a => a.name).join(', ')}`;
+  const url = (ar || tr).external_urls?.spotify;
+  try {
+    await sp('/me/player/play', { method: 'PUT', body: JSON.stringify(ar ? { context_uri: ar.uri } : { uris: [tr.uri] }) });
+    lastSrc = 'spotify'; if (jPlaying()) jAudio.pause();
+    say(`Je lance ${label} sur Spotify.`);
+  } catch (e) {
+    if (url) { link(url, label + ' sur Spotify'); say(e.status === 404 ? `J'ouvre ${label} dans Spotify.` : e.message); }
+    else say(e.message);
+  }
+  return true;
+}
+
+// Qu'est-ce qui joue ?
+async function whatsPlaying() {
+  if (jCur) return { title: jCur.title, artist: artistOf(jCur), album: jCur.album || '', playing: !jAudio.paused, src: 'Ma Musique' };
+  const alive = await mmAlive();
+  if (alive && mmInfo?.title && mmInfo.playing) return { ...mmInfo, src: 'Ma Musique' };
+  if (spOn()) { try { const c = await spNow(); if (c) return c; } catch {} }
+  if (alive && mmInfo?.title) return { ...mmInfo, src: 'Ma Musique' };
+  return null;
+}
+function nowPlayingCtx() {   // pour que l'IA sache ce que tu écoutes
+  let np = null;
+  if (jCur) np = { title: jCur.title, artist: artistOf(jCur), playing: !jAudio.paused };
+  else if (mmInfo?.title && Date.now() - mmSeen < 30 * 60e3) np = mmInfo;
+  else if (spLast && Date.now() - spLast.at < 10 * 60e3) np = spLast;
+  return np ? ` Musique ${np.playing ? 'en cours d\'écoute' : 'en pause'} chez l'utilisateur : « ${np.title} » de ${np.artist}.` : '';
+}
+async function activeSource() {
+  if (jPlaying()) return 'jarvis';
+  const alive = await mmAlive();
+  if (alive && mmInfo?.playing) return 'mm';
+  if (spOn()) { try { if ((await spNow())?.playing) return 'spotify'; } catch {} }
+  if (lastSrc === 'spotify' && spOn()) return 'spotify';
+  if (lastSrc === 'mm' && alive) return 'mm';
+  if (jCur) return 'jarvis';
+  if (alive && mmInfo?.title) return 'mm';
+  return spOn() ? 'spotify' : null;
+}
+const npLabel = i => i?.title ? `« ${i.title} » de ${i.artist}` : '';
+async function musicCtl(action) {
+  const src = await activeSource();
+  if (!src) return say('Aucune musique en cours. Dis par exemple « mets de la musique » ou « joue Ninho ».');
+  lastSrc = src;
+  const words = { pause: 'Pause.', resume: 'Je reprends.', up: 'Je monte le son.', down: 'Je baisse le son.' };
+  try {
+    if (src === 'jarvis') {
+      if (action === 'pause') jAudio.pause();
+      else if (action === 'resume') await jAudio.play().catch(() => jShowPlay());
+      else if (action === 'next' || action === 'prev') { const back = action === 'prev' && jAudio.currentTime > 3; jStep(action === 'next' ? 1 : -1); const t = jq[jqi]; return say(back ? 'Je reprends le début.' : `${action === 'next' ? 'Suivant' : 'Précédent'} : ${npLabel({ title: t.title, artist: artistOf(t) })}.`); }
+      else { jVol = Math.min(1, Math.max(0.05, jVol + (action === 'up' ? 0.2 : -0.2))); jAudio.volume = jVol; }
+      return say(words[action]);
+    }
+    if (src === 'mm') {
+      const r = action === 'up' || action === 'down' ? await mmAsk('volume', { v: (mmInfo?.vol ?? 1) + (action === 'up' ? 0.2 : -0.2) }) : await mmAsk(action);
+      if (!r) return say('Ma Musique ne répond pas. Ouvre-la, puis réessaie.');
+      if (action === 'next' || action === 'prev') { await new Promise(r => setTimeout(r, 600)); return say(`${action === 'next' ? 'Suivant' : 'Précédent'} : ${npLabel(mmInfo)}.`); }
+      return say(words[action]);
+    }
+    // Spotify
+    if (action === 'pause') await sp('/me/player/pause', { method: 'PUT' });
+    else if (action === 'resume') await sp('/me/player/play', { method: 'PUT' });
+    else if (action === 'next' || action === 'prev') {
+      await sp('/me/player/' + (action === 'next' ? 'next' : 'previous'), { method: 'POST' });
+      await new Promise(r => setTimeout(r, 900));
+      const c = await spNow().catch(() => null);
+      return say(c ? `${action === 'next' ? 'Suivant' : 'Précédent'} : ${npLabel(c)}.` : (action === 'next' ? 'Chanson suivante.' : 'Chanson précédente.'));
+    } else {
+      const st = await sp('/me/player'); const v = st?.device?.volume_percent ?? 50;
+      await sp('/me/player/volume?volume_percent=' + Math.min(100, Math.max(0, v + (action === 'up' ? 15 : -15))), { method: 'PUT' });
+    }
+    return say(words[action]);
+  } catch (e) { return say(e.message); }
+}
+// Joue un titre / artiste : Ma Musique d'abord, puis Spotify
+async function musicPlay(q, strong) {
+  if (await mmAlive() && mmInfo?.count) {
+    const r = await mmAsk('play', { q });
+    if (r?.ok) { lastSrc = 'mm'; if (jPlaying()) jAudio.pause(); return say(`Je lance ${r.label}.`), true; }
+  } else {
+    const r = findMusic(await libGet('tracks'), q);
+    if (r) { await jPlay(r.list); return say(`Je lance ${r.label}.`), true; }
+  }
+  if (spOn() && await spPlay(q, !strong)) return true;
+  if (!strong) return false;
+  say(`Je ne trouve pas « ${q} » dans Ma Musique. Dis « mets ${q} sur Spotify » ou « sur YouTube ».`);
+  return true;
+}
+async function musicShuffle() {
+  if (await mmAlive() && mmInfo?.count) { const r = await mmAsk('shuffleAll'); if (r?.ok) { lastSrc = 'mm'; return say('Je lance ta musique en aléatoire.'); } }
+  const all = await libGet('tracks');
+  if (all.length) { await jPlay(shuf(all)); return say(`Je lance ta musique en aléatoire : ${all.length} titre${all.length > 1 ? 's' : ''}.`); }
+  if (spOn()) { try { await sp('/me/player/play', { method: 'PUT' }); lastSrc = 'spotify'; return say('Je relance Spotify.'); } catch (e) { if (e.status !== 404) return say(e.message); } }
+  say('Ta bibliothèque Ma Musique est vide ici. Je l\'ouvre : ajoute tes fichiers avec le bouton Ajouter.');
+  openMusicPanel();
+}
+function openMusicPanel() {
+  const f = $('#mmFrame'); if (!f.src) f.src = location.protocol.startsWith('http') && /\/(atlas|jarvis)\/[^/]*$/.test(location.pathname) ? '../' : MUSIC_URL;
+  $('#music').classList.remove('hidden');
+}
+const musicBusy = () => jPlaying() || (mmInfo?.playing && Date.now() - mmSeen < 30 * 60e3) || (spLast?.playing && Date.now() - spLast.at < 5 * 60e3);
+
+async function musicCommands(raw, low, n, low0) {
+  let m;
+  if (/\b(connecte|relie|lie|branche)\b.*\bspotify\b/.test(n)) return spConnect(), true;
+  if (/\b(deconnecte)\b.*\bspotify\b/.test(n)) { SP = null; spSave(); return say('Spotify est déconnecté.'), true; }
+  if (/\b(ouvre|affiche|montre)\b.*\b(ma musique|ma bibliotheque|mes musiques|mes sons)\b/.test(n)) { openMusicPanel(); return say('Voici ta musique.'), true; }
+  if (/\b(c'est quoi (cette|la|ce|le) (musique|chanson|son|titre|morceau)|quel(le)? (est )?(cette |la |le |ce )?(musique|chanson|son|titre|morceau)( qui (joue|passe)| en cours)?$|qu'est ce que (j'ecoute|ca joue|ca passe|tu entends)|(c'est )?qui (qui )?chante|j'ecoute quoi|on ecoute quoi|tu sais ce que j'ecoute|(cette|la) (musique|chanson) c'est quoi|le nom de (la|cette) (musique|chanson)|c'est quoi ce son)\b/.test(n)) {
+    const np = await whatsPlaying();
+    if (!np) return say('Je n\'entends rien de mon côté. Je vois la musique de Ma Musique' + (spOn() ? ' et de Spotify.' : '. Pour Spotify, dis « connecte Spotify ».')), true;
+    return say(`${np.playing ? 'Tu écoutes' : 'En pause :'} « ${np.title} » de ${np.artist}${np.src === 'Spotify' ? ', sur Spotify' : ''}.`), true;
+  }
+  if (/^(pause|mets pause|mets en pause|met pause)$|\b(mets|met) (la musique |la chanson |le son |spotify )?en pause\b|\b(arrete|coupe|stoppe|stop|eteins) (la |le )?(musique|chanson|son|morceau|spotify)\b|\bpause (la )?(musique|chanson)\b/.test(n)) return musicCtl('pause'), true;
+  if (/^(reprends|reprend|play|relance|continue|lecture)$|\b(reprends|reprend|relance|remets|remet|continue|rallume) (la |le )?(musique|chanson|lecture|son|morceau|spotify)\b/.test(n)) return musicCtl('resume'), true;
+  if (/^(suivant|suivante|next|skip|zappe|passe|chanson suivante|musique suivante)$|\b(chanson|musique|titre|morceau|son) suivante?\b|\b(passe|zappe|skip|change)( a)? (la |le |de )?(chanson|musique|titre|morceau|son)\b/.test(n)) return musicCtl('next'), true;
+  if (/^(precedent|precedente)$|\b(chanson|musique|titre|morceau|son) precedente?\b|\b(remets|remet|reviens a) (la |le )?(chanson|musique|titre|morceau|son) (d'avant|precedente?)\b/.test(n)) return musicCtl('prev'), true;
+  if ((m = n.match(/\b(monte|augmente|baisse|diminue)\b.*\b(musique|spotify)\b/))) return musicCtl(/monte|augmente/.test(m[1]) ? 'up' : 'down'), true;
+  if (/\b(mets|met|lance|joue)\b.*\b(en aleatoire|au hasard|n'importe quelle musique|mes musiques|mes sons|mes chansons|ma musique|ma playlist)\b/.test(n)) return musicShuffle(), true;
+  return false;
+}
+// « joue X » / « mets X » : appelé après les autres commandes
+async function musicPlayCommand(raw, low0) {
+  const m = low0.match(/^(mets|met|joue|ecoute|écoute|fais moi ecouter|fais moi écouter|fais ecouter|fais écouter|lance|envoie)(?: moi| nous)?\s+(.+)$/);
+  if (!m) return false;
+  let q = m[2].trim();
+  const strong = !/^(mets|met|lance|envoie)$/.test(m[1]) || /^(un peu |une |un |la |le |les |des |du |de la |de l')?(son|sons|chanson|chansons|musique|musiques|morceau|morceaux|titre|titres|album|playlist)\b/.test(q);
+  q = q.replace(/^(un peu |une |un |la |le |les |des |du |de la |de l'|l')?(son|sons|chanson|chansons|musique|musiques|morceau|morceaux|titre|titres|album|playlist|truc|trucs)\b\s*/, '')
+    .replace(/^(de |d'|du |des |par )/, '').replace(/\s+(s'il te plait|s'il te plaît|stp|steuplait|steup)$/, '').trim();
+  if (!q || /^(de la |la |ma |mes )?(musique|son|sons|musiques)$/.test(q)) return musicShuffle(), true;
+  return musicPlay(q, strong);
+}
+
+/* ---------- Ouvrir d'autres applis (comme Siri) ----------
+   Un site ne peut pas lancer n'importe quelle appli : on utilise les « liens d'appli » (roblox://, spotify:…)
+   sur iPhone/PC, et les liens « intent » sur Android (qui proposent le Play Store si l'appli n'est pas installée). */
+const isAndroid = /Android/i.test(navigator.userAgent);
+const APPS = [
+  // [noms reconnus, nom affiché, lien iPhone/PC, paquet Android, site web]
+  [['roblox'], 'Roblox', 'roblox://', 'com.roblox.client', 'https://www.roblox.com'],
+  [['minecraft'], 'Minecraft', 'minecraft://', 'com.mojang.minecraftpe', 'https://www.minecraft.net'],
+  [['brawl stars', 'brawl'], 'Brawl Stars', 'brawlstars://', 'com.supercell.brawlstars', ''],
+  [['clash royale'], 'Clash Royale', 'clashroyale://', 'com.supercell.clashroyale', ''],
+  [['clash of clans', 'clash of clan'], 'Clash of Clans', 'clashofclans://', 'com.supercell.clashofclans', ''],
+  [['fortnite'], 'Fortnite', 'com.epicgames.fortnite://', 'com.epicgames.fortnite', 'https://www.fortnite.com'],
+  [['steam'], 'Steam', 'steam://', 'com.valvesoftware.android.steam.community', 'https://store.steampowered.com'],
+  [['discord'], 'Discord', 'discord://', 'com.discord', 'https://discord.com/app'],
+  [['twitch'], 'Twitch', 'twitch://', 'tv.twitch.android.app', 'https://www.twitch.tv'],
+  [['youtube', 'you tube'], 'YouTube', 'youtube://', 'com.google.android.youtube', 'https://www.youtube.com'],
+  [['spotify'], 'Spotify', 'spotify:', 'com.spotify.music', 'https://open.spotify.com'],
+  [['deezer'], 'Deezer', 'deezer://', 'deezer.android.app', 'https://www.deezer.com'],
+  [['shazam'], 'Shazam', 'shazam://', 'com.shazam.android', 'https://www.shazam.com'],
+  [['netflix'], 'Netflix', 'nflx://', 'com.netflix.mediaclient', 'https://www.netflix.com'],
+  [['disney', 'disney plus', 'disney+'], 'Disney+', 'disneyplus://', 'com.disney.disneyplus', 'https://www.disneyplus.com'],
+  [['prime video', 'amazon prime'], 'Prime Video', 'aiv://', 'com.amazon.avod.thirdpartyclient', 'https://www.primevideo.com'],
+  [['tiktok', 'tik tok'], 'TikTok', 'snssdk1233://', 'com.zhiliaoapp.musically', 'https://www.tiktok.com'],
+  [['instagram', 'insta'], 'Instagram', 'instagram://', 'com.instagram.android', 'https://www.instagram.com'],
+  [['snapchat', 'snap'], 'Snapchat', 'snapchat://', 'com.snapchat.android', 'https://web.snapchat.com'],
+  [['whatsapp', 'whats app', 'watsap'], 'WhatsApp', 'whatsapp://', 'com.whatsapp', 'https://web.whatsapp.com'],
+  [['messenger'], 'Messenger', 'fb-messenger://', 'com.facebook.orca', 'https://www.messenger.com'],
+  [['facebook'], 'Facebook', 'fb://', 'com.facebook.katana', 'https://www.facebook.com'],
+  [['telegram'], 'Telegram', 'tg://', 'org.telegram.messenger', 'https://web.telegram.org'],
+  [['twitter', 'x'], 'X', 'twitter://', 'com.twitter.android', 'https://x.com'],
+  [['pinterest'], 'Pinterest', 'pinterest://', 'com.pinterest', 'https://www.pinterest.com'],
+  [['gmail'], 'Gmail', 'googlegmail://', 'com.google.android.gm', 'https://mail.google.com'],
+  [['chrome', 'google chrome'], 'Chrome', 'googlechrome://', 'com.android.chrome', ''],
+  [['google maps', 'maps'], 'Google Maps', 'comgooglemaps://', 'com.google.android.apps.maps', 'https://maps.google.com'],
+  [['plans', 'apple plans'], 'Plans', 'maps://', 'com.google.android.apps.maps', 'https://maps.google.com'],
+  [['waze'], 'Waze', 'waze://', 'com.waze', 'https://www.waze.com'],
+  [['uber'], 'Uber', 'uber://', 'com.ubercab', 'https://m.uber.com'],
+  [['uber eats'], 'Uber Eats', 'ubereats://', 'com.ubercab.eats', 'https://www.ubereats.com'],
+  [['vinted'], 'Vinted', 'vinted://', 'fr.vinted', 'https://www.vinted.fr'],
+  [['duolingo'], 'Duolingo', 'duolingo://', 'com.duolingo', 'https://www.duolingo.com'],
+  [['pronote'], 'Pronote', 'pronote://', 'com.IndexEducation.Pronote', ''],
+  [['app store', 'appstore'], 'App Store', 'itms-apps://', 'com.android.vending', ''],
+  [['play store', 'playstore'], 'Play Store', 'itms-apps://', 'com.android.vending', ''],
+  [['musique apple', 'apple music'], 'Musique', 'music://', 'com.apple.android.music', 'https://music.apple.com'],
+  [['facetime'], 'FaceTime', 'facetime://', '', ''],
+  [['calendrier', 'agenda'], 'Calendrier', 'calshow://', 'com.google.android.calendar', 'https://calendar.google.com'],
+  [['photos', 'galerie', 'mes photos'], 'Photos', 'photos-redirect://', 'com.google.android.apps.photos', 'https://photos.google.com'],
+  [['telephone', 'appel', 'appels'], 'Téléphone', 'tel:', 'com.google.android.dialer', ''],
+  [['messages', 'sms', 'texto'], 'Messages', 'sms:', 'com.google.android.apps.messaging', ''],
+  [['mail', 'mails', 'mes mails'], 'Mail', 'message://', 'com.google.android.gm', ''],
+];
+// Mes projets (mes autres sites sur GitHub)
+const GH = 'https://debyfamille-cloud.github.io/';
+const PROJECTS = [
+  [['wiki resume', 'wikiresume', 'wiki resumer', 'wiki'], 'WikiRésumé', GH + 'Wikiresume/', 'des résumés'],
+  [['sonnerie', 'sonneries', 'sonerie', 'createur de sonneries', 'createur de sonnerie', 'sonnerie de tel'], 'Créateur de sonneries', GH + 'Sonerie-de-tel/', 'pour créer des sonneries'],
+  [['poeme', 'poemes', 'poesie', 'poesies', 'poetes', 'bibliotheque des poetes', 'mes poemes'], 'Bibliothèque des poètes', GH + 'Poeme/', 'poèmes et livres audio'],
+  [['ma musique', 'mamusique'], 'Ma Musique', MUSIC_URL, 'ton lecteur de musique'],
+];
+function findProject(q) {
+  q = mnorm(q).replace(/^(mon |le |la |site |projet |mon site |mon projet |le site )+/, '').replace(/^(site|projet)\s+/, '').trim();
+  return PROJECTS.find(p => p[0].some(k => q === k || q === k.replace(/ /g, ''))) || null;
+}
+function showProjects() {
+  addLog('atlas', '<b>Mes projets</b><br>' + PROJECTS.map(p => `<a href="${esc(p[2])}" target="_blank" rel="noopener">${esc(p[1])} ↗</a> <small style="color:var(--dim)">— ${esc(p[3])}</small>`).join('<br>'), true);
+}
+function findApp(name) {
+  const q = mnorm(name).replace(/^(l ?appli(cation)?|l ?app|le jeu|jeu|application|appli|app)\s+/, '').replace(/\s+(stp|s'il te plait|sur mon (telephone|tel|portable|ordi))$/, '').trim();
+  for (const a of APPS) if (a[0].some(k => q === mnorm(k))) return { app: a, q };
+  for (const a of APPS) if (a[0].some(k => k.length > 3 && (' ' + q + ' ').includes(' ' + mnorm(k) + ' '))) return { app: a, q };
+  return { app: null, q };
+}
+function appUrl([, label, scheme, pkg, web]) {
+  if (isAndroid && pkg) return `intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=${pkg};` + (web ? `S.browser_fallback_url=${encodeURIComponent(web)};` : '') + 'end';
+  return scheme;
+}
+function launchApp(app) {
+  const [, label, , , web] = app, url = appUrl(app);
+  // Bouton à toucher : le téléphone bloque parfois l'ouverture automatique
+  addLog('atlas', `<a class="sbtn" href="${esc(url)}">📱 Ouvrir ${esc(label)}</a>` + (web ? ` <a href="${esc(web)}" target="_blank" rel="noopener" style="margin-left:8px">version web ↗</a>` : ''), true);
+  let left = false; const onHide = () => { left = true; };
+  document.addEventListener('visibilitychange', onHide, { once: true });
+  try { location.href = url; } catch {}
+  setTimeout(() => {
+    document.removeEventListener('visibilitychange', onHide);
+    if (isMobile && !left && !document.hidden) addLog('atlas', `Si ${label} ne s'est pas ouvert, touche le bouton « Ouvrir ${label} » ci-dessus. S'il ne se passe toujours rien, l'appli n'est sans doute pas installée sur cet appareil.`);
+  }, 2500);
+}
+async function appCommand(n) {
+  if (/\b(mes|tes|les) (projets|sites)\b|\bmes autres (projets|sites)\b/.test(n) && !/\b(ferme|efface)\b/.test(n)) { showProjects(); return say('Voici tes projets. Dis par exemple « ouvre WikiRésumé ».'), true; }
+  const m = n.match(/^(?:ouvre|ouvrir|lance|demarre|allume|va sur|mets|met|ouvre moi|lance moi|affiche)\s+(.+)$/);
+  if (!m) return false;
+  const pr = findProject(m[1]);
+  if (pr) { say(`J'ouvre ${pr[1]}.`); link(pr[2], pr[1]); return true; }
+  const { app, q } = findApp(m[1]);
+  if (app) { await say(`J'ouvre ${app[1]}.`); launchApp(app); return true; }
+  // Appli inconnue : on tente son lien « nom:// » seulement si on a clairement dit « appli » / « jeu »
+  if (/^(l'?appli(cation)?|l'?app|le jeu|application|appli)\s+/.test(m[1]) && /^[a-z0-9 ]{2,25}$/.test(q)) {
+    const guess = q.replace(/\s+/g, '');
+    await say(`J'essaie d'ouvrir ${q}.`);
+    launchApp([[q], q, guess + '://', '', 'https://www.google.com/search?q=' + encodeURIComponent(q + ' application')]);
+    return true;
+  }
+  return false;
+}
+
+/* ---------- Démarrage ---------- */
+document.title = S.name; $('#startName').textContent = S.name.toUpperCase();
+$('#verTag').textContent = 'v' + APP_VERSION;
+$('#goBtn').insertAdjacentHTML('afterend', `<p style="font-size:11px;margin-top:10px">Version ${APP_VERSION}</p>`);
+if (!SR) S.handsFree = false;
+$('#goBtn').onclick = async () => {
+  $('#start').remove();
+  unlockMusic();
+  // débloque la synthèse vocale (iPhone) dans le geste utilisateur
+  try { speechSynthesis.speak(new SpeechSynthesisUtterance('')); } catch {}
+  audioOut();
+  if (S.clap) { try { await initMic(); } catch { S.clap = false; } }
+  if (actx && actx.state === 'suspended') actx.resume();
+  if (S.handsFree) startContinuous();
+  if (S.camAuto) await startCam();
+  setMode('sleep'); updateStatus();
+  const how = S.clap ? `Tape deux fois dans tes mains ou dis « ${S.name} » pour me réveiller.`
+    : S.handsFree ? `Dis « ${S.name} » pour me réveiller.` : 'Appuie sur le micro pour me parler.';
+  say(`${S.name} en ligne. ${how}`);
+};
+(async () => {
+  try { db = await openDB(); frames = (await dbAll()).sort((a, b) => a.t - b.t); await prune(); ttsPurgeOld(); }
+  catch { addLog('atlas', 'La mémoire locale est indisponible (navigation privée ?). La caméra ne pourra rien garder.'); }
+  updateStatus(); setMode('boot');
+  spReturn();
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
+  if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloaded && document.getElementById('start')) { reloaded = true; location.reload(); } });
+  }
+  $('#stateLabel').textContent = '';
+})();
+</script>
+</body>
+</html>

@@ -1,9 +1,9 @@
-// Atlas : toujours la dernière version quand il y a du réseau, sinon la copie hors-ligne.
-const CACHE = 'atlas-v7';
-const ASSETS = ['./', 'index.html', 'manifest.json', 'atlas-192.png', 'atlas-512.png'];
+// Jarvis : toujours la dernière version quand il y a du réseau, sinon la copie hors-ligne.
+const CACHE = 'jarvis-v9';
+const ASSETS = ['./', 'index.html', 'manifest.json', 'jarvis-192.png', 'jarvis-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS.map(u => new Request(u, { cache: 'reload' }))))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('atlas-') && k !== CACHE).map(k => caches.delete(k)))));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => (k.startsWith('jarvis-') || k.startsWith('atlas-')) && k !== CACHE).map(k => caches.delete(k)))));
   self.clients.claim();
 });
 self.addEventListener('fetch', e => {
