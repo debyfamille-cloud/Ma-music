@@ -254,7 +254,7 @@ const saveSettings = () => localStorage.setItem('atlas-settings', JSON.stringify
 if (S.apiKey && !/^sk-ant-/.test(S.apiKey)) { if (!S.geminiKey) S.geminiKey = S.apiKey; S.apiKey = ''; saveSettings(); }
 const hasAI = () => !!(S.apiKey || S.geminiKey);
 const MODEL = 'claude-opus-5-5';
-const APP_VERSION = '11';
+const APP_VERSION = '12';
 const MUSIC_URL = 'https://debyfamille-cloud.github.io/Ma-music/';
 
 const $ = s => document.querySelector(s);
@@ -615,7 +615,12 @@ function makeRec(hands) {
     for (let i = e.resultIndex; i < e.results.length; i++) {
       const res = e.results[i];
       if (res.isFinal) {
-        if (!hands && ptt && ptt.r === r) { ptt.finals.push(res[0].transcript); ptt.alts = Array.from(res, a => a.transcript); }
+        if (!hands && ptt && ptt.r === r) {
+          // L'iPhone renvoie parfois toute la phrase une 2e fois : on évite les doublons
+          const t = res[0].transcript.trim(), prev = ptt.finals.join(' ').trim(), lt = t.toLowerCase(), lp = prev.toLowerCase();
+          if (prev && lt.includes(lp)) ptt.finals = [t]; else if (!lp.endsWith(lt)) ptt.finals.push(t);
+          ptt.alts = Array.from(res, a => a.transcript);
+        }
         else if (hands) { $('#interim').textContent = ''; onHeard(res[0].transcript, false, Array.from(res, a => a.transcript)); }
       } else interim += res[0].transcript;
     }
@@ -674,7 +679,9 @@ function pttFinish(r) {
   const p = ptt; if (!p || p.r !== r) return;
   ptt = null; clearTimeout(p.timer); $('#interim').textContent = '';
   if (mode === 'listen') setMode(awake ? 'idle' : 'sleep');
-  const text = p.finals.join(' ').trim();
+  let text = p.finals.join(' ').trim();
+  const half = text.length / 2, a = text.slice(0, Math.floor(half)).trim(), b = text.slice(Math.ceil(half)).trim();
+  if (text.length > 6 && a.toLowerCase() === b.toLowerCase()) text = a;          // « c'est quoi ça c'est quoi ça »
   if (micTest) return micTestDone(text);
   if (!text) { if (!p.follow) addLog('atlas', 'Je n\'ai rien entendu. Appuie sur le micro, puis parle normalement.'); return; }
   followPending = S.followUp; followAt = Date.now();
@@ -1983,7 +1990,10 @@ function spErr(status, d) {
   if (status === 404 || reason === 'NO_ACTIVE_DEVICE') return 'Spotify n\'est ouvert sur aucun appareil. Lance un son dans l\'appli Spotify, puis redemande-moi.';
   if (reason === 'PREMIUM_REQUIRED' || /premium/i.test(msg)) return 'Spotify demande un compte Premium pour piloter la lecture.';
   if (reason === 'VOLUME_CONTROL_DISALLOW') return 'Spotify ne me laisse pas régler le volume sur cet appareil.';
-  if (status === 403) return 'Spotify refuse l\'accès. Vérifie que ton compte est bien ajouté dans « User Management » de ton appli Spotify.';
+  if (status === 403) {
+    if (/premium/i.test(msg)) return 'Spotify demande un compte Premium pour ça.';
+    return 'Spotify refuse l\'accès' + (msg ? ` (message de Spotify : « ${msg} »)` : '') + '. Souvent, il faut ajouter ton compte dans « User Management » de ton appli Spotify, ou avoir Spotify Premium.';
+  }
   if (status === 429) return 'Spotify est surchargé, réessaie dans un instant.';
   return 'Spotify ne répond pas (' + status + ').';
 }
@@ -2122,7 +2132,7 @@ async function musicCommands(raw, low, n, low0) {
   if (/\b(connecte|relie|lie|branche)\b.*\bspotify\b/.test(n)) return spConnect(), true;
   if (/\b(deconnecte)\b.*\bspotify\b/.test(n)) { SP = null; spSave(); return say('Spotify est déconnecté.'), true; }
   if (/\b(ouvre|affiche|montre)\b.*\b(ma musique|ma bibliotheque|mes musiques|mes sons)\b/.test(n)) { openMusicPanel(); return say('Voici ta musique.'), true; }
-  if (/\b(c'est quoi (cette|la|ce|le) (musique|chanson|son|titre|morceau)|quel(le)? (est )?(cette |la |le |ce )?(musique|chanson|son|titre|morceau)( qui (joue|passe)| en cours)?$|qu'est ce que (j'ecoute|ca joue|ca passe|tu entends)|(c'est )?qui (qui )?chante|j'ecoute quoi|on ecoute quoi|tu sais ce que j'ecoute|(cette|la) (musique|chanson) c'est quoi|le nom de (la|cette) (musique|chanson)|c'est quoi ce son)\b/.test(n)) {
+  if (/\b(c'est quoi (cette|la|ce|le) (musique|chanson|son|titre|morceau)|quel(le)? (est )?(cette |la |le |ce )?(musique|chanson|son|titre|morceau)( qui (joue|passe)| en cours)?$|qu'est ce que (j'ecoute|ca joue|ca passe|tu entends)|(c'est )?qui (qui )?chante|j'ecoute quoi|on ecoute quoi|tu sais ce que j'ecoute|(cette|la) (musique|chanson) c'est quoi|le nom de (la|cette) (musique|chanson)|c'est quoi ce son)\b/.test(n) || (/^(c'est quoi ca|c'est quoi|c'est qui|qu'est ce que c'est)$/.test(n) && (spOn() || musicBusy()))) {
     const np = await whatsPlaying();
     if (!np) return say('Je n\'entends rien de mon côté. Je vois la musique de Ma Musique' + (spOn() ? ' et de Spotify.' : '. Pour Spotify, dis « connecte Spotify ».')), true;
     return say(`${np.playing ? 'Tu écoutes' : 'En pause :'} « ${np.title} » de ${np.artist}${np.src === 'Spotify' ? ', sur Spotify' : ''}.`), true;
