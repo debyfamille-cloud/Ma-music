@@ -275,6 +275,16 @@
       4. Clique « Connecter Spotify ». (Pause, suivant et volume demandent Spotify Premium.)</small></label>
     <div class="row"><button class="sbtn" id="oSpConn">🟢 Connecter Spotify</button><button class="sbtn" id="oSpOff">Déconnecter</button></div>
     <div id="oSpState" style="margin:-8px 0 14px;color:#fff;font-size:13px"></div>
+    <hr>
+    <h3 style="font-weight:300;letter-spacing:.2em;color:var(--c);font-size:13px;margin:4px 0 10px">🔗 MES APPAREILS (TÉLÉPHONE ↔ PC)</h3>
+    <p style="font-size:12px;color:var(--dim);margin:0 0 10px"><b>Sauvegarde :</b> un fichier avec tes réglages, ta mémoire et (si tu coches) tes clés. Ouvre-le sur l'autre appareil avec « Charger un fichier ».</p>
+    <label class="chk"><input type="checkbox" id="oBkKeys" checked> Inclure mes clés d'IA (garde ce fichier pour toi, ne le poste nulle part)</label>
+    <div class="row"><button class="sbtn" id="oBkSave">💾 Sauvegarder dans un fichier</button><label class="sbtn" style="display:inline-block">📂 Charger un fichier<input type="file" id="oBkLoad" accept=".json,application/json,text/plain" style="display:none"></label></div>
+    <p style="font-size:12px;color:var(--dim);margin:6px 0 10px"><b>Synchro :</b> tes messages avec Jarvis s'affichent aussi sur tes autres appareils reliés. Crée un code ici, puis tape le même code sur ton PC. Les messages sont chiffrés avec ce code avant de passer par le relais gratuit ntfy.sh : sans le code, personne ne peut les lire.</p>
+    <label class="field"><span>Code de liaison</span><input type="text" id="oSyncCode" placeholder="ex. JRV-7K2Q-PX9M-4TDA" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+    <div class="row"><button class="sbtn" id="oSyncNew">✨ Créer un code</button><button class="sbtn" id="oSyncOn">🔗 Relier</button><button class="sbtn" id="oSyncOff">Délier</button></div>
+    <div class="row"><button class="sbtn" id="oSyncPush">📤 Envoyer mes réglages aux autres appareils</button></div>
+    <div id="oSyncState" style="margin:-4px 0 14px;color:#fff;font-size:13px"></div>
     <div class="row"><button class="sbtn" id="oSave">💾 Enregistrer</button></div>
   </div>
 </section>
@@ -300,7 +310,7 @@ if (S.apiKey && !/^sk-ant-/.test(S.apiKey)) { if (!S.geminiKey) S.geminiKey = S.
 const hasAI = () => !!(S.apiKey || S.geminiKey || S.groqKey || S.mistralKey || S.cerebrasKey);
 const sttKey = () => !!(S.groqKey || S.geminiKey);
 const MODEL = 'claude-opus-5-5';
-const APP_VERSION = '28';
+const APP_VERSION = '29';
 const MUSIC_URL = 'https://debyfamille-cloud.github.io/Ma-music/';
 
 const $ = s => document.querySelector(s);
@@ -2546,7 +2556,7 @@ $('#txt').addEventListener('keydown', e => {
 /* ---------- Réglages ---------- */
 function fillSettings() {
   $('#oName').value = S.name; $('#oUser').value = S.user; $('#oVoice').value = S.voice;
-  $('#oClap').checked = S.clap; $('#oClapSens').value = S.clapSens; $('#oHands').checked = S.handsFree; $('#oStandby').checked = !!S.standby; $('#oTheme').value = S.theme || 'iron'; $('#oFeed').checked = S.feed !== false; $('#oBg').checked = !!S.bgApp; $('#oBgWrap').style.display = window.__jarvisApp ? '' : 'none'; $('#oEdt').value = edtLines();
+  $('#oClap').checked = S.clap; $('#oClapSens').value = S.clapSens; $('#oHands').checked = S.handsFree; $('#oStandby').checked = !!S.standby; $('#oSyncCode').value = localStorage.getItem('jarvis-sync-code') || ''; $('#oSyncState').textContent = SYNC.key ? `🟢 Relié (cet appareil : ${DEVICE}).` : ''; $('#oTheme').value = S.theme || 'iron'; $('#oFeed').checked = S.feed !== false; $('#oBg').checked = !!S.bgApp; $('#oBgWrap').style.display = window.__jarvisApp ? '' : 'none'; $('#oEdt').value = edtLines();
   $('#oFacing').value = S.facing; $('#oInterval').value = S.interval; $('#oHours').value = S.hours;
   $('#oCamAuto').checked = S.camAuto; $('#oKey').value = S.apiKey; $('#oGKey').value = S.geminiKey; $('#oQKey').value = S.groqKey || '';
   $('#oReal').checked = S.realVoice; $('#oGVoice').value = S.gVoice; $('#oVClaude').value = S.cVoices.claude; $('#oVGemini').value = S.cVoices.gemini; $('#oVGroq').value = S.cVoices.groq; $('#oVMistral').value = S.cVoices.mistral || 'Puck'; $('#oVCerebras').value = S.cVoices.cerebras || 'Orus'; $('#oMKey').value = S.mistralKey || ''; $('#oCKey').value = S.cerebrasKey || ''; $('#oFx').checked = S.fx; $('#oVol').value = S.vol ?? 1;
@@ -2646,6 +2656,132 @@ $('#oSave').onclick = async () => {
   setMode(awake ? 'idle' : 'sleep');
   say('Réglages enregistrés.');
 };
+
+
+/* ---------- Sauvegarde en fichier + synchro entre appareils ---------- */
+const KEY_FIELDS = ['apiKey', 'geminiKey', 'groqKey', 'mistralKey', 'cerebrasKey', 'spClient'];
+function backupData(withKeys) {
+  const set = { ...S }; if (!withKeys) KEY_FIELDS.forEach((k) => delete set[k]);
+  return { jarvis: 'reglages', v: 1, date: new Date().toISOString(), settings: set, data: D };
+}
+function applyBackup(b, from) {
+  if (!b || b.jarvis !== 'reglages' || !b.settings) throw new Error('fichier');
+  const keep = {}; KEY_FIELDS.forEach((k) => { if (!(k in b.settings)) keep[k] = S[k]; });
+  S = Object.assign({}, DEFAULTS, b.settings, keep);
+  if (b.data) { for (const k of Object.keys(D)) delete D[k]; Object.assign(D, b.data); saveData(); }
+  saveSettings(); applyTheme(); appSync(); updateStatus(); document.title = S.name;
+  if (!$('#settings').classList.contains('hidden')) fillSettings();
+  say(`Réglages chargés${from ? ' depuis ' + from : ''}.`);
+}
+$('#oBkSave').onclick = async () => {
+  const txt = JSON.stringify(backupData($('#oBkKeys').checked), null, 1);
+  const name = `jarvis-reglages-${new Date().toISOString().slice(0, 10)}.json`;
+  try {
+    const f = new File([txt], name, { type: 'application/json' });
+    if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: 'Réglages Jarvis' }); return; }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  if (!IN_APP) {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'application/json' })); a.download = name;
+    document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+    $('#oSyncState').textContent = '✅ Fichier enregistré dans tes Téléchargements.'; return;
+  }
+  try { await navigator.clipboard.writeText(txt); $('#oSyncState').textContent = '📋 Réglages copiés : colle-les dans une Note puis enregistre-la dans Fichiers (ou utilise la synchro ci-dessous).'; }
+  catch { $('#oSyncState').textContent = 'Impossible de créer le fichier ici : utilise la synchro ci-dessous.'; }
+};
+$('#oBkLoad').onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { applyBackup(JSON.parse(await f.text()), 'le fichier'); $('#oSyncState').textContent = '✅ Réglages chargés.'; }
+  catch { $('#oSyncState').textContent = "❌ Ce fichier n'est pas une sauvegarde de Jarvis."; }
+};
+
+const SYNC = { es: null, key: null, topic: '', me: Math.random().toString(36).slice(2, 10) };
+const DEVICE = window.__jarvisApp ? 'iPhone (appli)' : /iPhone|iPad/.test(navigator.userAgent) ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Android' : 'PC';
+const b64 = (u8) => btoa(String.fromCharCode(...u8));
+const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+async function syncKeys(code) {
+  const raw = new TextEncoder().encode('jarvis-sync|' + code.toUpperCase().replace(/[^A-Z0-9]/g, ''));
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', raw));
+  const topic = 'jrv' + [...h.slice(0, 12)].map((x) => x.toString(16).padStart(2, '0')).join('');
+  const base = await crypto.subtle.importKey('raw', raw, 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: new TextEncoder().encode('jarvis-sync-v1'), iterations: 150000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  return { topic, key };
+}
+async function pack(obj) {
+  let bytes = new TextEncoder().encode(JSON.stringify(obj));
+  let z = 0;
+  if (window.CompressionStream) { bytes = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()); z = 1; }
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, SYNC.key, bytes));
+  return `j1.${z}.${b64(iv)}.${b64(ct)}`;
+}
+async function unpack(s) {
+  const [v, z, iv, ct] = s.split('.'); if (v !== 'j1') return null;
+  let bytes = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(iv) }, SYNC.key, unb64(ct)));
+  if (z === '1') bytes = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+async function syncSend(obj) {
+  if (!SYNC.key) return;
+  try {
+    const body = await pack({ ...obj, from: SYNC.me, dev: DEVICE });
+    if (body.length > 3900) { console.warn('synchro : message trop long'); return false; }
+    const r = await fetch('https://ntfy.sh/' + SYNC.topic, { method: 'POST', body });
+    return r.ok;
+  } catch (e) { console.warn('synchro', e); return false; }
+}
+let syncing = false;
+async function syncReceive(m) {
+  if (!m || !m.message) return;
+  localStorage.setItem('jarvis-sync-last', m.id);
+  let o; try { o = await unpack(m.message); } catch { return; }
+  if (!o || o.from === SYNC.me) return;
+  syncing = true;
+  try {
+    if (o.t === 'msg') addLog(o.who === 'me' ? 'me' : 'atlas', `<span style="opacity:.6;font-size:11px">${esc(o.dev)} ▸ </span>${esc(o.text)}`, true);
+    else if (o.t === 'settings') {
+      addLog('atlas', `📥 Réglages reçus depuis ${esc(o.dev)}. <button class="sbtn" id="syncApply">Les appliquer ici</button>`, true);
+      const btn = $('#syncApply'); if (btn) { btn.id = ''; btn.onclick = () => { try { applyBackup(o.backup, o.dev); btn.remove(); } catch { } }; }
+    }
+  } finally { syncing = false; }
+}
+async function syncStart(code, quiet) {
+  syncStop();
+  code = (code || '').trim().toUpperCase(); if (code.replace(/[^A-Z0-9]/g, '').length < 10) { $('#oSyncState').textContent = 'Le code doit faire au moins 10 caractères.'; return; }
+  if (!crypto.subtle) { $('#oSyncState').textContent = 'Synchro impossible sur ce navigateur.'; return; }
+  const { topic, key } = await syncKeys(code);
+  SYNC.topic = topic; SYNC.key = key; localStorage.setItem('jarvis-sync-code', code);
+  const since = localStorage.getItem('jarvis-sync-last') || '12h';
+  const es = new EventSource(`https://ntfy.sh/${topic}/sse?since=${encodeURIComponent(since)}`);
+  SYNC.es = es;
+  es.onmessage = (ev) => { try { const m = JSON.parse(ev.data); if (m.event === 'message') syncReceive(m); } catch { } };
+  es.onopen = () => { $('#oSyncState').textContent = `🟢 Relié (cet appareil : ${DEVICE}).`; };
+  es.onerror = () => { $('#oSyncState').textContent = '🟠 Connexion au relais perdue, je réessaie…'; };
+  if (!quiet) say('Appareils reliés. Tape le même code sur ton autre appareil.');
+}
+function syncStop() { if (SYNC.es) SYNC.es.close(); SYNC.es = null; SYNC.key = null; }
+$('#oSyncNew').onclick = () => {
+  const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = crypto.getRandomValues(new Uint8Array(12));
+  const c = 'JRV-' + [...r].map((x) => A[x % A.length]).join('').replace(/(.{4})(?=.)/g, '$1-');
+  $('#oSyncCode').value = c; syncStart(c);
+};
+$('#oSyncOn').onclick = () => syncStart($('#oSyncCode').value);
+$('#oSyncOff').onclick = () => { syncStop(); localStorage.removeItem('jarvis-sync-code'); $('#oSyncState').textContent = 'Cet appareil n\'est plus relié.'; };
+$('#oSyncPush').onclick = async () => {
+  if (!SYNC.key) { $('#oSyncState').textContent = 'Relie d\'abord cet appareil avec un code.'; return; }
+  const ok = await syncSend({ t: 'settings', backup: backupData($('#oBkKeys').checked) });
+  $('#oSyncState').textContent = ok ? '📤 Réglages envoyés. Sur l\'autre appareil, touche « Les appliquer ici ».' : '❌ Envoi impossible (trop gros ou pas de connexion). Utilise le fichier.';
+};
+// chaque message affiché part aussi vers les autres appareils
+const _addLog = addLog;
+addLog = function (who, html, isHTML) {
+  _addLog(who, html, isHTML);
+  if (!SYNC.key || syncing || (who !== 'me' && who !== 'atlas')) return;
+  const tmp = document.createElement('div'); tmp.innerHTML = isHTML ? html : esc(html);
+  tmp.querySelectorAll('button,input,label,script,style').forEach((x) => x.remove());
+  const text = tmp.textContent.trim().slice(0, 1500);
+  if (text) syncSend({ t: 'msg', who, text });
+};
+if (localStorage.getItem('jarvis-sync-code')) syncStart(localStorage.getItem('jarvis-sync-code'), true);
 
 /* ---------- Musique : Ma Musique (même site) + Spotify ---------- */
 const mmBus = 'BroadcastChannel' in self ? new BroadcastChannel('ma-musique') : null;
