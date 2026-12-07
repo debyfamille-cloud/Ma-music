@@ -376,12 +376,13 @@
     <label class="field"><span>🎨 Style</span><select id="oTheme"><option value="iron">Iron Man (fond rouge)</option><option value="blue">Jarvis (tout bleu)</option></select></label>
     <div class="row"><label class="sbtn" style="display:inline-block">🦾 Mettre ma propre image d'armure<input type="file" id="oArmImg" accept="image/*" style="display:none"></label><button class="sbtn" id="oArmDel">Dessin de base</button></div>
     <p style="font-size:12px;color:var(--dim);margin:-4px 0 10px">Choisis une image d'armure (fond uni, comme une image détourée). Jarvis en fait un contour bleu qui se construit, puis montre les vraies couleurs quand la modélisation arrive à 100 %. L'image reste seulement sur cet appareil.</p>
+    <label class="chk"><input type="checkbox" id="oLaunch"> Verrou au démarrage : Jarvis ne répond qu'après « lance le protocole de lancement »</label>
     <label class="chk"><input type="checkbox" id="oIntro"> Animation de démarrage (armure + pluie de code)</label>
     <label class="chk"><input type="checkbox" id="oSec"> 🛡 Protocole de sécurité : je me mets en pause tout seul en cas de surchauffe, de bugs en série ou d'IA en panne, puis je redémarre</label>
     <label class="chk"><input type="checkbox" id="oFeed"> Lignes de code et effets militaires sur l'écran</label>
     <label class="chk"><input type="checkbox" id="oStandby"> Écran de veille : l'écran reste allumé en noir, et Jarvis apparaît quand tu dis son nom</label>
-    <label class="field"><span>Reconnaissance de ta voix</span><select id="oStt"><option value="browser">Navigateur (rapide, gratuite)</option><option value="gemini">IA : Groq Whisper ou Gemini (comprend mieux, plus stable sur iPhone)</option></select>
-      <small>Si je comprends mal ou si le micro se coupe souvent, choisis Gemini.</small></label>
+    <label class="field"><span>Reconnaissance de ta voix</span><select id="oStt"><option value="mix">Mixte (recommandé) : « Jarvis » réveille, puis Whisper écoute ta phrase</option><option value="browser">Navigateur (rapide, gratuite)</option><option value="gemini">IA : Groq Whisper ou Gemini (comprend mieux, plus stable sur iPhone)</option></select>
+      <small>Mixte et IA ont besoin d'une clé Groq (gratuite) : ils comprennent beaucoup mieux que le micro de l'iPhone.</small></label>
     <label class="field"><span>Attendre la fin de ta phrase : <b id="oSilV"></b></span><input type="range" id="oSilence" min="0.8" max="4" step="0.2"><small>Plus à droite = je te laisse plus de temps avant de couper (si je te coupe au milieu des phrases).</small></label>
     <label class="chk"><input type="checkbox" id="oFollow"> Mode conversation : après ma réponse, je réécoute tout seul quelques secondes</label>
     <div class="row"><button class="sbtn" id="oMicTest">🎤 Tester le micro</button></div>
@@ -448,7 +449,7 @@ const isMobile = isIOS || /Android|Mobi/i.test(navigator.userAgent);
 const DEFAULTS = {
   name: 'JARVIS', user: 'Monsieur', voice: '', clap: !isMobile, clapSens: 0.5, handsFree: !isMobile,
   facing: isMobile ? 'environment' : 'user', interval: 5, hours: 24, camAuto: false, apiKey: '', geminiKey: '', realVoice: true, gVoice: 'Charon', fx: true, vol: 1, rate: 1.03, spClient: '',
-  groqKey: '', mistralKey: '', cerebrasKey: '', cVoices: { claude: 'Sulafat', gemini: 'Kore', groq: 'Fenrir', mistral: 'Puck', cerebras: 'Orus' }, realEco: false, stt: 'browser', silence: 1.6, followUp: true, standby: true, bgApp: false, theme: 'iron', feed: true, intro: true, secAuto: true, camShare: false
+  groqKey: '', mistralKey: '', cerebrasKey: '', cVoices: { claude: 'Sulafat', gemini: 'Kore', groq: 'Fenrir', mistral: 'Puck', cerebras: 'Orus' }, realEco: false, stt: 'browser', silence: 1.6, followUp: true, standby: true, bgApp: false, theme: 'iron', feed: true, intro: true, secAuto: true, camShare: false, launchLock: true
 };
 let S = Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem('atlas-settings') || '{}'));
 const saveSettings = () => localStorage.setItem('atlas-settings', JSON.stringify(S));
@@ -456,8 +457,10 @@ const saveSettings = () => localStorage.setItem('atlas-settings', JSON.stringify
 if (S.apiKey && !/^sk-ant-/.test(S.apiKey)) { if (!S.geminiKey) S.geminiKey = S.apiKey; S.apiKey = ''; saveSettings(); }
 const hasAI = () => !!(S.apiKey || S.geminiKey || S.groqKey || S.mistralKey || S.cerebrasKey);
 const sttKey = () => !!(S.groqKey || S.geminiKey);
+if (!localStorage.getItem('jarvis-mic-v34')) { localStorage.setItem('jarvis-mic-v34', '1'); if ((S.stt || 'browser') === 'browser') { S.stt = 'mix'; try { saveSettings(); } catch { } } }
+const useWhisper = () => sttKey() && (S.stt === 'gemini' || S.stt === 'mix') && Date.now() > sttCooldown;
 const MODEL = 'claude-opus-5-5';
-const APP_VERSION = '32';
+const APP_VERSION = '34';
 const MUSIC_URL = 'https://debyfamille-cloud.github.io/Ma-music/';
 
 const $ = s => document.querySelector(s);
@@ -475,11 +478,12 @@ const wakeWord = () => noAcc(clean(S.name)).replace(/[^a-z0-9 ]/g, '');
 let mode = 'boot', awake = false, lastActivity = Date.now(), veilT = 0;
 const LABELS = {
   boot: 'Initialisation…',
-  sleep: () => S.clap ? `En veille — tape deux fois dans tes mains ou dis « ${S.name} »` : (S.handsFree ? `En veille — dis « ${S.name} »` : 'Appuie sur le micro pour parler'),
+  sleep: () => (typeof LOCKED !== 'undefined' && LOCKED) ? 'Système activé — dis « lance le protocole de lancement »' : S.clap ? `En veille — tape deux fois dans tes mains ou dis « ${S.name} »` : (S.handsFree ? `En veille — dis « ${S.name} »` : 'Appuie sur le micro pour parler'),
   listen: 'À l\'écoute…', idle: 'Prêt', think: 'Analyse en cours…', speak: ''
 };
 function setMode(m) {
   mode = m;
+  if (m === 'speak' && rec && wantContinuous && !inCall && !groupMode) pauseRec();
   { const a = document.getElementById('armor'); if (a) a.classList.toggle('talk', m === 'speak' || m === 'listen'); }
   if (m === 'sleep') { clearTimeout(veilT); veilT = setTimeout(showVeil, 6000); } else if (m !== 'boot') hideVeil();
   try { musicDuck(m === 'speak' || (m === 'listen' && !S.handsFree)); } catch {}
@@ -793,9 +797,10 @@ function stopSpeaking() {
   sayId++;
   try { speechSynthesis.cancel(); } catch {}
   if (curSrc) { try { curSrc.onended = null; curSrc.stop(); } catch {} curSrc = null; playing = false; }
-  if (speaking) { speaking = false; speakEnd = Date.now(); setMode(awake ? (S.handsFree ? 'listen' : 'idle') : 'sleep'); }
+  if (speaking) { speaking = false; speakEnd = Date.now(); setMode(awake ? (S.handsFree ? 'listen' : 'idle') : 'sleep'); resumeRecSoon(); }
 }
-function endSpeak() { speaking = false; speakEnd = Date.now(); setMode(awake ? (S.handsFree ? 'listen' : 'idle') : 'sleep'); if (inCall) callColors(); maybeFollowUp(); }
+function resumeRecSoon() { setTimeout(() => { if (wantContinuous && !recRunning && !ptt && !speaking) restartRec(); }, 400); }
+function endSpeak() { resumeRecSoon(); speaking = false; speakEnd = Date.now(); setMode(awake ? (S.handsFree ? 'listen' : 'idle') : 'sleep'); if (inCall) callColors(); maybeFollowUp(); }
 async function say(text, logIt = true, fromAI = false, who = 'jarvis') {
   if (logIt) addLog(who === 'callee' ? 'callee' : 'atlas', text);
   lastSaid = text;
@@ -920,7 +925,13 @@ function makeRec(hands) {
           if (prev && lt.includes(lp)) ptt.finals = [t]; else if (!lp.endsWith(lt)) ptt.finals.push(t);
           ptt.alts = Array.from(res, a => a.transcript);
         }
-        else if (hands) { $('#interim').textContent = ''; onHeard(res[0].transcript, false, Array.from(res, a => a.transcript)); }
+        else if (hands) {
+          const t = res[0].transcript.trim(), lt = t.toLowerCase(), H = r.hold || (r.hold = { text: '', alts: [], timer: 0 }), lp = H.text.toLowerCase();
+          if (!lp || lt.includes(lp)) H.text = t; else if (!lp.includes(lt)) H.text = H.text + ' ' + t;
+          H.alts = Array.from(res, a => a.transcript);
+          clearTimeout(H.timer);
+          H.timer = setTimeout(() => { const x = H.text; H.text = ''; $('#interim').textContent = ''; if (x) onHeard(x, false, [x, ...H.alts.filter((a) => a.trim() !== x)]); }, 650);
+        }
       } else interim += res[0].transcript;
     }
     if (!hands && ptt && ptt.r === r) { ptt.heard = true; pttArm(); $('#interim').textContent = (ptt.finals.join(' ') + ' ' + interim).trim(); }
@@ -945,8 +956,9 @@ function makeRec(hands) {
   };
   return r;
 }
+function pauseRec() { const o = rec; rec = null; recRunning = false; if (o) { clearTimeout(o.hold?.timer); try { o.abort(); } catch {} } }
 function restartRec() {
-  if (!SR || !wantContinuous || ptt) return;
+  if (!SR || !wantContinuous || ptt || speaking) return;
   const old = rec; rec = null;
   try { old && old.abort(); } catch {}
   rec = makeRec(true); lastRecStart = Date.now();
@@ -956,7 +968,7 @@ function startContinuous() { if (!SR) return; wantContinuous = true; restartRec(
 function stopContinuous() { wantContinuous = false; const r = rec; rec = null; try { r && r.stop(); } catch {} }
 // Chien de garde : relance le micro s'il s'est coupé tout seul (ça arrive souvent sur téléphone)
 setInterval(() => {
-  if (!SR || !wantContinuous || ptt || document.hidden) return;
+  if (!SR || !wantContinuous || ptt || document.hidden || speaking) return;
   const now = Date.now();
   if (!recRunning && now - lastRecStart > 2500) restartRec();
   else if (recRunning && !speaking && now - lastRecEvent > 60000) restartRec();   // figé
@@ -989,7 +1001,7 @@ function pttFinish(r) {
 function pttStart(follow) {
   if (ptt) return;
   awake = true; lastActivity = Date.now();
-  if (sttKey() && (S.stt === 'gemini' || !SR) && Date.now() > sttCooldown) return gemStart(follow);
+  if (sttKey() && (S.stt === 'gemini' || S.stt === 'mix' || !SR) && Date.now() > sttCooldown) return gemStart(follow);
   if (!SR) { addLog('atlas', 'Ce navigateur ne gère pas la reconnaissance vocale. Ajoute une clé Gemini (reconnaissance Gemini), utilise Chrome, Edge ou Safari, ou écris ta commande.'); return; }
   if (rec) { const o = rec; rec = null; try { o.abort(); } catch {} }   // coupe l'écoute continue pendant ce temps
   const r = makeRec(false);
@@ -1000,7 +1012,7 @@ function pttStart(follow) {
 function pushToTalk() {
   stopSpeaking(); audioOut(); followPending = false;
   if (ptt) return pttStop();                                   // 2e appui : j'arrête et j'envoie
-  if (S.handsFree && S.stt !== 'gemini') { wake(true); if (!recRunning) restartRec(); return; }
+  if (S.handsFree && !useWhisper()) { wake(true); if (!recRunning) restartRec(); return; }
   pttStart(false);
 }
 
@@ -1036,6 +1048,20 @@ async function gemStart(follow) {
   };
   src.connect(proc); proc.connect(ctx.destination);
   p.src = src; p.proc = proc;
+}
+// Coupe les silences au début/à la fin et monte le volume si tu parles doucement (Whisper comprend mieux)
+function trimNorm(chunks, rate) {
+  if (!chunks.length) return chunks;
+  const rms = chunks.map((c) => { let x = 0; for (let i = 0; i < c.length; i++) x += c[i] * c[i]; return Math.sqrt(x / c.length); });
+  const sorted = [...rms].sort((a, b) => a - b), floor = sorted[Math.floor(sorted.length * 0.2)] || 0, top = sorted[sorted.length - 1];
+  const th = Math.max(0.01, floor * 2.5, top * 0.12), pad = Math.ceil(0.35 * rate / chunks[0].length);
+  let a = rms.findIndex((v) => v > th), b = rms.length - 1 - [...rms].reverse().findIndex((v) => v > th);
+  if (a < 0) return chunks;
+  a = Math.max(0, a - pad); b = Math.min(chunks.length - 1, b + pad);
+  const out = chunks.slice(a, b + 1);
+  let peak = 0; for (const c of out) for (let i = 0; i < c.length; i++) { const v = Math.abs(c[i]); if (v > peak) peak = v; }
+  const g = peak > 0 && peak < 0.6 ? Math.min(8, 0.85 / peak) : 1;
+  return g === 1 ? out : out.map((c) => c.map((v) => v * g));
 }
 function encodeWav(chunks, rate, out = 16000) {
   const len = chunks.reduce((a, c) => a + c.length, 0), all = new Float32Array(len);
@@ -1087,7 +1113,7 @@ async function gemStop() {
   }
   setMode('think'); $('#interim').textContent = 'Je transcris…';
   try {
-    const text = await transcribe(encodeWav(p.chunks, rate));
+    const text = await transcribe(encodeWav(trimNorm(p.chunks, rate), rate));
     $('#interim').textContent = ''; setMode(awake ? 'idle' : 'sleep');
     if (micTest) return micTestDone(text);
     if (!text) { if (!p.follow) say('Je n\'ai pas compris. Tu peux répéter ?'); return; }
@@ -1103,7 +1129,7 @@ async function gemStop() {
 }
 // Mode conversation : après ma réponse, je réécoute quelques secondes sans qu'il faille réappuyer
 function maybeFollowUp() {
-  if (!followPending || S.handsFree || groupMode || micTest) return;
+  if (!followPending || (S.handsFree && !useWhisper()) || groupMode || micTest) return;
   followPending = false;
   if (Date.now() - followAt > 45000) return;
   setTimeout(() => { if (!speaking && !ptt && awake) pttStart(true); }, 350);
@@ -1133,17 +1159,42 @@ function findWake(n) {
   }
   return null;
 }
+// Enlève les répétitions du micro : « quelle heure quelle heure est-il » -> « quelle heure est-il »
+function dedupeSpeech(t) {
+  let w = (t || '').trim().split(/\s+/).filter(Boolean), changed = true;
+  const key = (x) => noAcc(x.toLowerCase()).replace(/[^a-z0-9]/g, '');
+  while (changed) {
+    changed = false;
+    outer: for (let len = Math.floor(w.length / 2); len >= 1; len--) for (let i = 0; i + 2 * len <= w.length; i++) {
+      let same = true; for (let k = 0; k < len; k++) if (key(w[i + k]) !== key(w[i + len + k])) { same = false; break; }
+      if (same && (len > 1 || key(w[i]).length > 3)) { w.splice(i, len); changed = true; break outer; }
+    }
+  }
+  // phrase reprise depuis le début (« quelle heure quelle heure est-il » déjà traité) ou préfixe partiel répété
+  return w.join(' ');
+}
+// Est-ce Jarvis qui s'entend lui-même dans le haut-parleur ?
+function isEcho(text) {
+  if (!lastSaid || Date.now() - speakEnd > 8000) return false;
+  { const t = noAcc(text.toLowerCase()); if (typeof LOCKED !== 'undefined' && LOCKED && LAUNCH_RE.test(t) && !/^veuillez\b/.test(t)) return false; }
+  const a = noAcc(text.toLowerCase()).match(/[a-z0-9]{3,}/g) || [], b = new Set(noAcc(lastSaid.toLowerCase()).match(/[a-z0-9]{3,}/g) || []);
+  if (a.length < 2) return false;
+  return a.filter((x) => b.has(x)).length / a.length >= 0.7;
+}
 function onHeard(text, direct, alts = [text]) {
-  text = text.trim(); if (!text) return;
-  if (!direct && (speaking || Date.now() - speakEnd < 500)) return; // évite qu'il s'entende parler
+  text = dedupeSpeech(text); alts = alts.map(dedupeSpeech); if (!text) return;
+  if (!direct && isEcho(text)) return;
+  if (!direct && (speaking || Date.now() - speakEnd < 1200)) return; // évite qu'il s'entende parler
   let hit = null, src = text;
   for (const a of alts) { const h = findWake(noAcc(clean(a))); if (h) { hit = h; src = clean(a); break; } }
   if (!awake && !direct) {
-    if (!hit) return;
+    if (!hit) { if (LOCKED && alts.some((a) => LAUNCH_RE.test(noAcc(clean(a))))) { addLog('me', text); command(text); } return; }
     const rest = src.slice(hit.i + hit.len).replace(/^[\s,]+/, '');
     awake = true; lastActivity = Date.now(); beep(1200, 0.08);
     addLog('me', text);
-    if (rest.length > 2) command(rest); else say(`Oui, ${S.user} ?`);
+    if (rest.length > 2) command(rest);
+    else if (S.stt === 'mix' && useWhisper()) { setMode('listen'); pttStart(false); }
+    else say(`Oui, ${S.user} ?`);
     return;
   }
   if (groupMode && !direct && groupHeard(text, alts)) return;
@@ -2141,11 +2192,28 @@ const HELP_HTML = `<b>Commandes</b><br>
 👂 « Écoute en permanence » : dis mon nom à tout moment, j'apparais sur l'écran<br>
 🤖 Avec la clé IA : pose n'importe quelle question.`;
 
+// Verrou de démarrage : rien ne marche avant « lance le protocole de lancement »
+let LOCKED = false;
+const LAUNCH_RE = /\b(lance|lancer|lancez|lances|demarre|demarrer|demarrez|active|activer|activez|engage|engager|enclenche|execute|initialise)\b.*\bprotocoles? de lancement\b|^(le )?protocoles? de lancement$/;
+function launchProtocol() {
+  LOCKED = false; awake = true; lastActivity = Date.now();
+  const ar = $('#armor'); ar.classList.remove('lit'); setTimeout(() => ar.classList.add('lit'), 350);
+  ['PROTOCOLE DE LANCEMENT ▸ ENGAGÉ', 'RÉACTEUR ARK ▸ 100 %', 'ARMURE ▸ SYNCHRONISÉE', 'COMMANDES VOCALES ▸ DÉVERROUILLÉES', `${S.name.toUpperCase()} ▸ OPÉRATIONNEL`]
+    .forEach((t, i) => setTimeout(() => feedLine(t, i === 4 ? 'hi' : 'ok'), i * 300));
+  beep(880, 0.08); setTimeout(() => beep(1320, 0.1), 160);
+  setMode(S.handsFree ? 'listen' : 'idle');
+  return say(`Protocole de lancement engagé. Tous les systèmes sont opérationnels. À votre service, ${S.user}.`);
+}
 async function command(raw, fromAI) {
   lastActivity = Date.now();
   const low0 = stripFillers(clean(raw)), n0 = noAcc(low0);   // texte tel quel (pour extraire un objet)
   const low = frNumbers(low0), n = frNumbers(n0);            // nombres en lettres -> chiffres
   let m;
+  if (LOCKED && !fromAI) {
+    if (LAUNCH_RE.test(n) || LAUNCH_RE.test(noAcc(clean(raw)))) return launchProtocol();
+    feedLine('ACCÈS REFUSÉ ▸ PROTOCOLE DE LANCEMENT REQUIS', 'warn');
+    return say('Veuillez lancer le protocole de lancement.');
+  }
 
   // « Gemini et Grok, rejoignez l'appel » : mode groupe + appel en une seule phrase
   if (isJoinCall(n)) {
@@ -2709,7 +2777,7 @@ $('#txt').addEventListener('keydown', e => {
 /* ---------- Réglages ---------- */
 function fillSettings() {
   $('#oName').value = S.name; $('#oUser').value = S.user; $('#oVoice').value = S.voice;
-  $('#oClap').checked = S.clap; $('#oClapSens').value = S.clapSens; $('#oHands').checked = S.handsFree; $('#oStandby').checked = !!S.standby; $('#oSyncCode').value = localStorage.getItem('jarvis-sync-code') || ''; $('#oSyncState').textContent = SYNC.key ? `🟢 Relié (cet appareil : ${DEVICE}).` : ''; $('#oTheme').value = S.theme || 'iron'; $('#oIntro').checked = S.intro !== false; $('#oSec').checked = S.secAuto !== false; $('#oCamShare').checked = !!S.camShare; $('#oFeed').checked = S.feed !== false; $('#oBg').checked = !!S.bgApp; $('#oBgWrap').style.display = window.__jarvisApp ? '' : 'none'; $('#oEdt').value = edtLines();
+  $('#oClap').checked = S.clap; $('#oClapSens').value = S.clapSens; $('#oHands').checked = S.handsFree; $('#oStandby').checked = !!S.standby; $('#oSyncCode').value = localStorage.getItem('jarvis-sync-code') || ''; $('#oSyncState').textContent = SYNC.key ? `🟢 Relié (cet appareil : ${DEVICE}).` : ''; $('#oTheme').value = S.theme || 'iron'; $('#oIntro').checked = S.intro !== false; $('#oLaunch').checked = S.launchLock !== false; $('#oSec').checked = S.secAuto !== false; $('#oCamShare').checked = !!S.camShare; $('#oFeed').checked = S.feed !== false; $('#oBg').checked = !!S.bgApp; $('#oBgWrap').style.display = window.__jarvisApp ? '' : 'none'; $('#oEdt').value = edtLines();
   $('#oFacing').value = S.facing; $('#oInterval').value = S.interval; $('#oHours').value = S.hours;
   $('#oCamAuto').checked = S.camAuto; $('#oKey').value = S.apiKey; $('#oGKey').value = S.geminiKey; $('#oQKey').value = S.groqKey || '';
   $('#oReal').checked = S.realVoice; $('#oGVoice').value = S.gVoice; $('#oVClaude').value = S.cVoices.claude; $('#oVGemini').value = S.cVoices.gemini; $('#oVGroq').value = S.cVoices.groq; $('#oVMistral').value = S.cVoices.mistral || 'Puck'; $('#oVCerebras').value = S.cVoices.cerebras || 'Orus'; $('#oMKey').value = S.mistralKey || ''; $('#oCKey').value = S.cerebrasKey || ''; $('#oFx').checked = S.fx; $('#oVol').value = S.vol ?? 1;
@@ -2788,7 +2856,7 @@ $('#oSave').onclick = async () => {
   S.user = $('#oUser').value.trim() || 'Monsieur';
   S.voice = $('#oVoice').value;
   S.clap = $('#oClap').checked; S.clapSens = +$('#oClapSens').value;
-  S.handsFree = $('#oHands').checked && !!SR; S.standby = $('#oStandby').checked; S.theme = $('#oTheme').value; S.intro = $('#oIntro').checked; S.secAuto = $('#oSec').checked; S.camShare = $('#oCamShare').checked; if (!S.camShare) camShareStopAll(); S.feed = $('#oFeed').checked; applyTheme(); S.bgApp = $('#oBg').checked; appSync(); setEdtFromText($('#oEdt').value);
+  S.handsFree = $('#oHands').checked && !!SR; S.standby = $('#oStandby').checked; S.theme = $('#oTheme').value; S.intro = $('#oIntro').checked; S.launchLock = $('#oLaunch').checked; S.secAuto = $('#oSec').checked; S.camShare = $('#oCamShare').checked; if (!S.camShare) camShareStopAll(); S.feed = $('#oFeed').checked; applyTheme(); S.bgApp = $('#oBg').checked; appSync(); setEdtFromText($('#oEdt').value);
   S.facing = $('#oFacing').value;
   S.interval = Math.max(1, parseInt($('#oInterval').value, 10) || 5);
   S.hours = Math.max(1, parseInt($('#oHours').value, 10) || 24);
@@ -4276,11 +4344,17 @@ $('#goBtn').onclick = async () => {
   keepAwake();
   if (S.camAuto) await startCam();
   setMode('sleep'); updateStatus();
+  LOCKED = S.launchLock !== false;
   // Ouvert par le raccourci Siri (« Dis Siri, Jarvis ») : il répond et écoute tout de suite
   if (SIRI && SIRI_Q) { history.replaceState(null, '', location.pathname); awake = true; lastActivity = Date.now(); addLog('me', SIRI_Q); return command(SIRI_Q); }
   if (SIRI) { history.replaceState(null, '', location.pathname); awake = true; lastActivity = Date.now(); if (!S.handsFree) { followPending = true; followAt = Date.now(); } return say(pickOne([`Oui, ${S.user} ?`, `Je vous écoute, ${S.user}.`, 'Oui ?'])); }
   const how = S.clap ? `Tape deux fois dans tes mains ou dis « ${S.name} » pour me réveiller.`
     : S.handsFree ? `Dis « ${S.name} » pour me réveiller.` : 'Appuie sur le micro pour me parler.';
+  if (LOCKED) {
+    setMode('sleep');
+    feedLine('SYSTÈME ▸ ACTIVÉ', 'ok'); feedLine('EN ATTENTE ▸ PROTOCOLE DE LANCEMENT', 'warn');
+    return say('Système activé. Veuillez lancer le protocole de lancement.');
+  }
   say(`${S.name} en ligne. ${how}`);
 };
 (async () => {
