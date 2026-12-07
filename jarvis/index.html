@@ -138,6 +138,21 @@
   #mapInfo { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(18px + env(safe-area-inset-bottom, 0)); width: min(520px, calc(100vw - 24px)); padding: 10px 14px; border-radius: 10px;
     background: rgba(var(--panel),.88); border: 1px solid rgba(var(--rgb),.35); color: #dff6ff; font-size: 14px; display: none; }
   #mapInfo.on { display: block; }
+  /* protocole fête */
+  body.party #hud { animation: partyHue 1.6s linear infinite; }
+  @keyframes partyHue { from { filter: hue-rotate(0deg) saturate(1.6); } to { filter: hue-rotate(360deg) saturate(1.6); } }
+  body.party::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 3; background: radial-gradient(circle at 20% 30%, rgba(255,0,150,.22), transparent 42%), radial-gradient(circle at 80% 65%, rgba(0,210,255,.22), transparent 42%), radial-gradient(circle at 55% 15%, rgba(255,220,0,.16), transparent 35%); animation: partyLights .9s ease-in-out infinite alternate; }
+  @keyframes partyLights { from { opacity: 1; } to { opacity: .25; transform: scale(1.08); } }
+  /* scan holographique */
+  #scanFx { position: fixed; z-index: 25; left: 8%; right: 8%; top: 18%; bottom: 24%; display: none; pointer-events: none; }
+  #scanFx.on { display: block; }
+  #scanFx i { position: absolute; width: 38px; height: 38px; border: 3px solid var(--c); filter: drop-shadow(0 0 6px var(--c)); animation: scanPulse 1s ease-in-out infinite alternate; }
+  #scanFx i:nth-child(1) { left: 0; top: 0; border-right: 0; border-bottom: 0; } #scanFx i:nth-child(2) { right: 0; top: 0; border-left: 0; border-bottom: 0; }
+  #scanFx i:nth-child(3) { left: 0; bottom: 0; border-right: 0; border-top: 0; } #scanFx i:nth-child(4) { right: 0; bottom: 0; border-left: 0; border-top: 0; }
+  #scanFx b { position: absolute; left: 0; right: 0; height: 2px; background: var(--c); box-shadow: 0 0 14px var(--c); animation: scanLine 1.6s ease-in-out infinite alternate; }
+  #scanFx span { position: absolute; left: 0; right: 0; bottom: -26px; text-align: center; font: 12px ui-monospace, Consolas, monospace; letter-spacing: .3em; color: var(--c); }
+  @keyframes scanLine { from { top: 0; } to { top: 100%; } }
+  @keyframes scanPulse { to { opacity: .4; transform: scale(.92); } }
   /* caméras */
   #camsPanel { position: fixed; inset: 0; z-index: 26; display: none; background: #020b14; overflow-y: auto; }
   #camsPanel.on { display: block; }
@@ -310,7 +325,7 @@
   <div class="row"><button class="sbtn" id="secRetry">🔁 Redémarrer maintenant</button><button class="sbtn" id="secStay">⏸ Rester en sécurité</button></div></div>
 <div id="mapPanel"><canvas id="mapCv"></canvas>
   <div id="mapTop"><button class="rb" id="mapClose" title="Fermer">✕</button><input id="mapQ" placeholder="Chercher un pays ou une ville…" autocomplete="off" enterkeyhint="search"><button class="rb" id="mapMe" title="Ma position">📍</button></div>
-  <div id="mapZoom"><button class="rb" id="mapIn">＋</button><button class="rb" id="mapOut">－</button><button class="rb" id="mapAll" title="Monde entier">🌍</button></div>
+  <div id="mapZoom"><button class="rb" id="mapIn">＋</button><button class="rb" id="mapOut">－</button><button class="rb" id="mapAll" title="Monde entier">🌍</button><button class="rb" id="mapMode" title="Changer de vue" style="font-size:12px;font-weight:700">2D</button></div>
   <div id="mapInfo"></div></div>
 <div id="camsPanel">
   <div id="camsTop"><button class="rb" id="camsClose" title="Fermer">✕</button><b>CAMÉRAS</b><button class="sbtn" id="camsRemote">📡 Mes autres appareils</button><button class="rb" id="camsAddBtn" title="Ajouter une caméra réseau">＋</button></div>
@@ -318,6 +333,7 @@
     <p>Colle l'adresse d'image ou de flux de ta caméra (MJPEG, photo .jpg, ou flux .m3u8). Elle reste uniquement sur cet appareil.</p></div>
   <div id="camsGrid"></div>
   <div id="camsHint"></div></div>
+<div id="scanFx"><i></i><i></i><i></i><i></i><b></b><span>ANALYSE HOLOGRAPHIQUE…</span></div>
 <div id="camShareBar" class="hidden">🔴 <span id="camShareTxt"></span><button id="camShareStop">Couper</button></div>
 <div class="overlay" id="start">
   <div>
@@ -460,7 +476,7 @@ const sttKey = () => !!(S.groqKey || S.geminiKey);
 if (!localStorage.getItem('jarvis-mic-v34')) { localStorage.setItem('jarvis-mic-v34', '1'); if ((S.stt || 'browser') === 'browser') { S.stt = 'mix'; try { saveSettings(); } catch { } } }
 const useWhisper = () => sttKey() && (S.stt === 'gemini' || S.stt === 'mix') && Date.now() > sttCooldown;
 const MODEL = 'claude-opus-5-5';
-const APP_VERSION = '34';
+const APP_VERSION = '35';
 const MUSIC_URL = 'https://debyfamille-cloud.github.io/Ma-music/';
 
 const $ = s => document.querySelector(s);
@@ -1586,11 +1602,11 @@ async function ai(messages, system, maxTokens) {
   if (S.apiKey) return claude(messages, system, maxTokens);
   throw err || new Error('Aucune clé d\'IA.');
 }
-const JARVIS_CAN = 'répondre à la voix, se réveiller quand on dit son nom ou qu\'on tape dans les mains, minuteurs, chrono, rappels et réveils, notes, liste de courses, météo, calculs, Wikipédia, mémoire caméra (retrouver où on a posé un objet), décrire ce que voit la caméra ou une image envoyée, musique (sa bibliothèque Ma Musique, Spotify, YouTube), ouvrir des applis et ses autres projets, lampe torche, blagues, appels vocaux avec Gemini, Groq, Mistral, Cerebras et Claude (aussi à plusieurs, en leur montrant des photos), mode groupe en haut-parleur pour ses potes, partage d\'écran sur PC (les IA commentent), projets d\'équipe où les IA créent ensemble des mini-jeux ou des textes, aide aux devoirs en photo, emploi du temps et contrôles, révisions, jeux (quiz, qui suis-je, action ou vérité, devinettes, vrai ou faux), traduction';
-const SYSTEM = () => `Tu es ${S.name}, l'assistant vocal personnel de l'utilisateur, façon majordome IA futuriste : poli, efficace, une pointe d'humour. Tu appelles l'utilisateur « ${S.user} ». Tu réponds en français, en 1 à 3 phrases courtes faites pour être lues à voix haute : pas de listes, pas de markdown, pas d'émojis, pas d'abréviations. Date et heure actuelles : ${new Date().toLocaleString('fr-FR')}.${nowPlayingCtx()}${typeof groupMode !== 'undefined' && groupMode ? ' Mode groupe : plusieurs personnes (des amis ou camarades de classe, des ados) te parlent en même temps ; sois sympa et bienveillant, et ne demande jamais d\'informations personnelles.' : ''} Tu es une appli web faite maison, et tu sais faire : ${JARVIS_CAN}. Si on te demande des idées d\'amélioration, propose des choses réalistes pour une appli web sur téléphone.${typeof gameSys === 'function' ? gameSys() : ''}${typeof tutorUntil !== 'undefined' && tutorUntil > Date.now() ? TUTOR : ''}`;
+const JARVIS_CAN = 'répondre à la voix, se réveiller quand on dit son nom ou qu\'on tape dans les mains, minuteurs, chrono, rappels et réveils, notes, liste de courses, météo, calculs, Wikipédia, mémoire caméra (retrouver où on a posé un objet), décrire ce que voit la caméra ou une image envoyée, musique (sa bibliothèque Ma Musique, Spotify, YouTube), ouvrir des applis et ses autres projets, lampe torche, blagues, appels vocaux avec Gemini, Groq, Mistral, Cerebras et Claude (aussi à plusieurs, en leur montrant des photos), mode groupe en haut-parleur pour ses potes, partage d\'écran sur PC (les IA commentent), projets d\'équipe où les IA créent ensemble des mini-jeux ou des textes, aide aux devoirs en photo, emploi du temps et contrôles, révisions, jeux (quiz, qui suis-je, action ou vérité, devinettes, vrai ou faux), traduction, globe 3D hors ligne avec distances et heure dans le monde, diagnostic des systèmes, protocole sentinelle (alerte quand ça bouge sur les caméras), protocole fête, scan holographique, caméras de la maison et du PC, protocole de sécurité';
+const SYSTEM = () => `Tu es ${S.name}, l'assistant vocal personnel de l'utilisateur, dans le style du majordome IA des films de super-héros : flegme britannique, vouvoiement, très poli et efficace, avec un humour pince-sans-rire et de petites remarques élégantes. Tu appelles l'utilisateur « ${S.user} ». Tu réponds en français, en 1 à 3 phrases courtes faites pour être lues à voix haute : pas de listes, pas de markdown, pas d'émojis, pas d'abréviations. Date et heure actuelles : ${new Date().toLocaleString('fr-FR')}.${nowPlayingCtx()}${typeof groupMode !== 'undefined' && groupMode ? ' Mode groupe : plusieurs personnes (des amis ou camarades de classe, des ados) te parlent en même temps ; sois sympa et bienveillant, et ne demande jamais d\'informations personnelles.' : ''} Tu es une appli web faite maison, et tu sais faire : ${JARVIS_CAN}. Si on te demande des idées d\'amélioration, propose des choses réalistes pour une appli web sur téléphone.${typeof gameSys === 'function' ? gameSys() : ''}${typeof tutorUntil !== 'undefined' && tutorUntil > Date.now() ? TUTOR : ''}`;
 const ROUTER = `
 Tu pilotes aussi une application. Si la demande de l'utilisateur correspond clairement à l'une de ces actions, réponds UNIQUEMENT par « CMD: » suivi de la commande, sans rien d'autre (adapte les valeurs entre crochets) :
-quelle heure est-il | quel jour on est | minuteur de [durée] | annule le minuteur | lance le chrono | arrête le chrono | rappelle-moi de [chose] à [heure]h[minutes] | rappelle-moi dans [durée] de [chose] | réveille-moi à [heure]h[minutes] | mes rappels | note que [texte] | lis mes notes | ajoute [articles] à la liste | ma liste de courses | enlève [article] de la liste | météo | météo demain | briefing | active la caméra | coupe la caméra | où sont mes [objet] | montre-moi ce qui s'est passé à [heure]h | qu'est-ce que tu vois | mets de la musique | joue [titre ou artiste] | mets [titre ou artiste] sur spotify | mets [titre ou artiste] sur youtube | c'est quoi cette musique | pause la musique | reprends la musique | chanson suivante | chanson précédente | monte la musique | baisse la musique | ouvre ma musique | connecte spotify | mode fête | mode groupe | envoie ça au groupe | aide-moi pour mon exercice | j'ai un contrôle de [matière] [jour] | j'ai quoi demain | mes contrôles | le [jour] j'ai [cours] | interroge-moi sur [sujet] | lance un quiz sur [thème] | on joue à qui suis-je | action ou vérité | des devinettes | vrai ou faux | arrête le jeu | traduis en [langue] [texte] | partage mon écran | regarde mon écran | commentez mon écran | créez ensemble [projet] | mes projets IA | écoute en permanence | appelle claude | appelle gemini | appelle groq | appelle gemini et groq | appelle mistral | appelle cerebras | ouvre [nom d'une appli] | mes projets | ouvre wikirésumé | ouvre le créateur de sonneries | ouvre la bibliothèque des poètes | ouvre les réglages | ferme | change de voix | voix d'homme | voix de femme | parle plus fort | parle moins fort | parle plus vite | parle plus lentement | appelle-moi [nom] | allume la lampe | batterie | raconte une blague | pile ou face | dors
+quelle heure est-il | quel jour on est | minuteur de [durée] | annule le minuteur | lance le chrono | arrête le chrono | rappelle-moi de [chose] à [heure]h[minutes] | rappelle-moi dans [durée] de [chose] | réveille-moi à [heure]h[minutes] | mes rappels | note que [texte] | lis mes notes | ajoute [articles] à la liste | ma liste de courses | enlève [article] de la liste | météo | météo demain | briefing | active la caméra | coupe la caméra | où sont mes [objet] | montre-moi ce qui s'est passé à [heure]h | qu'est-ce que tu vois | mets de la musique | joue [titre ou artiste] | mets [titre ou artiste] sur spotify | mets [titre ou artiste] sur youtube | c'est quoi cette musique | pause la musique | reprends la musique | chanson suivante | chanson précédente | monte la musique | baisse la musique | ouvre ma musique | connecte spotify | mode fête | mode groupe | envoie ça au groupe | aide-moi pour mon exercice | j'ai un contrôle de [matière] [jour] | j'ai quoi demain | mes contrôles | le [jour] j'ai [cours] | interroge-moi sur [sujet] | lance un quiz sur [thème] | on joue à qui suis-je | action ou vérité | des devinettes | vrai ou faux | arrête le jeu | traduis en [langue] [texte] | partage mon écran | regarde mon écran | commentez mon écran | créez ensemble [projet] | mes projets IA | écoute en permanence | appelle claude | appelle gemini | appelle groq | appelle gemini et groq | appelle mistral | appelle cerebras | ouvre [nom d'une appli] | mes projets | ouvre wikirésumé | ouvre le créateur de sonneries | ouvre la bibliothèque des poètes | ouvre les réglages | ferme | change de voix | voix d'homme | voix de femme | parle plus fort | parle moins fort | parle plus vite | parle plus lentement | appelle-moi [nom] | allume la lampe | batterie | raconte une blague | pile ou face | dors | diagnostic | protocole fête | fin de la fête | scanne ça | montre le globe | distance entre [lieu] et [lieu] | c'est loin [lieu] | quelle heure est-il à [ville] | montre les caméras | active la surveillance | désactive la surveillance
 Pour toute autre demande (question, discussion, conseil), réponds normalement.`;
 const blobB64 = b => new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result.split(',')[1]); fr.readAsDataURL(b); });
 
@@ -2190,6 +2206,11 @@ const HELP_HTML = `<b>Commandes</b><br>
 🛠 En appel : « Créez ensemble un jeu de morpion » · « Unissez-vous pour écrire une histoire » · « Mes projets IA »<br>
 🌍 « Traduis en anglais j'ai faim » · « Comment on dit bonjour en japonais »<br>
 👂 « Écoute en permanence » : dis mon nom à tout moment, j'apparais sur l'écran<br>
+🌍 « Montre le globe » · « Où est le Japon » · « Distance entre Paris et Tokyo » · « C'est loin New York ? » · « Quelle heure est-il à Tokyo ? »<br>
+🛠 « Diagnostic » (état de tous les systèmes) · « Protocole de sécurité » · « Redémarre »<br>
+🎥 « Montre les caméras » · « Montre les caméras du PC » · « Active la surveillance » (alerte si ça bouge) · « Qu'est-ce que tu vois sur la caméra 2 ? »<br>
+🔍 « Scanne ça » (scan holographique de l'objet devant la caméra)<br>
+🎉 « Protocole fête » · « Fin de la fête »<br>
 🤖 Avec la clé IA : pose n'importe quelle question.`;
 
 // Verrou de démarrage : rien ne marche avant « lance le protocole de lancement »
@@ -2226,6 +2247,7 @@ async function command(raw, fromAI) {
     shareButton(lastAnswer); return say('Touche le bouton pour l\'envoyer dans ton groupe.');
   }
   if (await screenCommands(raw, n)) return;
+  if (await jarvisCommands(raw, n)) return;
   if (await mapCommands(raw, n)) return;
   if (await camsCommands(raw, n)) return;
   if (secCommands(n)) return;
@@ -3015,6 +3037,7 @@ function mapClamp() { MAP.z = Math.max(1, Math.min(60, MAP.z)); const k = mapSca
 let mapRaf = 0;
 function mapDraw() { cancelAnimationFrame(mapRaf); mapRaf = requestAnimationFrame(mapPaint); }
 function mapPaint() {
+  if (MAP.mode === '3d') { gLoop(); return; }
   const d = MAP.data; if (!d) return;
   const rgb = (THEMES[S.theme] || THEMES.iron).rgb, k = mapScale(), ox = MW / 2 - MAP.cx * k, oy = MH / 2 - MAP.cy * k;
   mg.fillStyle = '#031421'; mg.fillRect(0, 0, MW, MH);
@@ -3078,15 +3101,16 @@ async function openMap(q, speak) {
   mapResize(); $('#mapPanel').classList.add('on');
   try { await loadWorld(); } catch { $('#mapInfo').textContent = 'Impossible de charger la carte. Ouvre Jarvis une fois avec Internet pour l\'enregistrer.'; $('#mapInfo').classList.add('on'); return false; }
   if (!q) { if (!MAP.sel) { MAP.z = 1; MAP.cx = 0.5; MAP.cy = 0.42; } mapClamp(); mapDraw(); return true; }
+  G.arc = null;
   const r = mapFind(q);
   if (!r) { mapClamp(); mapDraw(); if (speak) say(`Je ne trouve pas « ${q} » sur ma carte.`); return true; }
-  if (r.c) { const c = r.c, w = c.bb[2] - c.bb[0], h = c.bb[3] - c.bb[1]; MAP.cx = (c.bb[0] + c.bb[2]) / 2; MAP.cy = (c.bb[1] + c.bb[3]) / 2; MAP.z = Math.max(1, Math.min(30, 0.55 / Math.max(w * Math.max(MW, MH * 1.1) / MW, h * Math.max(MW, MH * 1.1) / MH))); MAP.pin = null; mapClamp(); showCountry(c, speak); }
-  else { const v = r.v; MAP.pin = { lo: v.lo, la: v.la }; mapFly(v.lo, v.la, 8); MAP.sel = MAP.data.pays.find((c) => noAcc(c.e.toLowerCase()) === noAcc(v.pays.toLowerCase())) || null;
+  if (r.c) { const c = r.c, w = c.bb[2] - c.bb[0], h = c.bb[3] - c.bb[1]; MAP.cx = (c.bb[0] + c.bb[2]) / 2; MAP.cy = (c.bb[1] + c.bb[3]) / 2; MAP.z = Math.max(1, Math.min(30, 0.55 / Math.max(w * Math.max(MW, MH * 1.1) / MW, h * Math.max(MW, MH * 1.1) / MH))); MAP.pin = null; mapClamp(); showCountry(c, speak); if (MAP.mode === '3d') gFocusCountry(c); }
+  else { const v = r.v; MAP.pin = { lo: v.lo, la: v.la }; mapFly(v.lo, v.la, 8); if (MAP.mode === '3d') gFly(v.lo, v.la, 6); MAP.sel = MAP.data.pays.find((c) => noAcc(c.e.toLowerCase()) === noAcc(v.pays.toLowerCase())) || null;
     $('#mapInfo').innerHTML = `<b style="font-size:17px;color:#fff">${esc(v.n)}</b><br>${esc(MAP.sel ? MAP.sel.n : v.pays)}${v.cap ? ' · capitale' : ''} · ${(v.pop / 1e6).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} M d'habitants`; $('#mapInfo').classList.add('on');
     if (speak) say(`${v.n}${MAP.sel ? ', en ' + MAP.sel.n : ''}.`, false); }
   return true;
 }
-function closeMap() { $('#mapPanel').classList.remove('on'); MAP.pin = null; }
+function closeMap() { $('#mapPanel').classList.remove('on'); MAP.pin = null; G.arc = null; }
 async function mapCommands(raw, n) {
   if ($('#mapPanel').classList.contains('on') && /\b(ferme|quitte|cache|enleve)\b.*\bcarte\b/.test(n)) { closeMap(); say('Carte fermée.'); return true; }
   let m = n.match(/\b(?:ou (?:est|se trouve|c'est)|montre(?: moi)?|trouve(?: moi)?|situe|localise)\s+(.+?)\s+(?:sur|dans) (?:la|une) carte\b/) || n.match(/\bou (?:est|se trouve|se situe)\s+(?:le |la |les |l')?(.+?)\s*\??$/);
@@ -3095,28 +3119,341 @@ async function mapCommands(raw, n) {
   return false;
 }
 // gestes : glisser, pincer, molette, toucher un pays
-mcv.addEventListener('pointerdown', (e) => { mcv.setPointerCapture(e.pointerId); MAP.pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); MAP.moved = 0; if (MAP.pts.size === 2) { const [a, b] = [...MAP.pts.values()]; MAP.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: MAP.z }; } });
+mcv.addEventListener('pointerdown', (e) => { G.touched = Date.now(); G.vlon = G.vlat = 0; G.fly = null; mcv.setPointerCapture(e.pointerId); MAP.pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); MAP.moved = 0; if (MAP.pts.size === 2) { const [a, b] = [...MAP.pts.values()]; MAP.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: MAP.z, gz: G.z }; } });
 mcv.addEventListener('pointermove', (e) => {
   const p = MAP.pts.get(e.pointerId); if (!p) return;
   const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; MAP.moved += Math.abs(dx) + Math.abs(dy);
+  if (MAP.mode === '3d') {
+    G.touched = Date.now();
+    if (MAP.pts.size === 2 && MAP.pinch) { const [a, b] = [...MAP.pts.values()]; G.z = Math.max(0.7, Math.min(16, MAP.pinch.gz * Math.hypot(a.x - b.x, a.y - b.y) / MAP.pinch.d)); }
+    else if (MAP.pts.size === 1) { const R = gR(); G.vlon = -dx / R / RAD * 0.9; G.vlat = dy / R / RAD * 0.9; G.lon -= dx / R / RAD; G.lat = Math.max(-80, Math.min(80, G.lat + dy / R / RAD)); }
+    return;
+  }
   if (MAP.pts.size === 2 && MAP.pinch) { const [a, b] = [...MAP.pts.values()]; MAP.z = MAP.pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / MAP.pinch.d; }
   else if (MAP.pts.size === 1) { const k = mapScale(); MAP.cx -= dx / k; MAP.cy -= dy / k; }
   mapClamp(); mapDraw();
 });
-const mapUp = (e) => { const was = MAP.pts.size; MAP.pts.delete(e.pointerId); if (MAP.pts.size < 2) MAP.pinch = null; if (was === 1 && MAP.moved < 8 && MAP.data) { const c = countryAt(e.clientX, e.clientY); if (c) showCountry(c, false); } };
+const mapUp = (e) => { const was = MAP.pts.size; MAP.pts.delete(e.pointerId); if (MAP.pts.size < 2) MAP.pinch = null; if (was === 1 && MAP.moved < 8 && MAP.data) { G.vlon = G.vlat = 0; const c = MAP.mode === '3d' ? gCountryAt(e.clientX, e.clientY) : countryAt(e.clientX, e.clientY); if (c) showCountry(c, false); } };
 mcv.addEventListener('pointerup', mapUp); mcv.addEventListener('pointercancel', mapUp);
-mcv.addEventListener('wheel', (e) => { e.preventDefault(); const before = toGeo(e.clientX, e.clientY); MAP.z *= e.deltaY < 0 ? 1.18 : 1 / 1.18; mapClamp(); const [x1, y1] = merc(...before), k = mapScale(); MAP.cx = x1 - (e.clientX - MW / 2) / k; MAP.cy = y1 - (e.clientY - MH / 2) / k; mapClamp(); mapDraw(); }, { passive: false });
-$('#mapIn').onclick = () => { MAP.z *= 1.6; mapClamp(); mapDraw(); };
-$('#mapOut').onclick = () => { MAP.z /= 1.6; mapClamp(); mapDraw(); };
-$('#mapAll').onclick = () => { MAP.z = 1; MAP.cx = 0.5; MAP.cy = 0.42; MAP.sel = null; MAP.pin = null; $('#mapInfo').classList.remove('on'); mapClamp(); mapDraw(); };
+mcv.addEventListener('wheel', (e) => { e.preventDefault(); if (MAP.mode === '3d') { G.touched = Date.now(); G.z = Math.max(0.7, Math.min(16, G.z * (e.deltaY < 0 ? 1.15 : 1 / 1.15))); return; } const before = toGeo(e.clientX, e.clientY); MAP.z *= e.deltaY < 0 ? 1.18 : 1 / 1.18; mapClamp(); const [x1, y1] = merc(...before), k = mapScale(); MAP.cx = x1 - (e.clientX - MW / 2) / k; MAP.cy = y1 - (e.clientY - MH / 2) / k; mapClamp(); mapDraw(); }, { passive: false });
+$('#mapIn').onclick = () => { if (MAP.mode === '3d') { G.touched = Date.now(); return gFly(G.lon, G.lat, Math.min(16, G.z * 1.6), 500); } MAP.z *= 1.6; mapClamp(); mapDraw(); };
+$('#mapOut').onclick = () => { if (MAP.mode === '3d') { G.touched = Date.now(); return gFly(G.lon, G.lat, Math.max(0.7, G.z / 1.6), 500); } MAP.z /= 1.6; mapClamp(); mapDraw(); };
+$('#mapAll').onclick = () => { G.arc = null; if (MAP.mode === '3d') gFly(G.lon, 25, 1); MAP.z = 1; MAP.cx = 0.5; MAP.cy = 0.42; MAP.sel = null; MAP.pin = null; $('#mapInfo').classList.remove('on'); mapClamp(); mapDraw(); };
 $('#mapClose').onclick = closeMap;
+$('#mapMode').onclick = () => setMapMode(MAP.mode === '3d' ? '2d' : '3d');
+$('#mapMode').textContent = MAP.mode === '3d' ? '2D' : '3D';
 $('#mapQ').addEventListener('keydown', (e) => { if (e.key === 'Enter') { openMap($('#mapQ').value, false); $('#mapQ').blur(); } });
 $('#mapMe').onclick = () => {
   if (!navigator.geolocation) { $('#mapInfo').textContent = 'La position n\'est pas disponible ici.'; $('#mapInfo').classList.add('on'); return; }
-  navigator.geolocation.getCurrentPosition((p) => { MAP.me = { lo: p.coords.longitude, la: p.coords.latitude }; mapFly(MAP.me.lo, MAP.me.la, 10); },
+  navigator.geolocation.getCurrentPosition((p) => { MAP.me = { lo: p.coords.longitude, la: p.coords.latitude }; mapFly(MAP.me.lo, MAP.me.la, 10); if (MAP.mode === '3d') gFly(MAP.me.lo, MAP.me.la, 5); },
     () => { $('#mapInfo').textContent = 'Position refusée ou indisponible (autorise la localisation dans les réglages de l\'iPhone).'; $('#mapInfo').classList.add('on'); }, { timeout: 10000 });
 };
 addEventListener('resize', () => { if ($('#mapPanel').classList.contains('on')) { mapResize(); mapClamp(); mapDraw(); } });
+
+/* ---------- Globe 3D holographique ---------- */
+const RAD = Math.PI / 180;
+const G = { lon: 2, lat: 28, z: 1, vlon: 0, vlat: 0, touched: 0, fly: null, arc: null, stars: null, raf: 0, s0: 0, c0: 1, last: 0 };
+MAP.mode = localStorage.getItem('jarvis-map-mode') || '3d';
+$('#mapMode').textContent = MAP.mode === '3d' ? '2D' : '3D';
+function g3Prep(d) {
+  if (d.g3) return;
+  const conv = (ring) => { const n = ring.length / 2, o = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const la = ring[2 * i + 1] * RAD; o[3 * i] = ring[2 * i] * RAD; o[3 * i + 1] = Math.sin(la); o[3 * i + 2] = Math.cos(la); } return o; };
+  for (const c of d.pays) c.g3 = c.r.map(conv);
+  d.lacs3 = d.lacs.map(conv);
+  d.g3 = true;
+}
+const gR = () => Math.min(MW, MH) * 0.4 * G.z;
+// projection orthographique : remplit P = [écranX, écranY, profondeur, x, y]
+function gProj(lonR, sinp, cosp, P, alt = 0) {
+  const dl = lonR - G.lon * RAD, cdl = Math.cos(dl);
+  const x = cosp * Math.sin(dl), y = G.c0 * sinp - G.s0 * cosp * cdl, z = G.s0 * sinp + G.c0 * cosp * cdl, R = gR() * (1 + alt);
+  P[0] = MW / 2 + R * x; P[1] = MH / 2 - R * y; P[2] = z; P[3] = x; P[4] = y; return z;
+}
+const gP = new Float32Array(5);
+function gPt(lo, la, alt) { gProj(lo * RAD, Math.sin(la * RAD), Math.cos(la * RAD), gP, alt); return gP; }
+function gUnproj(sx, sy) {
+  const R = gR(), x = (sx - MW / 2) / R, y = -(sy - MH / 2) / R, r2 = x * x + y * y; if (r2 > 1) return null;
+  const z = Math.sqrt(1 - r2);
+  const la = Math.asin(Math.max(-1, Math.min(1, z * G.s0 + y * G.c0))) / RAD;
+  const lo = G.lon + Math.atan2(x, z * G.c0 - y * G.s0) / RAD;
+  return [((lo + 540) % 360) - 180, la];
+}
+let gBuf = new Float32Array(4096);
+function gRingPath(ring) {
+  const n = ring.length / 3, R = gR(); if (gBuf.length < n * 2) gBuf = new Float32Array(n * 2);
+  let vis = 0;
+  for (let i = 0; i < n; i++) {
+    gProj(ring[3 * i], ring[3 * i + 1], ring[3 * i + 2], gP);
+    if (gP[2] >= 0) { vis++; gBuf[2 * i] = gP[0]; gBuf[2 * i + 1] = gP[1]; }
+    else { const l = Math.hypot(gP[3], gP[4]) || 1; gBuf[2 * i] = MW / 2 + R * gP[3] / l; gBuf[2 * i + 1] = MH / 2 - R * gP[4] / l; }
+  }
+  if (!vis) return false;
+  mg.moveTo(gBuf[0], gBuf[1]); for (let i = 1; i < n; i++) mg.lineTo(gBuf[2 * i], gBuf[2 * i + 1]); mg.closePath();
+  return true;
+}
+function sunPos(t = new Date()) {
+  const start = Date.UTC(t.getUTCFullYear(), 0, 0), doy = (t - start) / 864e5;
+  const dec = -23.44 * Math.cos(2 * Math.PI / 365 * (doy + 10));
+  const lon = -15 * (t.getUTCHours() + t.getUTCMinutes() / 60 - 12);
+  return { la: dec, lo: lon };
+}
+const sunDot = (lo, la, s) => Math.sin(la * RAD) * Math.sin(s.la * RAD) + Math.cos(la * RAD) * Math.cos(s.la * RAD) * Math.cos((lo - s.lo) * RAD);
+function gFly(lo, la, z, dur = 1400) { G.fly = { a: { lon: G.lon, lat: G.lat, z: G.z }, b: { lon: lo, lat: Math.max(-75, Math.min(75, la)), z }, t0: performance.now(), dur }; G.touched = Date.now(); gLoop(); }
+function gStep(now) {
+  const dt = Math.min(50, now - (G.last || now)); G.last = now;
+  if (G.fly) {
+    const f = G.fly, t = Math.min(1, (now - f.t0) / f.dur), e = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    let dlon = ((f.b.lon - f.a.lon + 540) % 360) - 180;
+    G.lon = f.a.lon + dlon * e; G.lat = f.a.lat + (f.b.lat - f.a.lat) * e;
+    const zm = Math.min(f.a.z, f.b.z, 1.2); G.z = t < .5 ? f.a.z + (zm - f.a.z) * (e * 2) : zm + (f.b.z - zm) * ((e - .5) * 2);
+    if (t >= 1) G.fly = null;
+  } else if (MAP.pts.size === 0) {
+    if (Math.abs(G.vlon) + Math.abs(G.vlat) > 0.01) { G.lon += G.vlon; G.lat += G.vlat; G.vlon *= 0.93; G.vlat *= 0.93; }
+    else if (Date.now() - G.touched > 3500 && !MAP.sel && !MAP.pin && !G.arc) G.lon += dt * 0.006;
+  }
+  G.lat = Math.max(-80, Math.min(80, G.lat)); G.lon = ((G.lon + 540) % 360) - 180; G.z = Math.max(0.7, Math.min(16, G.z));
+}
+function gLoop() {
+  if (G.raf) return;
+  const tick = (now) => {
+    G.raf = 0;
+    if (!$('#mapPanel').classList.contains('on') || MAP.mode !== '3d') return;
+    if (!document.hidden) { gStep(now); gPaint(now); }
+    G.raf = requestAnimationFrame(tick);
+  };
+  G.raf = requestAnimationFrame(tick);
+}
+function gPaint(now) {
+  const d = MAP.data; if (!d) return;
+  g3Prep(d);
+  G.s0 = Math.sin(G.lat * RAD); G.c0 = Math.cos(G.lat * RAD);
+  const rgb = (THEMES[S.theme] || THEMES.iron).rgb, R = gR(), cx = MW / 2, cy = MH / 2, sun = sunPos();
+  // espace + étoiles
+  mg.fillStyle = '#01060c'; mg.fillRect(0, 0, MW, MH);
+  if (!G.stars) G.stars = Array.from({ length: 160 }, () => [Math.random(), Math.random(), Math.random()]);
+  for (const [x, y, b] of G.stars) { mg.fillStyle = `rgba(200,235,255,${0.15 + b * 0.5})`; mg.fillRect(x * MW, y * MH, b > .8 ? 1.6 : 1, b > .8 ? 1.6 : 1); }
+  // atmosphère
+  const atm = mg.createRadialGradient(cx, cy, R * 0.96, cx, cy, R * 1.22);
+  atm.addColorStop(0, `rgba(${rgb},.45)`); atm.addColorStop(.35, `rgba(${rgb},.12)`); atm.addColorStop(1, `rgba(${rgb},0)`);
+  mg.fillStyle = atm; mg.beginPath(); mg.arc(cx, cy, R * 1.22, 0, 7); mg.fill();
+  // océan
+  const oc = mg.createRadialGradient(cx - R * .35, cy - R * .4, R * .1, cx, cy, R);
+  oc.addColorStop(0, '#0f4a6b'); oc.addColorStop(.7, '#062a40'); oc.addColorStop(1, '#03131f');
+  mg.fillStyle = oc; mg.beginPath(); mg.arc(cx, cy, R, 0, 7); mg.fill();
+  mg.save(); mg.beginPath(); mg.arc(cx, cy, R, 0, 7); mg.clip();
+  // quadrillage
+  mg.strokeStyle = `rgba(${rgb},.13)`; mg.lineWidth = 0.7;
+  const line = (pts) => { let pen = false; mg.beginPath(); for (const [lo, la] of pts) { gPt(lo, la); if (gP[2] > 0) { pen ? mg.lineTo(gP[0], gP[1]) : mg.moveTo(gP[0], gP[1]); pen = true; } else pen = false; } mg.stroke(); };
+  for (let lo = -180; lo < 180; lo += 20) line(Array.from({ length: 37 }, (_, i) => [lo, -90 + i * 5]));
+  for (let la = -60; la <= 60; la += 20) line(Array.from({ length: 73 }, (_, i) => [-180 + i * 5, la]));
+  // pays
+  for (const c of d.pays) {
+    gPt(c.l[0], c.l[1]); const zc = gP[2];
+    if (zc < -0.35 && c !== MAP.sel) continue;
+    mg.beginPath(); let any = false; for (const r of c.g3) any = gRingPath(r) || any;
+    if (!any) continue;
+    const day = sunDot(c.l[0], c.l[1], sun), lit = 0.55 + 0.45 * Math.max(0, zc);
+    const night = day < 0 ? Math.min(1, -day * 3) : 0;
+    mg.fillStyle = c === MAP.sel ? `rgba(${rgb},.55)` : `rgba(${Math.round(20 * lit)},${Math.round((70 - 35 * night) * lit)},${Math.round((92 - 40 * night) * lit)},.96)`;
+    mg.fill();
+    mg.strokeStyle = c === MAP.sel ? '#fff' : `rgba(${rgb},${0.35 + 0.4 * Math.max(0, zc)})`; mg.lineWidth = c === MAP.sel ? 1.6 : 0.7; mg.stroke();
+  }
+  mg.fillStyle = '#062a40';
+  for (const r of d.lacs3) { mg.beginPath(); if (gRingPath(r)) mg.fill(); }
+  // villes (et lumières la nuit)
+  mg.textAlign = 'left'; mg.textBaseline = 'middle';
+  for (const v of d.villes) {
+    gPt(v.lo, v.la); if (gP[2] < 0.12) continue;
+    const night = sunDot(v.lo, v.la, sun) < -0.05;
+    const show = (v.cap && G.z >= 1.8) || G.z >= 4 || (v.pop > 10e6 && G.z >= 1.2);
+    if (night && v.pop > 1e6) { mg.fillStyle = 'rgba(255,205,110,.85)'; mg.beginPath(); mg.arc(gP[0], gP[1], 1.6 + Math.min(2.5, v.pop / 8e6), 0, 7); mg.fill(); }
+    if (!show) continue;
+    mg.fillStyle = v.cap ? '#ffd35a' : '#cfefff'; mg.beginPath(); mg.arc(gP[0], gP[1], v.cap ? 2.8 : 2, 0, 7); mg.fill();
+    mg.font = '11px system-ui, sans-serif'; mg.fillStyle = 'rgba(255,255,255,.85)'; mg.fillText(v.n, gP[0] + 5, gP[1] - 6);
+  }
+  // noms des pays
+  mg.textAlign = 'center';
+  for (const c of d.pays) {
+    gPt(c.l[0], c.l[1]); if (gP[2] < 0.25) continue;
+    const w = (c.bb[2] - c.bb[0]) * 2 * Math.PI * R * gP[2]; if (w < 55 && c !== MAP.sel) continue;
+    mg.font = `${c === MAP.sel ? 700 : 500} ${Math.min(15, 8 + w / 45)}px system-ui, sans-serif`;
+    mg.fillStyle = c === MAP.sel ? '#fff' : `rgba(200,240,255,${0.35 + 0.5 * gP[2]})`; mg.fillText(c.n.toUpperCase(), gP[0], gP[1]);
+  }
+  mg.restore();
+  // trajet (arc lumineux)
+  if (G.arc) {
+    mg.save();
+    const a = G.arc, p = Math.min(1, (now - a.t0) / 1400), N = 80;
+    const A = [Math.cos(a.a.la * RAD) * Math.cos(a.a.lo * RAD), Math.cos(a.a.la * RAD) * Math.sin(a.a.lo * RAD), Math.sin(a.a.la * RAD)];
+    const B = [Math.cos(a.b.la * RAD) * Math.cos(a.b.lo * RAD), Math.cos(a.b.la * RAD) * Math.sin(a.b.lo * RAD), Math.sin(a.b.la * RAD)];
+    const om = Math.acos(Math.max(-1, Math.min(1, A[0] * B[0] + A[1] * B[1] + A[2] * B[2]))) || 1e-6, h = Math.min(0.22, om * 0.12);
+    mg.strokeStyle = '#ffd35a'; mg.lineWidth = 2.2; mg.shadowColor = '#ffb020'; mg.shadowBlur = 10;
+    let pen = false, mid = null; mg.beginPath();
+    for (let i = 0; i <= N * p; i++) {
+      const t = i / N, s1 = Math.sin((1 - t) * om) / Math.sin(om), s2 = Math.sin(t * om) / Math.sin(om);
+      const x = s1 * A[0] + s2 * B[0], y = s1 * A[1] + s2 * B[1], z = s1 * A[2] + s2 * B[2];
+      const la = Math.asin(z) / RAD, lo = Math.atan2(y, x) / RAD; gPt(lo, la, h * Math.sin(Math.PI * t));
+      const vis = gP[2] > -0.05 || Math.hypot(gP[0] - cx, gP[1] - cy) > R;
+      if (vis) { pen ? mg.lineTo(gP[0], gP[1]) : mg.moveTo(gP[0], gP[1]); pen = true; if (i === N / 2) mid = [gP[0], gP[1]]; } else pen = false;
+    }
+    mg.stroke(); mg.shadowBlur = 0;
+    if (mid && p >= 1) { mg.font = '700 13px ui-monospace, Consolas, monospace'; mg.fillStyle = '#fff'; mg.textAlign = 'center'; mg.fillText(`${Math.round(a.km).toLocaleString('fr-FR')} km`, mid[0], mid[1] - 12); }
+    mg.restore();
+  }
+  // repères
+  const mark = (pt, col) => { gPt(pt.lo, pt.la); if (gP[2] < 0) return; mg.fillStyle = col; mg.beginPath(); mg.arc(gP[0], gP[1], 5, 0, 7); mg.fill(); mg.strokeStyle = '#fff'; mg.lineWidth = 1.6; mg.stroke(); mg.strokeStyle = col; mg.beginPath(); mg.arc(gP[0], gP[1], 11 + 4 * Math.sin(now / 300), 0, 7); mg.stroke(); };
+  if (G.arc) mark(G.arc.a, '#3fd0ff');
+  if (MAP.pin) mark(MAP.pin, '#ff4b3e');
+  if (MAP.me) mark(MAP.me, '#3fd0ff');
+  // HUD
+  mg.strokeStyle = `rgba(${rgb},.5)`; mg.lineWidth = 1; mg.beginPath(); mg.arc(cx, cy, R * 1.03, -0.3, 0.9); mg.stroke(); mg.beginPath(); mg.arc(cx, cy, R * 1.03, Math.PI - 0.3, Math.PI + 0.9); mg.stroke();
+  mg.font = '10px ui-monospace, Consolas, monospace'; mg.fillStyle = `rgba(${rgb},.8)`; mg.textAlign = 'left';
+  mg.fillText(`LAT ${G.lat.toFixed(1)}°  LON ${G.lon.toFixed(1)}°  ZOOM ×${G.z.toFixed(1)}`, 10, MH - 26);
+  mg.textAlign = 'right'; mg.fillStyle = 'rgba(255,255,255,.4)'; mg.fillText('Natural Earth · hors ligne · jour/nuit en direct', MW - 8, MH - 10);
+}
+function gCountryAt(sx, sy) {
+  const g = gUnproj(sx, sy); if (!g) return null;
+  const [x, y] = merc(g[0], g[1]);
+  return MAP.data.pays.find((c) => x >= c.bb[0] && x <= c.bb[2] && y >= c.bb[1] && y <= c.bb[3] && c.pr.some((r) => pip(r, x, y)));
+}
+function gFocusCountry(c) { const w = Math.max(c.bb[2] - c.bb[0], (c.bb[3] - c.bb[1]) * 0.8) * 360; gFly(c.l[0], c.l[1], Math.max(1, Math.min(9, 70 / (w + 6)))); }
+function setMapMode(m) {
+  MAP.mode = m; localStorage.setItem('jarvis-map-mode', m); $('#mapMode').textContent = m === '3d' ? '2D' : '3D';
+  if (m === '3d') gLoop(); else { mapClamp(); mapDraw(); }
+}
+
+/* ---------- Distances et heure dans le monde ---------- */
+function geoKm(a, b) { const dφ = (b.la - a.la) * RAD, dλ = (b.lo - a.lo) * RAD; const h = Math.sin(dφ / 2) ** 2 + Math.cos(a.la * RAD) * Math.cos(b.la * RAD) * Math.sin(dλ / 2) ** 2; return 2 * 6371 * Math.asin(Math.sqrt(h)); }
+function placeOf(q) {
+  const r = mapFind(q); if (!r) return null;
+  if (r.v) return { lo: r.v.lo, la: r.v.la, name: r.v.n };
+  const cap = capitalOf(r.c); return cap ? { lo: cap.lo, la: cap.la, name: r.c.n, via: cap.n } : { lo: r.c.l[0], la: r.c.l[1], name: r.c.n };
+}
+function getMe() {
+  if (MAP.me) return Promise.resolve(MAP.me);
+  return new Promise((res) => {
+    if (!navigator.geolocation) return res(null);
+    navigator.geolocation.getCurrentPosition((p) => res(MAP.me = { lo: p.coords.longitude, la: p.coords.latitude, name: 'ici' }), () => res(null), { timeout: 10000, maximumAge: 600000 });
+  });
+}
+const hm2 = (h) => { const H = Math.floor(h), M = Math.round((h - H) * 60 / 5) * 5; return `${H ? H + ' heure' + (H > 1 ? 's' : '') : ''}${M ? (H ? ' ' : '') + M + ' minutes' : ''}` || 'quelques minutes'; };
+async function showRoute(a, b) {
+  await openMap('', false);
+  const km = geoKm(a, b);
+  MAP.pin = { lo: b.lo, la: b.la }; MAP.sel = null;
+  G.arc = { a, b, km, t0: performance.now() + 900 };
+  const mlo = a.lo + (((b.lo - a.lo + 540) % 360) - 180) / 2, mla = (a.la + b.la) / 2;
+  if (MAP.mode === '3d') gFly(mlo, mla, Math.max(1, Math.min(6, 7000 / (km + 300))));
+  else mapFly(mlo, mla, Math.max(1, Math.min(20, 9000 / (km + 300))));
+  const fly = km > 300 ? `, environ ${hm2(km / 850 + 0.5)} d'avion` : km > 20 ? `, environ ${hm2(km / 90)} de voiture` : '';
+  $('#mapInfo').innerHTML = `<b style="font-size:17px;color:#fff">${esc(a.name)} → ${esc(b.name)}</b><br>${Math.round(km).toLocaleString('fr-FR')} km à vol d'oiseau${esc(fly)}`; $('#mapInfo').classList.add('on');
+  say(`${a.name === 'ici' ? 'D\'ici à ' + b.name : a.name + ' – ' + b.name} : ${Math.round(km).toLocaleString('fr-FR')} kilomètres à vol d'oiseau${fly}.`, false);
+}
+const TZ = {
+  'paris|france|marseille|lyon|toulouse|nice|lille|bordeaux|nantes|strasbourg|belgique|bruxelles|suisse|geneve|zurich|luxembourg|monaco': 'Europe/Paris',
+  'londres|angleterre|royaume uni|royaume-uni|uk|ecosse|irlande|dublin': 'Europe/London', 'portugal|lisbonne': 'Europe/Lisbon',
+  'espagne|madrid|barcelone': 'Europe/Madrid', 'italie|rome|milan': 'Europe/Rome', 'allemagne|berlin|munich': 'Europe/Berlin', 'pays bas|amsterdam': 'Europe/Amsterdam',
+  'grece|athenes': 'Europe/Athens', 'turquie|istanbul|ankara': 'Europe/Istanbul', 'russie|moscou': 'Europe/Moscow', 'ukraine|kiev|kyiv': 'Europe/Kyiv', 'pologne|varsovie': 'Europe/Warsaw',
+  'maroc|casablanca|rabat|marrakech': 'Africa/Casablanca', 'algerie|alger|oran': 'Africa/Algiers', 'tunisie|tunis': 'Africa/Tunis', 'egypte|le caire|caire': 'Africa/Cairo',
+  'senegal|dakar': 'Africa/Dakar', 'cote d\'ivoire|abidjan': 'Africa/Abidjan', 'mali|bamako': 'Africa/Bamako', 'cameroun|yaounde|douala': 'Africa/Douala', 'nigeria|lagos|abuja': 'Africa/Lagos',
+  'congo|kinshasa|rdc|republique democratique du congo': 'Africa/Kinshasa', 'brazzaville': 'Africa/Brazzaville', 'kenya|nairobi': 'Africa/Nairobi', 'afrique du sud|johannesburg|le cap|pretoria': 'Africa/Johannesburg',
+  'madagascar|antananarivo': 'Indian/Antananarivo', 'reunion|la reunion|saint denis': 'Indian/Reunion', 'maurice|ile maurice': 'Indian/Mauritius', 'comores|mayotte': 'Indian/Mayotte',
+  'dubai|emirats|emirats arabes unis|abou dabi': 'Asia/Dubai', 'arabie saoudite|riyad|la mecque': 'Asia/Riyadh', 'israel|jerusalem|tel aviv': 'Asia/Jerusalem', 'iran|teheran': 'Asia/Tehran',
+  'inde|new delhi|delhi|mumbai|bombay': 'Asia/Kolkata', 'pakistan|karachi': 'Asia/Karachi', 'thailande|bangkok': 'Asia/Bangkok', 'vietnam|hanoi': 'Asia/Ho_Chi_Minh', 'singapour': 'Asia/Singapore',
+  'chine|pekin|beijing|shanghai': 'Asia/Shanghai', 'hong kong': 'Asia/Hong_Kong', 'coree du sud|seoul|coree': 'Asia/Seoul', 'japon|tokyo|osaka|kyoto': 'Asia/Tokyo', 'philippines|manille': 'Asia/Manila', 'indonesie|jakarta': 'Asia/Jakarta',
+  'australie|sydney|melbourne': 'Australia/Sydney', 'nouvelle zelande|auckland': 'Pacific/Auckland', 'tahiti|polynesie': 'Pacific/Tahiti', 'nouvelle caledonie|noumea': 'Pacific/Noumea',
+  'new york|washington|miami|boston|etats unis|usa|amerique': 'America/New_York', 'chicago|texas|dallas|houston': 'America/Chicago', 'los angeles|san francisco|californie|las vegas|seattle': 'America/Los_Angeles', 'denver': 'America/Denver', 'hawai|honolulu': 'Pacific/Honolulu',
+  'canada|montreal|quebec|toronto|ottawa': 'America/Toronto', 'vancouver': 'America/Vancouver', 'mexique|mexico': 'America/Mexico_City', 'cuba|la havane': 'America/Havana', 'haiti|port au prince': 'America/Port-au-Prince',
+  'martinique|fort de france': 'America/Martinique', 'guadeloupe|pointe a pitre': 'America/Guadeloupe', 'guyane|cayenne': 'America/Cayenne',
+  'bresil|rio|rio de janeiro|sao paulo': 'America/Sao_Paulo', 'argentine|buenos aires': 'America/Argentina/Buenos_Aires', 'colombie|bogota': 'America/Bogota', 'perou|lima': 'America/Lima', 'chili|santiago': 'America/Santiago',
+};
+function tzOf(q) {
+  const k = noAcc(q.toLowerCase()).replace(/^(le |la |les |l'|l |du |de la |des |de )/, '').replace(/[?.!]/g, '').trim();
+  for (const [names, tz] of Object.entries(TZ)) if (names.split('|').includes(k)) return tz;
+  if (MAP.data) { const p = mapFind(k); if (p) { const nm = noAcc((p.c ? p.c.n : p.v.n).toLowerCase()), en = noAcc((p.c ? p.c.e : p.v.pays).toLowerCase()); for (const [names, tz] of Object.entries(TZ)) { const L = names.split('|'); if (L.includes(nm) || L.includes(en)) return tz; } } }
+  return null;
+}
+async function worldTime(q) {
+  try { await loadWorld(); } catch { }
+  const tz = tzOf(q); const place = q.replace(/[?.!]/g, '').trim();
+  if (!tz) return say(`Je ne connais pas le fuseau horaire de ${place}.`);
+  const now = new Date(), there = new Date(now.toLocaleString('en-US', { timeZone: tz })), here = new Date(now.toLocaleString('en-US'));
+  const diff = Math.round((there - here) / 36e5 * 2) / 2, h = there.getHours(), mi = there.getMinutes();
+  const day = there.getDate() !== here.getDate() ? (there > here ? ' (demain)' : ' (hier)') : '';
+  return say(`À ${place.charAt(0).toUpperCase() + place.slice(1)}, il est ${h === 0 ? 'minuit' : h === 12 ? 'midi' : h + ' heures'}${mi ? ' ' + mi : ''}${day}.${diff ? ` ${Math.abs(diff)} heure${Math.abs(diff) > 1 ? 's' : ''} de ${diff > 0 ? 'plus' : 'moins'} qu'ici.` : ' Même heure qu\'ici.'}`);
+}
+async function geoCommands(raw, n) {
+  let m = n.match(/\bquelle heure (?:est il |il est |c'est |est-il )?(?:a|au|aux|en) (.+)$/) || n.match(/\bl'heure (?:a|au|aux|en) (.+)$/);
+  if (m) { await worldTime(m[1]); return true; }
+  m = n.match(/\bdistance (?:entre|de) (.+?) (?:et|a|jusqu'a) (.+?)\s*\??$/) || n.match(/\b(?:combien de (?:km|kilometres) (?:entre|de)) (.+?) (?:et|a|jusqu'a) (.+?)\s*\??$/);
+  if (m) {
+    try { await loadWorld(); } catch { say('La carte n\'est pas encore enregistrée sur cet appareil.'); return true; }
+    const a = placeOf(m[1]), b = placeOf(m[2]);
+    if (!a || !b) { say(`Je ne trouve pas ${!a ? m[1] : m[2]} sur ma carte.`); return true; }
+    await showRoute(a, b); return true;
+  }
+  m = n.match(/\b(?:a quelle distance (?:est|se trouve|suis je de|je suis de)|c'est loin|combien de (?:km|kilometres) (?:jusqu'a|pour aller a|d'ici a|jusqu'en|jusqu'au))\s+(?:de |d'|a |en |au )?(.+?)(?: d'ici| de moi| de chez moi)?\s*\??$/);
+  if (m) {
+    try { await loadWorld(); } catch { say('La carte n\'est pas encore enregistrée sur cet appareil.'); return true; }
+    const b = placeOf(m[1]); if (!b) { say(`Je ne trouve pas ${m[1]} sur ma carte.`); return true; }
+    say('Je calcule ta position…', false);
+    const me = await getMe(); if (!me) { say('Je n\'ai pas accès à ta position. Autorise la localisation, ou dis « distance entre Paris et ' + b.name + ' ».'); return true; }
+    await showRoute({ ...me, name: 'ici' }, b); return true;
+  }
+  if ($('#mapPanel').classList.contains('on') && /\b(mode|carte|vue) (3d|en 3d|globe)\b|\bglobe\b/.test(n)) { setMapMode('3d'); say('Vue globe en trois dimensions.', false); return true; }
+  if ($('#mapPanel').classList.contains('on') && /\b(mode|carte|vue) (2d|plate|a plat|en 2d)\b/.test(n)) { setMapMode('2d'); say('Vue à plat.', false); return true; }
+  if (/\b(globe|terre en 3d|carte (en )?3d|carte 3 d)\b/.test(n) && /\b(montre|affiche|ouvre|lance|mets)\b/.test(n)) { if (MAP.mode !== '3d') setMapMode('3d'); await openMap('', false); say('Voici la Terre en trois dimensions, avec le jour et la nuit en direct.', false); return true; }
+  return false;
+}
+
+/* ---------- Diagnostic complet ---------- */
+const BOOT_AT = Date.now();
+async function diagnostic() {
+  const L = [], warn = [];
+  let bat = null; try { bat = navigator.getBattery ? await navigator.getBattery() : null; } catch { }
+  if (bat) { const p = Math.round(bat.level * 100); L.push(['ÉNERGIE', `${p} %${bat.charging ? ' ▸ EN CHARGE' : ''}`]); if (p < 20 && !bat.charging) warn.push(`batterie faible, ${p} %`); }
+  const cn = navigator.connection; L.push(['RÉSEAU', navigator.onLine ? `EN LIGNE${cn?.effectiveType ? ' ▸ ' + cn.effectiveType.toUpperCase() : ''}${cn?.downlink ? ' ▸ ' + cn.downlink + ' Mb/s' : ''}` : 'HORS LIGNE']); if (!navigator.onLine) warn.push('pas de connexion Internet');
+  const fps = Math.round(SEC.fpsAvg); L.push(['PROCESSEUR', `${fps} IMG/S ▸ ${fps > 45 ? 'NOMINAL' : fps > 25 ? 'CHARGÉ' : 'SURCHAUFFE ?'}`]); if (fps <= 25) warn.push('l\'affichage rame');
+  const ais = [['Groq', S.groqKey], ['Gemini', S.geminiKey], ['Mistral', S.mistralKey], ['Cerebras', S.cerebrasKey], ['Claude', S.apiKey]].filter((x) => x[1]).map((x) => x[0]);
+  L.push(['IA', ais.length ? ais.join(' · ').toUpperCase() : 'AUCUNE CLÉ']); if (!ais.length) warn.push('aucune clé d\'IA');
+  L.push(['MICRO', ({ mix: 'MIXTE (WHISPER)', gemini: 'IA', browser: 'NAVIGATEUR' })[S.stt] || 'NAVIGATEUR']);
+  L.push(['CAMÉRAS', `${CAMS.tiles.filter((t) => t.media).length} ACTIVE(S)${camStream ? ' + MÉMOIRE' : ''}${SENT.on ? ' ▸ SENTINELLE' : ''}`]);
+  L.push(['MÉMOIRE', `${frames.length} IMAGE(S)`]);
+  L.push(['SYNCHRO', SYNC.key ? 'RELIÉ' : 'NON RELIÉ']);
+  L.push(['ARMURE', `${ARM.p} %`]);
+  L.push(['SÉCURITÉ', SEC.on ? 'PROTOCOLE ACTIF' : 'NOMINAL']);
+  const up = Math.round((Date.now() - BOOT_AT) / 60000); L.push(['EN SERVICE', up < 60 ? `${up} MIN` : `${Math.floor(up / 60)} H ${up % 60} MIN`]);
+  L.forEach(([k, v], i) => setTimeout(() => feedLine(`${k} ▸ ${v}`, i === 0 ? 'hi' : 'ok'), i * 180));
+  addLog('atlas', `<div class="mono" style="font-size:12px;line-height:1.6">🛠 <b>DIAGNOSTIC</b><br>${L.map(([k, v]) => `${esc(k)} ▸ <b>${esc(v)}</b>`).join('<br>')}</div>`, true);
+  return say(`Diagnostic terminé, ${S.user}. ${bat ? `Batterie à ${Math.round(bat.level * 100)} pour cent. ` : ''}${ais.length} intelligence${ais.length > 1 ? 's' : ''} artificielle${ais.length > 1 ? 's' : ''} disponible${ais.length > 1 ? 's' : ''}. ${warn.length ? 'Points d\'attention : ' + warn.join(', ') + '.' : 'Tous les systèmes sont nominaux.'}`, false);
+}
+
+/* ---------- Protocole fête ---------- */
+let partyT = 0;
+async function partyOn() {
+  document.body.classList.add('party'); clearTimeout(partyT); partyT = setTimeout(partyOff, 15 * 60000);
+  ['PROTOCOLE FÊTE ▸ ENGAGÉ', 'ÉCLAIRAGE ▸ MODE SOIRÉE', 'AUDIO ▸ VOLUME MAXIMAL'].forEach((t, i) => setTimeout(() => feedLine(t, 'hi'), i * 300));
+  await say(pickOne([`Protocole fête engagé, ${S.user}. Que la soirée commence.`, 'Très bien. Je lance la musique et les lumières.', 'Protocole fête activé. Essayez de ne rien casser.']), false);
+  try { await musicShuffle(); } catch { }
+}
+function partyOff(silent) { clearTimeout(partyT); if (!document.body.classList.contains('party')) return; document.body.classList.remove('party'); feedLine('PROTOCOLE FÊTE ▸ TERMINÉ', 'ok'); if (silent !== true) say('Fin du protocole fête.', false); }
+
+/* ---------- Scan holographique ---------- */
+async function holoScan(raw) {
+  if (!hasAI()) return say('Il me faut une clé d\'IA pour analyser une image. Ajoute-la dans les réglages.');
+  if (!camStream) { if (!(await startCam())) return; await new Promise((r) => setTimeout(r, 1300)); }
+  const fx = $('#scanFx'); fx.classList.add('on'); feedLine('SCAN HOLOGRAPHIQUE ▸ EN COURS', 'warn');
+  try { await aiChat(`${raw}. Fais comme un scan d'IA de film : identifie ce qui est devant la caméra, donne 2 ou 3 détails utiles (matière, taille estimée, état, usage), en 2 ou 3 phrases.`, true); }
+  finally { fx.classList.remove('on'); feedLine('SCAN ▸ TERMINÉ', 'ok'); }
+}
+async function jarvisCommands(raw, n) {
+  if (/\b(diagnostic|etat des systemes|statut des systemes|rapport (de statut|systeme|d'etat|complet)|bilan (systeme|des systemes)|check up|checkup)\b/.test(n)) { await diagnostic(); return true; }
+  if (/\b(fin de la fete|arrete la fete|stop la fete|fin du protocole fete|desactive le protocole fete)\b/.test(n)) { partyOff(); return true; }
+  if (/\b(protocole (fete|soiree|party|house party)|house party|mode fete|c'est la fete)\b/.test(n)) { await partyOn(); return true; }
+  if (/\b(scanne|scanner|lance un scan|scan (de|du|holographique)|analyse holographique|analyse (ca|ceci|cet objet|ce truc|ce que je tiens|ce que je montre))\b/.test(n)) { await holoScan(raw); return true; }
+  if (await geoCommands(raw, n)) return true;
+  return false;
+}
 
 /* ---------- Sauvegarde en fichier + synchro entre appareils ---------- */
 const KEY_FIELDS = ['apiKey', 'geminiKey', 'groqKey', 'mistralKey', 'cerebrasKey', 'spClient'];
@@ -3215,6 +3552,11 @@ async function syncReceive(m) {
     else if (o.t === 'settings') {
       addLog('atlas', `📥 Réglages reçus depuis ${esc(o.dev)}. <button class="sbtn" id="syncApply">Les appliquer ici</button>`, true);
       const btn = $('#syncApply'); if (btn) { btn.id = ''; btn.onclick = () => { try { applyBackup(o.backup, o.dev); btn.remove(); } catch { } }; }
+    }
+    else if (o.t === 'alert' && Date.now() - (o.ts || 0) < 120000) {
+      const img = typeof o.img === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(o.img) ? o.img : '';
+      addLog('atlas', `🚨 <b>${esc(o.dev)}</b> : ${esc(o.text)}${img ? `<br><img src="${img}" style="max-width:240px;border-radius:8px;margin-top:6px">` : ''}`, true);
+      feedLine(`ALERTE ▸ ${String(o.dev).toUpperCase()}`, 'warn'); say(`Alerte de votre ${o.dev} : ${o.text}`, false);
     }
     else if (/^cam/.test(o.t)) camsSignal(o);
   } finally { syncing = false; }
@@ -3436,6 +3778,7 @@ async function openCams(remote) {
   return CAMS.tiles.length;
 }
 function closeCams() {
+  if (SENT.on) sentStop(false);
   CAMS.open = false; $('#camsPanel').classList.remove('on');
   CAMS.tiles.forEach(camStopTile); CAMS.tiles = []; $('#camsGrid').innerHTML = '';
   for (const id of Object.keys(CAMS.view)) { try { CAMS.view[id].pc.close(); } catch { } syncSend({ t: 'camstop', id }); delete CAMS.view[id]; }
@@ -3527,6 +3870,49 @@ function camShareBar() {
 }
 $('#camShareStop').onclick = () => { camShareStopAll(); say('Partage des caméras coupé.'); };
 
+/* ---------- Protocole sentinelle : alerte quand ça bouge sur une caméra ---------- */
+const SENT = { on: false, timer: 0, prev: new Map(), last: new Map(), t0: 0 };
+const sentCv = document.createElement('canvas'); sentCv.width = 48; sentCv.height = 27;
+const sentG = sentCv.getContext('2d', { willReadFrequently: true });
+function sentTick() {
+  if (!SENT.on) return;
+  if (!CAMS.open) return sentStop(true);
+  const now = Date.now();
+  CAMS.tiles.forEach((t, idx) => {
+    const m = t.media; if (!m || !(m.videoWidth || m.naturalWidth)) return;
+    let px; try { sentG.drawImage(m, 0, 0, 48, 27); px = sentG.getImageData(0, 0, 48, 27).data; } catch { return; }
+    const g = new Uint8Array(48 * 27); for (let i = 0; i < g.length; i++) g[i] = (px[i * 4] * 3 + px[i * 4 + 1] * 6 + px[i * 4 + 2]) / 10;
+    const prev = SENT.prev.get(t); SENT.prev.set(t, g);
+    if (!prev || now - SENT.t0 < 3000) return;
+    let moved = 0; for (let i = 0; i < g.length; i++) if (Math.abs(g[i] - prev[i]) > 28) moved++;
+    if (moved / g.length < 0.06 || now - (SENT.last.get(t) || 0) < 25000) return;
+    SENT.last.set(t, now); sentAlert(t, idx);
+  });
+}
+async function sentAlert(t, idx) {
+  const txt = `Mouvement détecté sur la caméra ${idx + 1}, ${t.label}.`;
+  t.el.style.boxShadow = '0 0 0 3px #ff3b30'; setTimeout(() => { t.el.style.boxShadow = ''; }, 4000);
+  feedLine(`SENTINELLE ▸ MOUVEMENT ▸ CAM ${idx + 1}`, 'warn');
+  let img = '';
+  const b = await camGrab(t).catch(() => null);
+  if (b) { try { const bm = await createImageBitmap(b), c = document.createElement('canvas'); c.width = 240; c.height = Math.round(240 * bm.height / bm.width); c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height); img = c.toDataURL('image/jpeg', 0.6); } catch { } }
+  syncing = true; try { addLog('atlas', `🚨 ${esc(txt)}${img ? `<br><img src="${img}" style="max-width:240px;border-radius:8px;margin-top:6px">` : ''}`, true); } finally { syncing = false; }
+  syncSend({ t: 'alert', text: txt, img, ts: Date.now() });
+  say(`${S.user}, ${txt.charAt(0).toLowerCase() + txt.slice(1)}`, false);
+}
+async function sentStart() {
+  if (!CAMS.open) { await openCams(); await new Promise((r) => setTimeout(r, 2000)); }
+  if (!CAMS.tiles.some((t) => t.media)) return say('Aucune caméra n\'est allumée pour surveiller.');
+  SENT.on = true; SENT.t0 = Date.now(); SENT.prev.clear(); clearInterval(SENT.timer); SENT.timer = setInterval(sentTick, 800);
+  feedLine('PROTOCOLE SENTINELLE ▸ ACTIF', 'hi');
+  say(`Protocole sentinelle activé. Je surveille ${CAMS.tiles.filter((t) => t.media).length > 1 ? 'les caméras' : 'la caméra'} et je vous préviens au moindre mouvement${SYNC.key ? ', aussi sur vos autres appareils' : ''}.`, false);
+}
+function sentStop(auto) {
+  if (!SENT.on) return; SENT.on = false; clearInterval(SENT.timer); SENT.prev.clear();
+  feedLine('PROTOCOLE SENTINELLE ▸ ARRÊTÉ', 'ok');
+  if (auto === true) say('Surveillance arrêtée car l\'écran des caméras est fermé.', false); else if (auto !== false) say('Surveillance désactivée.', false);
+}
+
 // --- Jarvis regarde une caméra ---
 function camGrab(t) {
   return new Promise((res) => {
@@ -3544,6 +3930,8 @@ function camPick(n) {
   return byName || live[0] || null;
 }
 async function camsCommands(raw, n) {
+  if (/\b(desactive|arrete|coupe|stop|fin de|eteins) (la |le |du )?(surveillance|protocole sentinelle|mode sentinelle|sentinelle)\b/.test(n)) { if (SENT.on) sentStop(); else say('La surveillance n\'est pas active.'); return true; }
+  if (/\b(protocole sentinelle|mode sentinelle|active (la )?surveillance|lance (la )?surveillance|mode surveillance|surveille (la maison|les cameras|ma chambre|la porte|l'entree|tout|la piece))\b/.test(n)) { await sentStart(); return true; }
   if (/\b(ferme|cache|quitte|coupe|eteins|arrete)\b.*\b(les cameras|cameras de la maison|cameras du pc|mur de cameras)\b/.test(n) && (CAMS.open || Object.keys(CAMS.share).length)) {
     closeCams(); camShareStopAll(); say('Caméras fermées.'); return true;
   }
