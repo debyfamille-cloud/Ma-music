@@ -66,6 +66,86 @@
   #feed div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #feed .ok { color: var(--ok); } #feed .warn { color: var(--warn); } #feed .hi { color: #fff; }
   #feed.hidden { display: none; }
+  body.hasArmor #feed { left: calc(50% + 30px); width: min(560px, calc(100vw - 88px)); }
+  /* intro : armure + pluie de code */
+  #intro { position: fixed; inset: 0; z-index: 40; background: #020409; transition: opacity .9s ease; }
+  #intro.fade { opacity: 0; pointer-events: none; }
+  #intro canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #intro .ititle { position: absolute; left: 0; right: 0; bottom: 18%; text-align: center; font: 300 13px ui-monospace, Consolas, monospace; letter-spacing: .45em; color: rgba(var(--rgb),.85); opacity: 0; transition: opacity .6s; }
+  #intro .ititle.on { opacity: 1; }
+  #armor { position: fixed; z-index: 41; left: 50%; top: 44%; width: min(56vw, 260px); transform: translate(-50%,-50%) scale(.6); opacity: 0; pointer-events: none;
+    transition: left 1s cubic-bezier(.6,0,.2,1), top 1s cubic-bezier(.6,0,.2,1), width 1s cubic-bezier(.6,0,.2,1), transform 1s cubic-bezier(.6,0,.2,1), opacity .8s ease; filter: drop-shadow(0 0 10px rgba(var(--rgb),.55)); }
+  #armor.show { opacity: 1; transform: translate(-50%,-50%) scale(1); }
+  #armor.dock { left: 8px; top: calc(64px + env(safe-area-inset-top, 0)); width: 56px; transform: translate(0,0) scale(1); z-index: 6; opacity: .95; filter: drop-shadow(0 0 5px rgba(var(--rgb),.5)); }
+  #armor svg { width: 100%; display: block; overflow: visible; animation: holo 5s steps(1) infinite; }
+  @keyframes holo { 0%, 100% { opacity: 1; transform: none; } 31% { opacity: .55; transform: translateX(1.5px); } 32% { opacity: 1; transform: none; } 77% { opacity: .75; } 78% { opacity: 1; } }
+  #armor .hl { fill: none; stroke: rgba(var(--rgb),.95); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; stroke-dasharray: 700; stroke-dashoffset: 700; transition: stroke .4s; }
+  #armor.show .hl { animation: draw 1.8s ease-out forwards; }
+  #armor .mesh { fill: none; stroke: rgba(var(--rgb),.32); stroke-width: .8; stroke-dasharray: 3 3; opacity: 0; transition: opacity 1.2s, stroke .4s; }
+  #armor .mesh.on { opacity: 1; stroke-dasharray: none; }
+  #armor .todo { fill: none; stroke: rgba(var(--rgb),.22); stroke-width: 1; stroke-dasharray: 2 4; transition: stroke .8s, stroke-width .8s; }
+  #armor .todo.on { stroke: rgba(var(--rgb),.9); stroke-width: 1.4; stroke-dasharray: none; }
+  #armor .face { fill: rgba(var(--rgb),.06); }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  #armor .eye { fill: rgba(var(--rgb),.12); stroke: rgba(var(--rgb),.9); stroke-width: 1.2; transition: fill .5s, filter .5s; }
+  #armor.lit .eye { fill: #e8fbff; filter: url(#aGlow); }
+  #armor .core { fill: rgba(var(--rgb),.15); stroke: rgba(var(--rgb),.9); stroke-width: 1.2; transition: fill .6s; }
+  #armor.lit .core { fill: url(#aCore); }
+  #armor.talk .eye { animation: eyeTalk .5s ease-in-out infinite alternate; }
+  @keyframes eyeTalk { to { fill: #9eeaff; } }
+  #armor.alarm .hl, #armor.alarm .todo.on { stroke: #ff4a3a; }
+  #armor.alarm .eye { fill: #ff4040; stroke: #ff4040; animation: none; }
+  #armor .scan { opacity: 0; }
+  #armor.show:not(.dock) .scan { animation: aScan 1.6s ease-in-out .2s 2; }
+  @keyframes aScan { 0% { opacity: .9; transform: translateY(0); } 100% { opacity: 0; transform: translateY(240px); } }
+  #armor .tag { font: 9px/1.3 ui-monospace, Consolas, monospace; letter-spacing: .14em; color: rgba(var(--rgb),.9); text-align: center; margin-top: 6px; text-transform: uppercase; white-space: nowrap; }
+  #armor .tag small { display: block; color: rgba(var(--rgb),.55); font-size: 8px; }
+  #armor.dock .tag { font-size: 7px; letter-spacing: .05em; margin-top: 1px; }
+  #armor.dock .tag small, #armor.dock .tag b { display: none; }
+  #armor .tag b { font-weight: inherit; }
+  #start.light { background: transparent; }
+  #start.light > div { position: absolute; left: 0; right: 0; bottom: calc(140px + env(safe-area-inset-bottom, 0)); }
+  #start.light #goBtn { background: transparent; border: 0; box-shadow: none; color: var(--c); font-size: 13px; letter-spacing: .35em; animation: blink 1.6s infinite; }
+  /* protocole de sécurité */
+  #secShield { position: fixed; inset: 0; z-index: 35; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 24px;
+    background: radial-gradient(circle, rgba(60,8,4,.92), rgba(8,1,1,.97)); color: #ffd0c4; }
+  #secShield.on { display: flex; }
+  #secShield .shield { width: 96px; height: 110px; animation: breathe 2.4s ease-in-out infinite; }
+  #secShield h2 { margin: 0; font-weight: 300; letter-spacing: .3em; color: #ff6a4a; font-size: 18px; }
+  #secShield .why { font-size: 15px; color: #fff; max-width: 440px; }
+  #secShield .diag { font: 11px/16px ui-monospace, Consolas, monospace; color: rgba(255,170,140,.85); text-transform: uppercase; min-height: 96px; width: min(440px, 90vw); text-align: left; }
+  #secShield .row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  /* carte du monde */
+  #mapPanel { position: fixed; inset: 0; z-index: 26; display: none; background: #020b14; }
+  #mapPanel.on { display: block; }
+  #mapCv { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+  #mapTop { position: absolute; left: 0; right: 0; top: 0; display: flex; gap: 8px; align-items: center; padding: 10px; padding-top: calc(10px + env(safe-area-inset-top, 0)); background: linear-gradient(rgba(2,8,14,.95), rgba(2,8,14,0)); }
+  #mapTop input { flex: 1; min-width: 0; background: rgba(var(--panel),.9); border: 1px solid rgba(var(--rgb),.4); color: #fff; border-radius: 999px; padding: 10px 14px; font: inherit; font-size: 16px; outline: none; }
+  #mapInfo { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(18px + env(safe-area-inset-bottom, 0)); width: min(520px, calc(100vw - 24px)); padding: 10px 14px; border-radius: 10px;
+    background: rgba(var(--panel),.88); border: 1px solid rgba(var(--rgb),.35); color: #dff6ff; font-size: 14px; display: none; }
+  #mapInfo.on { display: block; }
+  /* caméras */
+  #camsPanel { position: fixed; inset: 0; z-index: 26; display: none; background: #020b14; overflow-y: auto; }
+  #camsPanel.on { display: block; }
+  #camsTop { position: sticky; top: 0; z-index: 2; display: flex; gap: 8px; align-items: center; padding: 10px; padding-top: calc(10px + env(safe-area-inset-top, 0)); background: rgba(2,8,14,.94); border-bottom: 1px solid rgba(var(--rgb),.2); }
+  #camsTop b { font-weight: 300; letter-spacing: .3em; color: var(--c); font-size: 13px; flex: 1; }
+  #camsAdd { padding: 10px 12px; display: none; gap: 8px; flex-wrap: wrap; border-bottom: 1px solid rgba(var(--rgb),.15); }
+  #camsAdd.on { display: flex; }
+  #camsAdd input { flex: 1 1 160px; min-width: 0; background: rgba(var(--panel),.9); border: 1px solid rgba(var(--rgb),.4); color: #fff; border-radius: 8px; padding: 9px 11px; font: inherit; font-size: 16px; }
+  #camsAdd p { flex-basis: 100%; margin: 0; font-size: 12px; color: var(--dim); }
+  #camsGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 10px; padding: 10px; }
+  .ctile { position: relative; aspect-ratio: 16/9; background: #000; border: 1px solid rgba(var(--rgb),.35); border-radius: 10px; overflow: hidden; }
+  .ctile video, .ctile img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .ctile .cl { position: absolute; left: 8px; top: 6px; font: 11px ui-monospace, Consolas, monospace; color: #bff3ff; background: rgba(0,0,0,.55); padding: 2px 7px; border-radius: 4px; text-transform: uppercase; letter-spacing: .08em; }
+  .ctile .cx { position: absolute; right: 6px; top: 6px; background: rgba(0,0,0,.55); color: #fff; border: 1px solid rgba(255,255,255,.25); border-radius: 6px; font-size: 12px; padding: 2px 8px; }
+  .ctile .cm { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 18px; font-size: 13px; color: #cfe9f5; background: rgba(2,8,14,.7); }
+  .ctile .cm.hidden { display: none; }
+  #camsHint { font-size: 12px; color: var(--dim); padding: 0 14px 24px; line-height: 1.5; }
+  #camShareBar { position: fixed; z-index: 45; left: 50%; transform: translateX(-50%); top: calc(8px + env(safe-area-inset-top, 0)); background: #8e1010; color: #fff; border-radius: 999px; padding: 6px 8px 6px 14px; font-size: 13px; display: flex; gap: 10px; align-items: center; box-shadow: 0 4px 18px rgba(0,0,0,.5); }
+  #camShareBar.hidden { display: none; }
+  #camShareBar button { background: #fff; color: #8e1010; border: 0; border-radius: 999px; padding: 4px 12px; font-weight: 600; }
+  #mapZoom { position: absolute; right: 12px; bottom: calc(110px + env(safe-area-inset-bottom, 0)); display: flex; flex-direction: column; gap: 8px; }
+
   #veil { position: fixed; inset: 0; z-index: 30; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; opacity: 0; pointer-events: none; transition: opacity 1.4s ease; }
   #veil.on { opacity: 1; pointer-events: auto; }
   #veil .vclock { font-size: 64px; font-weight: 200; color: rgba(var(--rgb),.45); text-shadow: 0 0 18px rgba(var(--rgb),.25); }
@@ -148,6 +228,28 @@
 </head>
 <body>
 <canvas id="hud"></canvas>
+<div id="intro"><canvas id="introCv"></canvas><div class="ititle" id="introTitle">INITIALISATION</div></div>
+<div id="armor"><svg viewBox="0 0 200 250" aria-hidden="true">
+  <defs>
+    <radialGradient id="aCore"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#9eeaff"/><stop offset="1" stop-color="#2aa8e0"/></radialGradient>
+    <filter id="aGlow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <path class="face" d="M100 40 C124 40 138 52 140 72 L139 96 L132 128 L124 150 L114 168 L86 168 L76 150 L68 128 L61 96 L60 72 C62 52 76 40 100 40 Z"/>
+  <g class="mesh" data-p="20"><path d="M58 58 Q100 48 142 58 M56 74 Q100 66 144 74 M58 112 Q100 120 142 112 M66 132 Q100 140 134 132 M74 156 Q100 162 126 156"/><path d="M82 42 Q72 100 88 168 M118 42 Q128 100 112 168 M100 40 L100 168"/></g>
+  <path class="hl" d="M100 14 C138 14 158 40 160 74 C161 92 158 104 156 114 L150 150 C146 166 132 182 118 190 L82 190 C68 182 54 166 50 150 L44 114 C42 104 39 92 40 74 C42 40 62 14 100 14 Z"/>
+  <path class="hl" d="M100 40 C124 40 138 52 140 72 L139 96 L132 128 L124 150 L114 168 L86 168 L76 150 L68 128 L61 96 L60 72 C62 52 76 40 100 40 Z"/>
+  <path class="hl" d="M100 14 L100 40 M86 17 L91 40 M114 17 L109 40"/>
+  <path class="eye" d="M65 81 L94 88 L92 97 L69 92 Z"/><path class="eye" d="M135 81 L106 88 L108 97 L131 92 Z"/>
+  <path class="todo" data-p="40" d="M61 96 L76 112 L82 140 M139 96 L124 112 L118 140"/>
+  <path class="todo" data-p="50" d="M80 136 L86 150 L114 150 L120 136"/>
+  <path class="todo" data-p="60" d="M86 168 L90 180 L110 180 L114 168"/>
+  <path class="todo" data-p="70" d="M44 114 L60 120 L68 150 L82 190 M156 114 L140 120 L132 150 L118 190"/>
+  <g class="todo" data-p="80"><circle cx="45" cy="100" r="10"/><circle cx="45" cy="100" r="4.5"/><circle cx="155" cy="100" r="10"/><circle cx="155" cy="100" r="4.5"/></g>
+  <path class="todo" data-p="88" d="M80 190 L78 210 M120 190 L122 210 M80 198 Q100 204 120 198 M78 206 Q100 212 122 206"/>
+  <path class="todo" data-p="95" d="M78 210 Q40 214 18 236 L14 250 M122 210 Q160 214 182 236 L186 250 M78 210 L100 224 L122 210"/>
+  <circle class="core" cx="100" cy="244" r="9"/>
+  <rect class="scan" x="20" y="0" width="160" height="2" fill="#bff3ff"/>
+</svg><div class="tag" id="armorTag"><b>MODÉLISATION </b>0 %<small>IA en cours d'initialisation</small></div></div>
 <div id="feed" class="mono"></div>
 <div id="veil"><div id="vOrb" class="vorb"></div><div id="vClock" class="vclock mono"></div><div id="vHint" class="vhint"></div></div>
 
@@ -177,6 +279,20 @@
   <button class="rb big" id="micBtn" title="Parler"><svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-2.1A7 7 0 0 0 19 12z"/></svg></button>
 </div>
 
+<div id="secShield"><svg class="shield" viewBox="0 0 96 110"><path d="M48 4 L90 20 L86 64 Q80 92 48 106 Q16 92 10 64 L6 20 Z" fill="none" stroke="#ff6a4a" stroke-width="4"/><path d="M48 30 L48 66 M48 78 L48 82" stroke="#ff6a4a" stroke-width="7" stroke-linecap="round"/></svg>
+  <h2>PROTOCOLE DE SÉCURITÉ</h2><div class="why" id="secWhy"></div><div class="diag" id="secDiag"></div>
+  <div class="row"><button class="sbtn" id="secRetry">🔁 Redémarrer maintenant</button><button class="sbtn" id="secStay">⏸ Rester en sécurité</button></div></div>
+<div id="mapPanel"><canvas id="mapCv"></canvas>
+  <div id="mapTop"><button class="rb" id="mapClose" title="Fermer">✕</button><input id="mapQ" placeholder="Chercher un pays ou une ville…" autocomplete="off" enterkeyhint="search"><button class="rb" id="mapMe" title="Ma position">📍</button></div>
+  <div id="mapZoom"><button class="rb" id="mapIn">＋</button><button class="rb" id="mapOut">－</button><button class="rb" id="mapAll" title="Monde entier">🌍</button></div>
+  <div id="mapInfo"></div></div>
+<div id="camsPanel">
+  <div id="camsTop"><button class="rb" id="camsClose" title="Fermer">✕</button><b>CAMÉRAS</b><button class="sbtn" id="camsRemote">📡 Mes autres appareils</button><button class="rb" id="camsAddBtn" title="Ajouter une caméra réseau">＋</button></div>
+  <div id="camsAdd"><input id="camsName" placeholder="Nom (ex. Salon)" autocomplete="off"><input id="camsUrl" placeholder="Adresse https://… de la caméra" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url"><button class="sbtn" id="camsSave">Ajouter</button>
+    <p>Colle l'adresse d'image ou de flux de ta caméra (MJPEG, photo .jpg, ou flux .m3u8). Elle reste uniquement sur cet appareil.</p></div>
+  <div id="camsGrid"></div>
+  <div id="camsHint"></div></div>
+<div id="camShareBar" class="hidden">🔴 <span id="camShareTxt"></span><button id="camShareStop">Couper</button></div>
 <div class="overlay" id="start">
   <div>
     <h1 id="startName">JARVIS</h1>
@@ -232,6 +348,8 @@
     <label class="chk"><input type="checkbox" id="oHands"> Écoute en permanence : dis « Jarvis » à tout moment, sans toucher l'écran</label>
     <label class="chk" id="oBgWrap" style="display:none"><input type="checkbox" id="oBg"> 📱 Appli iPhone : écouter même quand je suis dans une autre appli (je réponds à voix haute ou je t'envoie une notification)</label>
     <label class="field"><span>🎨 Style</span><select id="oTheme"><option value="iron">Iron Man (fond rouge)</option><option value="blue">Jarvis (tout bleu)</option></select></label>
+    <label class="chk"><input type="checkbox" id="oIntro"> Animation de démarrage (armure + pluie de code)</label>
+    <label class="chk"><input type="checkbox" id="oSec"> 🛡 Protocole de sécurité : je me mets en pause tout seul en cas de surchauffe, de bugs en série ou d'IA en panne, puis je redémarre</label>
     <label class="chk"><input type="checkbox" id="oFeed"> Lignes de code et effets militaires sur l'écran</label>
     <label class="chk"><input type="checkbox" id="oStandby"> Écran de veille : l'écran reste allumé en noir, et Jarvis apparaît quand tu dis son nom</label>
     <label class="field"><span>Reconnaissance de ta voix</span><select id="oStt"><option value="browser">Navigateur (rapide, gratuite)</option><option value="gemini">IA : Groq Whisper ou Gemini (comprend mieux, plus stable sur iPhone)</option></select>
@@ -285,6 +403,7 @@
     <div class="row"><button class="sbtn" id="oSyncNew">✨ Créer un code</button><button class="sbtn" id="oSyncOn">🔗 Relier</button><button class="sbtn" id="oSyncOff">Délier</button></div>
     <div class="row"><button class="sbtn" id="oSyncPush">📤 Envoyer mes réglages aux autres appareils</button></div>
     <div id="oSyncState" style="margin:-4px 0 14px;color:#fff;font-size:13px"></div>
+    <label class="chk"><input type="checkbox" id="oCamShare"> 🎥 Autoriser mes appareils reliés à voir les caméras de cet appareil (à cocher sur le PC). Une barre rouge s'affiche tant que quelqu'un regarde.</label>
     <div class="row"><button class="sbtn" id="oSave">💾 Enregistrer</button></div>
   </div>
 </section>
@@ -301,7 +420,7 @@ const isMobile = isIOS || /Android|Mobi/i.test(navigator.userAgent);
 const DEFAULTS = {
   name: 'JARVIS', user: 'Monsieur', voice: '', clap: !isMobile, clapSens: 0.5, handsFree: !isMobile,
   facing: isMobile ? 'environment' : 'user', interval: 5, hours: 24, camAuto: false, apiKey: '', geminiKey: '', realVoice: true, gVoice: 'Charon', fx: true, vol: 1, rate: 1.03, spClient: '',
-  groqKey: '', mistralKey: '', cerebrasKey: '', cVoices: { claude: 'Sulafat', gemini: 'Kore', groq: 'Fenrir', mistral: 'Puck', cerebras: 'Orus' }, realEco: false, stt: 'browser', silence: 1.6, followUp: true, standby: true, bgApp: false, theme: 'iron', feed: true
+  groqKey: '', mistralKey: '', cerebrasKey: '', cVoices: { claude: 'Sulafat', gemini: 'Kore', groq: 'Fenrir', mistral: 'Puck', cerebras: 'Orus' }, realEco: false, stt: 'browser', silence: 1.6, followUp: true, standby: true, bgApp: false, theme: 'iron', feed: true, intro: true, secAuto: true, camShare: false
 };
 let S = Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem('atlas-settings') || '{}'));
 const saveSettings = () => localStorage.setItem('atlas-settings', JSON.stringify(S));
@@ -310,7 +429,7 @@ if (S.apiKey && !/^sk-ant-/.test(S.apiKey)) { if (!S.geminiKey) S.geminiKey = S.
 const hasAI = () => !!(S.apiKey || S.geminiKey || S.groqKey || S.mistralKey || S.cerebrasKey);
 const sttKey = () => !!(S.groqKey || S.geminiKey);
 const MODEL = 'claude-opus-5-5';
-const APP_VERSION = '29';
+const APP_VERSION = '31';
 const MUSIC_URL = 'https://debyfamille-cloud.github.io/Ma-music/';
 
 const $ = s => document.querySelector(s);
@@ -333,6 +452,7 @@ const LABELS = {
 };
 function setMode(m) {
   mode = m;
+  { const a = document.getElementById('armor'); if (a) a.classList.toggle('talk', m === 'speak' || m === 'listen'); }
   if (m === 'sleep') { clearTimeout(veilT); veilT = setTimeout(showVeil, 6000); } else if (m !== 'boot') hideVeil();
   try { musicDuck(m === 'speak' || (m === 'listen' && !S.handsFree)); } catch {}
   const l = LABELS[m]; $('#stateLabel').textContent = typeof l === 'function' ? l() : l;
@@ -371,6 +491,8 @@ addEventListener('resize', resize); resize();
 let freq = null;
 function draw(now) {
   requestAnimationFrame(draw);
+  secFrame(now);
+  if (SEC.on) { g.clearRect(0, 0, W, H); return; }
   if (micReady) clapTick(now);
   const t = now / 1000;
   const target = mode === 'sleep' ? 0.62 : 1;
@@ -1411,7 +1533,7 @@ async function aiChat(text, withImage, fromAI) {
     reply = reply.replace(/^\s*CMD\s*:.*$/gim, '').trim();
     chatHist.push({ role: 'user', parts: [{ text: sent ? text + ' [photo envoyée]' : withImage ? text + ' [image de la caméra]' : text }] }, { role: 'assistant', parts: [{ text: reply }] }); lastChatAt = Date.now();
     lastAnswer = reply; await say(reply || '…', true, true);
-  } catch (e) { setMode(awake ? 'idle' : 'sleep'); say(e.message); }
+  } catch (e) { setMode(awake ? 'idle' : 'sleep'); say(e.message); try { secNote('ai'); } catch {} }
 }
 
 function selectFrames(n) {
@@ -2008,6 +2130,9 @@ async function command(raw, fromAI) {
     shareButton(lastAnswer); return say('Touche le bouton pour l\'envoyer dans ton groupe.');
   }
   if (await screenCommands(raw, n)) return;
+  if (await mapCommands(raw, n)) return;
+  if (await camsCommands(raw, n)) return;
+  if (secCommands(n)) return;
   { const goal = projectCmd(raw, n); if (goal) return project(goal); }
   if (/\b(mes projets (ia|d'equipe|des ia)|projets d'equipe|les projets des ia)\b/.test(n)) return listProjects();
   if (inCall && !fromAI) return callInput(raw, n);
@@ -2556,7 +2681,7 @@ $('#txt').addEventListener('keydown', e => {
 /* ---------- Réglages ---------- */
 function fillSettings() {
   $('#oName').value = S.name; $('#oUser').value = S.user; $('#oVoice').value = S.voice;
-  $('#oClap').checked = S.clap; $('#oClapSens').value = S.clapSens; $('#oHands').checked = S.handsFree; $('#oStandby').checked = !!S.standby; $('#oSyncCode').value = localStorage.getItem('jarvis-sync-code') || ''; $('#oSyncState').textContent = SYNC.key ? `🟢 Relié (cet appareil : ${DEVICE}).` : ''; $('#oTheme').value = S.theme || 'iron'; $('#oFeed').checked = S.feed !== false; $('#oBg').checked = !!S.bgApp; $('#oBgWrap').style.display = window.__jarvisApp ? '' : 'none'; $('#oEdt').value = edtLines();
+  $('#oClap').checked = S.clap; $('#oClapSens').value = S.clapSens; $('#oHands').checked = S.handsFree; $('#oStandby').checked = !!S.standby; $('#oSyncCode').value = localStorage.getItem('jarvis-sync-code') || ''; $('#oSyncState').textContent = SYNC.key ? `🟢 Relié (cet appareil : ${DEVICE}).` : ''; $('#oTheme').value = S.theme || 'iron'; $('#oIntro').checked = S.intro !== false; $('#oSec').checked = S.secAuto !== false; $('#oCamShare').checked = !!S.camShare; $('#oFeed').checked = S.feed !== false; $('#oBg').checked = !!S.bgApp; $('#oBgWrap').style.display = window.__jarvisApp ? '' : 'none'; $('#oEdt').value = edtLines();
   $('#oFacing').value = S.facing; $('#oInterval').value = S.interval; $('#oHours').value = S.hours;
   $('#oCamAuto').checked = S.camAuto; $('#oKey').value = S.apiKey; $('#oGKey').value = S.geminiKey; $('#oQKey').value = S.groqKey || '';
   $('#oReal').checked = S.realVoice; $('#oGVoice').value = S.gVoice; $('#oVClaude').value = S.cVoices.claude; $('#oVGemini').value = S.cVoices.gemini; $('#oVGroq').value = S.cVoices.groq; $('#oVMistral').value = S.cVoices.mistral || 'Puck'; $('#oVCerebras').value = S.cVoices.cerebras || 'Orus'; $('#oMKey').value = S.mistralKey || ''; $('#oCKey').value = S.cerebrasKey || ''; $('#oFx').checked = S.fx; $('#oVol').value = S.vol ?? 1;
@@ -2635,7 +2760,7 @@ $('#oSave').onclick = async () => {
   S.user = $('#oUser').value.trim() || 'Monsieur';
   S.voice = $('#oVoice').value;
   S.clap = $('#oClap').checked; S.clapSens = +$('#oClapSens').value;
-  S.handsFree = $('#oHands').checked && !!SR; S.standby = $('#oStandby').checked; S.theme = $('#oTheme').value; S.feed = $('#oFeed').checked; applyTheme(); S.bgApp = $('#oBg').checked; appSync(); setEdtFromText($('#oEdt').value);
+  S.handsFree = $('#oHands').checked && !!SR; S.standby = $('#oStandby').checked; S.theme = $('#oTheme').value; S.intro = $('#oIntro').checked; S.secAuto = $('#oSec').checked; S.camShare = $('#oCamShare').checked; if (!S.camShare) camShareStopAll(); S.feed = $('#oFeed').checked; applyTheme(); S.bgApp = $('#oBg').checked; appSync(); setEdtFromText($('#oEdt').value);
   S.facing = $('#oFacing').value;
   S.interval = Math.max(1, parseInt($('#oInterval').value, 10) || 5);
   S.hours = Math.max(1, parseInt($('#oHours').value, 10) || 24);
@@ -2657,6 +2782,245 @@ $('#oSave').onclick = async () => {
   say('Réglages enregistrés.');
 };
 
+
+
+/* ---------- Intro : armure + pluie de code ---------- */
+let introDone = false;
+function runIntro(fast) {
+  const box = $('#intro'), ar = $('#armor');
+  const finish = () => {
+    if (introDone) return; introDone = true;
+    ar.classList.add('show', 'lit', 'dock'); document.body.classList.add('hasArmor');
+    box.classList.add('fade'); setTimeout(() => box.remove(), 1000);
+    document.body.classList.remove('appear'); void document.body.offsetWidth; document.body.classList.add('appear');
+    setTimeout(() => document.body.classList.remove('appear'), 1400);
+    armorProgress(34); armorGrow();
+    feedLine('ARMURE ▸ MODÉLISATION 34 % ▸ IA EN INITIALISATION', 'warn');
+    feedLine('ARMURE MK ▸ EN LIGNE', 'ok'); feedLine(`${S.name.toUpperCase()} ▸ ACTIVATION`, 'hi');
+  };
+  if (fast || S.intro === false || matchMedia('(prefers-reduced-motion: reduce)').matches) { finish(); return; }
+  const cv2 = $('#introCv'), c2 = cv2.getContext('2d');
+  const dpr = Math.min(2, devicePixelRatio || 1), w = innerWidth, h = innerHeight;
+  cv2.width = w * dpr; cv2.height = h * dpr; c2.scale(dpr, dpr);
+  const fs = 15, cols = Math.ceil(w / fs), drops = Array.from({ length: cols }, () => -Math.random() * 40);
+  const CH = '01ABCDEF<>/{}[]#$%&*+=アイウエオカキクケコ'.split('');
+  const t0 = performance.now(); const rgb = (THEMES[S.theme] || THEMES.iron).rgb;
+  function rain(now) {
+    if (introDone) return;
+    const el = now - t0;
+    c2.fillStyle = 'rgba(2,4,9,.16)'; c2.fillRect(0, 0, w, h);
+    c2.font = `${fs}px ui-monospace, Consolas, monospace`;
+    for (let i = 0; i < cols; i++) {
+      const y = drops[i] * fs;
+      c2.fillStyle = `rgba(${rgb},.85)`; c2.fillText(CH[(Math.random() * CH.length) | 0], i * fs, y);
+      c2.fillStyle = 'rgba(230,250,255,.9)'; c2.fillText(CH[(Math.random() * CH.length) | 0], i * fs, y + fs);
+      drops[i] += 0.55 + (i % 3) * 0.2;
+      if (y > h && Math.random() > 0.96) drops[i] = -Math.random() * 10;
+    }
+    requestAnimationFrame(rain);
+  }
+  requestAnimationFrame(rain);
+  setTimeout(() => ar.classList.add('show'), 250);
+  const pT0 = performance.now(), pInt = setInterval(() => { if (introDone) return clearInterval(pInt); armorProgress(Math.min(34, (performance.now() - pT0) / 2300 * 34)); }, 80);
+  setTimeout(() => { ar.classList.add('lit'); $('#introTitle').classList.add('on'); $('#introTitle').textContent = 'SYSTÈMES DE L\'ARMURE ▸ EN LIGNE'; }, 1150);
+  setTimeout(() => { ar.classList.add('dock'); $('#introTitle').textContent = `${S.name.toUpperCase()} ▸ ACTIVATION`; }, 2300);
+  setTimeout(finish, 3300);
+  box.addEventListener('click', finish, { once: true });
+}
+
+/* ---------- Protocole de sécurité ---------- */
+const SEC = { on: false, why: '', since: 0, errs: [], ai: [], slow: 0, last: 0, fpsAvg: 60, thermal: 0, battLow: false, stay: false, resumeHands: false, timer: 0, diagT: 0 };
+function secFrame(now) {
+  if (!SEC.last) { SEC.last = now; return; }
+  const dt = now - SEC.last; SEC.last = now;
+  if (dt > 1000 || document.hidden) return;              // onglet en arrière-plan : on ne compte pas
+  SEC.fpsAvg += (1000 / dt - SEC.fpsAvg) * 0.02;
+  if (!SEC.on && SEC.fpsAvg < 14) { SEC.slow += dt; if (SEC.slow > 9000) secTrigger('heat', 'Mon affichage rame fort : le processeur chauffe ou il est surchargé.'); }
+  else SEC.slow = Math.max(0, SEC.slow - dt * 2);
+}
+function secNote(kind) {
+  const now = Date.now();
+  if (kind === 'ai') { SEC.ai = SEC.ai.filter((t) => now - t < 180000); SEC.ai.push(now); if (SEC.ai.length >= 4) secTrigger('ai', 'Les IA ne répondent plus correctement (4 erreurs en 3 minutes).'); }
+  else { SEC.errs = SEC.errs.filter((t) => now - t < 60000); SEC.errs.push(now); if (SEC.errs.length >= 8) secTrigger('bug', 'Trop d\'erreurs internes d\'un coup (8 en une minute).'); }
+}
+addEventListener('error', () => secNote('bug'));
+addEventListener('unhandledrejection', () => secNote('bug'));
+window.__jarvisThermal = (st) => { SEC.thermal = st; if (st >= 2) secTrigger('heat', st >= 3 ? 'L\'iPhone signale une surchauffe critique.' : 'L\'iPhone signale qu\'il chauffe beaucoup.'); };
+if (navigator.getBattery) navigator.getBattery().then((b) => {
+  const chk = () => { SEC.battLow = b.level < 0.07 && !b.charging; if (SEC.battLow) secTrigger('batt', 'Batterie presque vide : je me mets en économie.'); };
+  b.addEventListener('levelchange', chk); b.addEventListener('chargingchange', chk); chk();
+}).catch(() => {});
+function secProblemGone() {
+  if (SEC.why === 'heat') return SEC.thermal < 2 && SEC.fpsAvg > 30;
+  if (SEC.why === 'batt') return !SEC.battLow;
+  return true;                                   // bugs / IA : la pause suffit, on retente
+}
+function secDiagLines() {
+  const L = [`DÉCLENCHEUR ▸ ${({ heat: 'SURCHAUFFE', ai: 'LIAISON IA', bug: 'ERREURS SYSTÈME', batt: 'ÉNERGIE', manual: 'MANUEL' })[SEC.why] || '?'}`,
+    `TEMPS EN SÉCURITÉ ▸ ${Math.round((Date.now() - SEC.since) / 1000)} s`, `AFFICHAGE ▸ ${Math.round(SEC.fpsAvg)} IMG/S`,
+    `ÉCOUTE ▸ SUSPENDUE`, `EFFETS ▸ COUPÉS`, SEC.stay ? 'REDÉMARRAGE AUTO ▸ DÉSACTIVÉ' : `REDÉMARRAGE AUTO ▸ ${secProblemGone() ? 'PRÊT' : 'EN ATTENTE'}`];
+  $('#secDiag').innerHTML = L.map((x) => '> ' + esc(x)).join('<br>');
+}
+async function secTrigger(why, text) {
+  if (SEC.on) return;
+  if (why !== 'manual' && S.secAuto === false) return;
+  SEC.on = true; SEC.why = why; SEC.since = Date.now(); SEC.stay = false; SEC.slow = 0;
+  SEC.resumeHands = !!(S.handsFree && wantContinuous);
+  try { await say(`Protocole de sécurité activé. ${text} Je me désactive le temps de régler le problème.`); } catch {}
+  stopContinuous(); try { if (camStream) stopCam(); } catch {}
+  clearTimeout(feedT); $('#feed').classList.add('hidden');
+  $('#armor').classList.add('alarm');
+  $('#secWhy').textContent = text; $('#secShield').classList.add('on');
+  secDiagLines(); clearInterval(SEC.diagT); SEC.diagT = setInterval(secDiagLines, 1000);
+  clearInterval(SEC.timer);
+  SEC.timer = setInterval(() => { if (!SEC.stay && Date.now() - SEC.since > 45000 && secProblemGone()) secRecover(); }, 3000);
+}
+function secRecover(manual) {
+  if (!SEC.on) return;
+  SEC.on = false; SEC.ai = []; SEC.errs = []; SEC.slow = 0; SEC.fpsAvg = 60;
+  clearInterval(SEC.timer); clearInterval(SEC.diagT);
+  $('#secShield').classList.remove('on'); $('#armor').classList.remove('alarm');
+  applyTheme(); clearTimeout(feedT); feedTick(); feedLine('DIAGNOSTIC TERMINÉ ▸ SYSTÈMES RÉTABLIS', 'ok');
+  if (SEC.resumeHands) startContinuous();
+  setMode(awake ? 'idle' : 'sleep');
+  say(manual ? 'Redémarrage effectué. Je suis de nouveau opérationnel.' : 'Diagnostic terminé. Le problème est réglé, je suis de nouveau opérationnel.');
+}
+$('#secRetry').onclick = () => secRecover(true);
+$('#secStay').onclick = () => { SEC.stay = true; secDiagLines(); };
+function secCommands(n) {
+  if (/\b(protocole de securite|mode securite|mets toi en securite|desactive toi)\b/.test(n) && !/\b(desactive|arrete|quitte|sors)\b.*\bprotocole\b/.test(n)) { secTrigger('manual', 'Tu l\'as demandé.'); return true; }
+  if (SEC.on && /\b(redemarre|reactive toi|sors du (mode|protocole)|desactive le protocole|arrete le protocole|c'est repare|reviens)\b/.test(n)) { secRecover(true); return true; }
+  return false;
+}
+
+/* ---------- Carte du monde (hors ligne, Natural Earth) ---------- */
+const MAP = { data: null, z: 1, cx: 0, cy: 0, sel: null, pin: null, me: null, drag: null, pts: new Map(), pinch: null };
+const mcv = $('#mapCv'), mg = mcv.getContext('2d');
+let MW = 0, MH = 0;
+const merc = (lon, lat) => { const la = Math.max(-85, Math.min(85, lat)) * Math.PI / 180; return [(lon + 180) / 360, 0.5 - Math.log(Math.tan(Math.PI / 4 + la / 2)) / (2 * Math.PI)]; };
+const unmerc = (x, y) => [x * 360 - 180, (2 * Math.atan(Math.exp((0.5 - y) * 2 * Math.PI)) - Math.PI / 2) * 180 / Math.PI];
+function mapScale() { return Math.max(MW, MH * 1.1) * MAP.z; }
+function toScr(lon, lat) { const [x, y] = merc(lon, lat), k = mapScale(); return [(x - MAP.cx) * k + MW / 2, (y - MAP.cy) * k + MH / 2]; }
+function toGeo(sx, sy) { const k = mapScale(); return unmerc((sx - MW / 2) / k + MAP.cx, (sy - MH / 2) / k + MAP.cy); }
+async function loadWorld() {
+  if (MAP.data) return MAP.data;
+  const r = await fetch('monde.json'); const d = await r.json();
+  for (const c of d.pays) {
+    c.key = noAcc(c.n.toLowerCase()); c.keyEn = noAcc((c.e || '').toLowerCase());
+    c.pr = c.r.map((ring) => { const o = new Float64Array(ring.length); for (let i = 0; i < ring.length; i += 2) { const [x, y] = merc(ring[i], ring[i + 1]); o[i] = x; o[i + 1] = y; } return o; });
+    c.bb = c.pr.reduce((b, r) => { for (let i = 0; i < r.length; i += 2) { b[0] = Math.min(b[0], r[i]); b[1] = Math.min(b[1], r[i + 1]); b[2] = Math.max(b[2], r[i]); b[3] = Math.max(b[3], r[i + 1]); } return b; }, [9, 9, -9, -9]);
+  }
+  d.lacsP = d.lacs.map((ring) => { const o = new Float64Array(ring.length); for (let i = 0; i < ring.length; i += 2) { const [x, y] = merc(ring[i], ring[i + 1]); o[i] = x; o[i + 1] = y; } return o; });
+  d.villes = d.villes.map(([n, la, lo, cap, pop, pays]) => ({ n, la, lo, cap, pop, pays, key: noAcc(n.toLowerCase()) }));
+  MAP.data = d; return d;
+}
+function mapResize() { const dpr = Math.min(2, devicePixelRatio || 1); MW = innerWidth; MH = innerHeight; mcv.width = MW * dpr; mcv.height = MH * dpr; mg.setTransform(dpr, 0, 0, dpr, 0, 0); }
+function mapClamp() { MAP.z = Math.max(1, Math.min(60, MAP.z)); const k = mapScale(); const hx = MW / 2 / k, hy = MH / 2 / k; MAP.cx = Math.max(Math.min(hx, 0.5), Math.min(Math.max(1 - hx, 0.5), MAP.cx)); MAP.cy = Math.max(Math.min(hy, 0.5), Math.min(Math.max(1 - hy, 0.5), MAP.cy)); }
+let mapRaf = 0;
+function mapDraw() { cancelAnimationFrame(mapRaf); mapRaf = requestAnimationFrame(mapPaint); }
+function mapPaint() {
+  const d = MAP.data; if (!d) return;
+  const rgb = (THEMES[S.theme] || THEMES.iron).rgb, k = mapScale(), ox = MW / 2 - MAP.cx * k, oy = MH / 2 - MAP.cy * k;
+  mg.fillStyle = '#031421'; mg.fillRect(0, 0, MW, MH);
+  // graticule
+  mg.strokeStyle = `rgba(${rgb},.10)`; mg.lineWidth = 1;
+  for (let lon = -180; lon <= 180; lon += 30) { const [x] = toScr(lon, 0); mg.beginPath(); mg.moveTo(x, 0); mg.lineTo(x, MH); mg.stroke(); }
+  for (let lat = -60; lat <= 80; lat += 20) { const [, y] = toScr(0, lat); mg.beginPath(); mg.moveTo(0, y); mg.lineTo(MW, y); mg.stroke(); }
+  const vis = (bb) => bb[2] * k + ox > 0 && bb[0] * k + ox < MW && bb[3] * k + oy > 0 && bb[1] * k + oy < MH;
+  for (const c of d.pays) {
+    if (!vis(c.bb)) continue;
+    mg.beginPath();
+    for (const r of c.pr) { mg.moveTo(r[0] * k + ox, r[1] * k + oy); for (let i = 2; i < r.length; i += 2) mg.lineTo(r[i] * k + ox, r[i + 1] * k + oy); mg.closePath(); }
+    mg.fillStyle = c === MAP.sel ? `rgba(${rgb},.45)` : 'rgba(18,52,70,.95)'; mg.fill();
+    mg.strokeStyle = c === MAP.sel ? '#fff' : `rgba(${rgb},.55)`; mg.lineWidth = c === MAP.sel ? 1.6 : 0.8; mg.stroke();
+  }
+  mg.fillStyle = '#031421';
+  for (const r of d.lacsP) { mg.beginPath(); mg.moveTo(r[0] * k + ox, r[1] * k + oy); for (let i = 2; i < r.length; i += 2) mg.lineTo(r[i] * k + ox, r[i + 1] * k + oy); mg.closePath(); mg.fill(); }
+  // noms des pays
+  mg.textAlign = 'center'; mg.textBaseline = 'middle';
+  for (const c of d.pays) {
+    const w = (c.bb[2] - c.bb[0]) * k; if (w < 46 && c !== MAP.sel) continue;
+    const [x, y] = toScr(c.l[0], c.l[1]); if (x < -50 || x > MW + 50 || y < -20 || y > MH + 20) continue;
+    mg.font = `${c === MAP.sel ? 700 : 500} ${Math.min(16, 9 + w / 40)}px system-ui, sans-serif`;
+    mg.fillStyle = c === MAP.sel ? '#fff' : 'rgba(200,240,255,.75)'; mg.fillText(c.n.toUpperCase(), x, y);
+  }
+  // villes
+  for (const v of d.villes) {
+    if (!(v.cap && MAP.z >= 2.2) && !(MAP.z >= 4.5) && !(v.pop > 10e6 && MAP.z >= 1.4)) continue;
+    const [x, y] = toScr(v.lo, v.la); if (x < 0 || x > MW || y < 0 || y > MH) continue;
+    mg.fillStyle = v.cap ? '#ffd35a' : '#cfefff'; mg.beginPath(); mg.arc(x, y, v.cap ? 3 : 2.2, 0, 7); mg.fill();
+    mg.font = '11px system-ui, sans-serif'; mg.textAlign = 'left'; mg.fillStyle = 'rgba(255,255,255,.85)'; mg.fillText(v.n, x + 5, y - 6); mg.textAlign = 'center';
+  }
+  const mark = (p, col) => { const [x, y] = toScr(p.lo, p.la); mg.fillStyle = col; mg.beginPath(); mg.arc(x, y, 6, 0, 7); mg.fill(); mg.strokeStyle = '#fff'; mg.lineWidth = 2; mg.stroke(); mg.strokeStyle = col; mg.beginPath(); mg.arc(x, y, 14 + 4 * Math.sin(Date.now() / 300), 0, 7); mg.stroke(); };
+  if (MAP.pin) mark(MAP.pin, '#ff4b3e');
+  if (MAP.me) mark(MAP.me, '#3fd0ff');
+  mg.font = '10px system-ui, sans-serif'; mg.textAlign = 'right'; mg.fillStyle = 'rgba(255,255,255,.4)'; mg.fillText('Natural Earth · hors ligne', MW - 8, MH - 8);
+  if (MAP.pin || MAP.me) mapDraw();
+}
+function mapFly(lon, lat, z) { const [x, y] = merc(lon, lat); MAP.cx = x; MAP.cy = y; MAP.z = z; mapClamp(); mapDraw(); }
+function pip(r, x, y) { let inside = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { const xi = r[i], yi = r[i + 1], xj = r[j], yj = r[j + 1]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside; } return inside; }
+function countryAt(sx, sy) { const k = mapScale(); const x = (sx - MW / 2) / k + MAP.cx, y = (sy - MH / 2) / k + MAP.cy; return MAP.data.pays.find((c) => x >= c.bb[0] && x <= c.bb[2] && y >= c.bb[1] && y <= c.bb[3] && c.pr.some((r) => pip(r, x, y))); }
+function capitalOf(c) { return MAP.data.villes.find((v) => v.cap && (noAcc(v.pays.toLowerCase()) === c.keyEn || noAcc(v.pays.toLowerCase()) === c.key)); }
+function showCountry(c, speak) {
+  MAP.sel = c; const cap = capitalOf(c);
+  const pop = c.pop >= 1e6 ? `${(c.pop / 1e6).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} millions d'habitants` : `${c.pop.toLocaleString('fr-FR')} habitants`;
+  const cont = ({ Africa: 'Afrique', Europe: 'Europe', Asia: 'Asie', 'North America': 'Amérique du Nord', 'South America': 'Amérique du Sud', Oceania: 'Océanie', Antarctica: 'Antarctique', 'Seven seas (open ocean)': 'Océan' })[c.k] || c.k;
+  $('#mapInfo').innerHTML = `<b style="font-size:17px;color:#fff">${esc(c.n)}</b><br>${esc(cont)} · ${pop}${cap ? ` · capitale : <b>${esc(cap.n)}</b>` : ''}`;
+  $('#mapInfo').classList.add('on'); mapDraw();
+  if (speak) say(`${c.n}, en ${cont}${cap ? `, capitale ${cap.n}` : ''}, environ ${pop}.`, false);
+}
+function mapFind(q) {
+  const d = MAP.data, k = noAcc(q.toLowerCase().trim()).replace(/^(le |la |les |l'|l |du |de la |des |de )/, '');
+  if (!k) return null;
+  const ce = d.pays.find((c) => c.key === k || c.keyEn === k); if (ce) return { c: ce };
+  const ve = d.villes.find((v) => v.key === k); if (ve) return { v: ve };
+  const cp = d.pays.find((c) => c.key.startsWith(k) || c.keyEn.startsWith(k)); if (cp) return { c: cp };
+  const vp = d.villes.find((v) => v.key.startsWith(k)); if (vp) return { v: vp };
+  const ci = d.pays.find((c) => c.key.includes(k)); return ci ? { c: ci } : null;
+}
+async function openMap(q, speak) {
+  mapResize(); $('#mapPanel').classList.add('on');
+  try { await loadWorld(); } catch { $('#mapInfo').textContent = 'Impossible de charger la carte. Ouvre Jarvis une fois avec Internet pour l\'enregistrer.'; $('#mapInfo').classList.add('on'); return false; }
+  if (!q) { if (!MAP.sel) { MAP.z = 1; MAP.cx = 0.5; MAP.cy = 0.42; } mapClamp(); mapDraw(); return true; }
+  const r = mapFind(q);
+  if (!r) { mapClamp(); mapDraw(); if (speak) say(`Je ne trouve pas « ${q} » sur ma carte.`); return true; }
+  if (r.c) { const c = r.c, w = c.bb[2] - c.bb[0], h = c.bb[3] - c.bb[1]; MAP.cx = (c.bb[0] + c.bb[2]) / 2; MAP.cy = (c.bb[1] + c.bb[3]) / 2; MAP.z = Math.max(1, Math.min(30, 0.55 / Math.max(w * Math.max(MW, MH * 1.1) / MW, h * Math.max(MW, MH * 1.1) / MH))); MAP.pin = null; mapClamp(); showCountry(c, speak); }
+  else { const v = r.v; MAP.pin = { lo: v.lo, la: v.la }; mapFly(v.lo, v.la, 8); MAP.sel = MAP.data.pays.find((c) => noAcc(c.e.toLowerCase()) === noAcc(v.pays.toLowerCase())) || null;
+    $('#mapInfo').innerHTML = `<b style="font-size:17px;color:#fff">${esc(v.n)}</b><br>${esc(MAP.sel ? MAP.sel.n : v.pays)}${v.cap ? ' · capitale' : ''} · ${(v.pop / 1e6).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} M d'habitants`; $('#mapInfo').classList.add('on');
+    if (speak) say(`${v.n}${MAP.sel ? ', en ' + MAP.sel.n : ''}.`, false); }
+  return true;
+}
+function closeMap() { $('#mapPanel').classList.remove('on'); MAP.pin = null; }
+async function mapCommands(raw, n) {
+  if ($('#mapPanel').classList.contains('on') && /\b(ferme|quitte|cache|enleve)\b.*\bcarte\b/.test(n)) { closeMap(); say('Carte fermée.'); return true; }
+  let m = n.match(/\b(?:ou (?:est|se trouve|c'est)|montre(?: moi)?|trouve(?: moi)?|situe|localise)\s+(.+?)\s+(?:sur|dans) (?:la|une) carte\b/) || n.match(/\bou (?:est|se trouve|se situe)\s+(?:le |la |les |l')?(.+?)\s*\??$/);
+  if (m && !/\b(mon|ma|mes|telephone|cle|fichier|la musique)\b/.test(m[1])) { await openMap(m[1].replace(/[?.!]/g, ''), true); return true; }
+  if (/\b(carte du monde|la carte|une carte|planisphere|google maps|ouvre (la )?carte|montre (moi )?la carte)\b/.test(n)) { await openMap('', false); say('Voici la carte du monde. Elle marche même sans Internet.'); return true; }
+  return false;
+}
+// gestes : glisser, pincer, molette, toucher un pays
+mcv.addEventListener('pointerdown', (e) => { mcv.setPointerCapture(e.pointerId); MAP.pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); MAP.moved = 0; if (MAP.pts.size === 2) { const [a, b] = [...MAP.pts.values()]; MAP.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: MAP.z }; } });
+mcv.addEventListener('pointermove', (e) => {
+  const p = MAP.pts.get(e.pointerId); if (!p) return;
+  const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; MAP.moved += Math.abs(dx) + Math.abs(dy);
+  if (MAP.pts.size === 2 && MAP.pinch) { const [a, b] = [...MAP.pts.values()]; MAP.z = MAP.pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / MAP.pinch.d; }
+  else if (MAP.pts.size === 1) { const k = mapScale(); MAP.cx -= dx / k; MAP.cy -= dy / k; }
+  mapClamp(); mapDraw();
+});
+const mapUp = (e) => { const was = MAP.pts.size; MAP.pts.delete(e.pointerId); if (MAP.pts.size < 2) MAP.pinch = null; if (was === 1 && MAP.moved < 8 && MAP.data) { const c = countryAt(e.clientX, e.clientY); if (c) showCountry(c, false); } };
+mcv.addEventListener('pointerup', mapUp); mcv.addEventListener('pointercancel', mapUp);
+mcv.addEventListener('wheel', (e) => { e.preventDefault(); const before = toGeo(e.clientX, e.clientY); MAP.z *= e.deltaY < 0 ? 1.18 : 1 / 1.18; mapClamp(); const [x1, y1] = merc(...before), k = mapScale(); MAP.cx = x1 - (e.clientX - MW / 2) / k; MAP.cy = y1 - (e.clientY - MH / 2) / k; mapClamp(); mapDraw(); }, { passive: false });
+$('#mapIn').onclick = () => { MAP.z *= 1.6; mapClamp(); mapDraw(); };
+$('#mapOut').onclick = () => { MAP.z /= 1.6; mapClamp(); mapDraw(); };
+$('#mapAll').onclick = () => { MAP.z = 1; MAP.cx = 0.5; MAP.cy = 0.42; MAP.sel = null; MAP.pin = null; $('#mapInfo').classList.remove('on'); mapClamp(); mapDraw(); };
+$('#mapClose').onclick = closeMap;
+$('#mapQ').addEventListener('keydown', (e) => { if (e.key === 'Enter') { openMap($('#mapQ').value, false); $('#mapQ').blur(); } });
+$('#mapMe').onclick = () => {
+  if (!navigator.geolocation) { $('#mapInfo').textContent = 'La position n\'est pas disponible ici.'; $('#mapInfo').classList.add('on'); return; }
+  navigator.geolocation.getCurrentPosition((p) => { MAP.me = { lo: p.coords.longitude, la: p.coords.latitude }; mapFly(MAP.me.lo, MAP.me.la, 10); },
+    () => { $('#mapInfo').textContent = 'Position refusée ou indisponible (autorise la localisation dans les réglages de l\'iPhone).'; $('#mapInfo').classList.add('on'); }, { timeout: 10000 });
+};
+addEventListener('resize', () => { if ($('#mapPanel').classList.contains('on')) { mapResize(); mapClamp(); mapDraw(); } });
 
 /* ---------- Sauvegarde en fichier + synchro entre appareils ---------- */
 const KEY_FIELDS = ['apiKey', 'geminiKey', 'groqKey', 'mistralKey', 'cerebrasKey', 'spClient'];
@@ -2694,7 +3058,7 @@ $('#oBkLoad').onchange = async (e) => {
   catch { $('#oSyncState').textContent = "❌ Ce fichier n'est pas une sauvegarde de Jarvis."; }
 };
 
-const SYNC = { es: null, key: null, topic: '', me: Math.random().toString(36).slice(2, 10) };
+const SYNC = { es: null, key: null, topic: '', me: Math.random().toString(36).slice(2, 10), parts: {} };
 const DEVICE = window.__jarvisApp ? 'iPhone (appli)' : /iPhone|iPad/.test(navigator.userAgent) ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Android' : 'PC';
 const b64 = (u8) => btoa(String.fromCharCode(...u8));
 const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
@@ -2724,16 +3088,30 @@ async function syncSend(obj) {
   if (!SYNC.key) return;
   try {
     const body = await pack({ ...obj, from: SYNC.me, dev: DEVICE });
-    if (body.length > 3900) { console.warn('synchro : message trop long'); return false; }
-    const r = await fetch('https://ntfy.sh/' + SYNC.topic, { method: 'POST', body });
-    return r.ok;
+    if (body.length <= 3900) return (await fetch('https://ntfy.sh/' + SYNC.topic, { method: 'POST', body })).ok;
+    // gros message (ex. connexion caméra) : envoyé en plusieurs morceaux
+    if (body.length > 3800 * 8) { console.warn('synchro : message trop long'); return false; }
+    const pid = Math.random().toString(36).slice(2, 8), parts = body.match(/[\s\S]{1,3800}/g);
+    for (let i = 0; i < parts.length; i++) {
+      const r = await fetch('https://ntfy.sh/' + SYNC.topic, { method: 'POST', body: `jp.${pid}.${i}.${parts.length}.${parts[i]}` });
+      if (!r.ok) return false;
+    }
+    return true;
   } catch (e) { console.warn('synchro', e); return false; }
 }
 let syncing = false;
 async function syncReceive(m) {
   if (!m || !m.message) return;
   localStorage.setItem('jarvis-sync-last', m.id);
-  let o; try { o = await unpack(m.message); } catch { return; }
+  let str = m.message;
+  if (str.startsWith('jp.')) {
+    const [, pid, i, n] = str.split('.', 4), d = str.slice(`jp.${pid}.${i}.${n}.`.length);
+    const P = SYNC.parts[pid] = SYNC.parts[pid] || { n: +n, got: [], t: Date.now() };
+    P.got[+i] = d;
+    if (P.got.filter((x) => x != null).length < P.n) return;
+    delete SYNC.parts[pid]; str = P.got.join('');
+  }
+  let o; try { o = await unpack(str); } catch { return; }
   if (!o || o.from === SYNC.me) return;
   syncing = true;
   try {
@@ -2742,6 +3120,7 @@ async function syncReceive(m) {
       addLog('atlas', `📥 Réglages reçus depuis ${esc(o.dev)}. <button class="sbtn" id="syncApply">Les appliquer ici</button>`, true);
       const btn = $('#syncApply'); if (btn) { btn.id = ''; btn.onclick = () => { try { applyBackup(o.backup, o.dev); btn.remove(); } catch { } }; }
     }
+    else if (/^cam/.test(o.t)) camsSignal(o);
   } finally { syncing = false; }
 }
 async function syncStart(code, quiet) {
@@ -2782,6 +3161,240 @@ addLog = function (who, html, isHTML) {
   if (text) syncSend({ t: 'msg', who, text });
 };
 if (localStorage.getItem('jarvis-sync-code')) syncStart(localStorage.getItem('jarvis-sync-code'), true);
+
+/* ---------- Armure hologramme : se complète petit à petit ---------- */
+const ARM = { p: 0, t0: 0, timer: 0 };
+function armorProgress(p) {
+  ARM.p = Math.max(ARM.p, Math.min(100, Math.round(p)));
+  const tag = $('#armorTag'); if (!tag) return;
+  tag.innerHTML = `<b>MODÉLISATION </b>${ARM.p} %<small>${ARM.p >= 100 ? 'IA opérationnelle' : "IA en cours d'initialisation"}</small>`;
+  document.querySelectorAll('#armor [data-p]').forEach((e) => e.classList.toggle('on', ARM.p >= +e.dataset.p));
+}
+function armorGrow() {
+  if (ARM.timer) return;
+  ARM.t0 = Date.now();
+  ARM.timer = setInterval(() => {
+    const before = ARM.p;
+    armorProgress(34 + 66 * Math.min(1, (Date.now() - ARM.t0) / 420000));   // complète en ~7 minutes
+    if (ARM.p >= 100) { clearInterval(ARM.timer); if (before < 100) feedLine('MODÉLISATION ARMURE ▸ 100 % ▸ IA OPÉRATIONNELLE', 'ok'); }
+  }, 4000);
+}
+
+/* ---------- Caméras : celles de l'appareil, caméras réseau, et celles du PC à distance ---------- */
+const CAMS = { open: false, tiles: [], net: [], want: null, wantTimer: 0, view: {}, share: {} };
+try { CAMS.net = JSON.parse(localStorage.getItem('jarvis-cams') || '[]'); } catch { CAMS.net = []; }
+const IS_IOS = /iPhone|iPad/.test(navigator.userAgent) || !!window.__jarvisApp;
+const RTC_CFG = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+function camTile(label, kind) {
+  const el = document.createElement('div'); el.className = 'ctile';
+  el.innerHTML = `<span class="cl"></span><div class="cm hidden"></div>`;
+  el.querySelector('.cl').textContent = `${CAMS.tiles.length + 1} · ${label}`;
+  $('#camsGrid').append(el);
+  const t = { label, kind, el, media: null, stream: null, timer: 0 };
+  CAMS.tiles.push(t); return t;
+}
+function camMsg(t, txt) { const m = t.el.querySelector('.cm'); m.classList.toggle('hidden', !txt); m.textContent = txt || ''; }
+function camRenumber() { CAMS.tiles.forEach((t, i) => { t.el.querySelector('.cl').textContent = `${i + 1} · ${t.label}`; }); }
+function camVideo(t, stream) {
+  const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.autoplay = true; v.setAttribute('playsinline', '');
+  v.srcObject = stream; t.el.prepend(v); v.play().catch(() => {});
+  t.media = v; t.stream = stream;
+}
+function camStopTile(t) {
+  clearInterval(t.timer);
+  if (t.stream && t.kind === 'local') t.stream.getTracks().forEach((x) => x.stop());
+  if (t.media) { if (t.media.tagName === 'IMG') t.media.src = ''; else t.media.srcObject = null; t.media.remove(); }
+  t.media = null; t.stream = null;
+}
+async function videoInputs() {
+  if (!navigator.mediaDevices?.enumerateDevices) return [];
+  let d = (await navigator.mediaDevices.enumerateDevices()).filter((x) => x.kind === 'videoinput');
+  if (d.length && !d[0].label) {          // il faut d'abord une autorisation pour connaître les noms
+    try { const s = await navigator.mediaDevices.getUserMedia({ video: true }); s.getTracks().forEach((x) => x.stop()); } catch { return d.length ? [{ deviceId: '', label: 'Caméra' }] : []; }
+    d = (await navigator.mediaDevices.enumerateDevices()).filter((x) => x.kind === 'videoinput');
+  }
+  return d;
+}
+const camName = (d, i) => (d.label || `Caméra ${i + 1}`).replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i, '');
+async function camOpenLocal(t) {
+  if (IS_IOS) CAMS.tiles.filter((x) => x !== t && x.kind === 'local' && x.stream).forEach((x) => { camStopTile(x); camMsg(x, '▶ Touche pour afficher'); });
+  camMsg(t, 'Connexion…');
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ video: { ...(t.dev ? { deviceId: { exact: t.dev } } : {}), width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    camVideo(t, s); camMsg(t, '');
+  } catch (e) { camMsg(t, 'Caméra indisponible (déjà utilisée ou non autorisée).'); }
+}
+function camOpenNet(t, url) {
+  const mixed = location.protocol === 'https:' && /^http:/i.test(url) && !/^http:\/\/(localhost|127\.0\.0\.1)\b/i.test(url);
+  const fail = () => camMsg(t, mixed ? '⚠️ Adresse « http:// » bloquée par sécurité dans Jarvis. Il faut l\'adresse « https:// » de la caméra (voir l\'aide en bas).' : '⚠️ Impossible d\'afficher cette caméra. Vérifie l\'adresse et que tu es sur le même Wi-Fi qu\'elle.');
+  camMsg(t, 'Connexion…');
+  if (/\.m3u8(\?|$)/i.test(url)) {
+    const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.autoplay = true; v.setAttribute('playsinline', ''); v.crossOrigin = 'anonymous';
+    v.src = url; v.onloadeddata = () => camMsg(t, ''); v.onerror = fail; t.el.prepend(v); t.media = v; v.play().catch(() => {});
+    return;
+  }
+  const img = new Image(); img.crossOrigin = 'anonymous'; img.alt = '';
+  const snap = /\.(jpe?g|png)(\?|$)|snapshot|snap\.cgi|image\b|still/i.test(url);
+  let triedNoCors = false;
+  img.onload = () => camMsg(t, '');
+  img.onerror = () => { if (!triedNoCors) { triedNoCors = true; img.removeAttribute('crossorigin'); img.src = url; } else fail(); };
+  img.src = url; t.el.prepend(img); t.media = img;
+  if (snap) t.timer = setInterval(() => { if (!document.hidden) img.src = url + (url.includes('?') ? '&' : '?') + '_t=' + Date.now(); }, 1500);
+}
+async function openCams(remote) {
+  closeMap?.();
+  CAMS.open = true; $('#camsPanel').classList.add('on'); $('#camsGrid').innerHTML = ''; CAMS.tiles = [];
+  $('#camsHint').innerHTML = `<b>Caméras de cet appareil</b> : s'affichent toutes seules (sur iPhone une seule à la fois, touche une case pour changer).<br>
+    <b>Caméras de ta maison</b> : touche ＋ et colle l'adresse « https:// » d'image ou de flux de la caméra. Les caméras qui ne marchent qu'avec leur propre appli (Ring, Nest, Tapo…) ne donnent pas d'adresse : pour celles-là, il faut un petit logiciel sur le PC qui les transforme (je peux t'expliquer).<br>
+    <b>Caméras du PC sur l'iPhone</b> : relie tes appareils avec le même code (réglages ▸ Mes appareils), coche « Autoriser… à voir les caméras » <i>sur le PC</i>, puis touche 📡 ici.<br>
+    Dis « qu'est-ce que tu vois sur la caméra 2 » et je regarde pour toi.`;
+  const devs = await videoInputs().catch(() => []);
+  devs.forEach((d, i) => {
+    const t = camTile(camName(d, i), 'local'); t.dev = d.deviceId;
+    t.el.onclick = () => { if (!t.stream) camOpenLocal(t); };
+    if (!IS_IOS || i === 0) camOpenLocal(t); else camMsg(t, '▶ Touche pour afficher');
+  });
+  CAMS.net.forEach((c) => {
+    const t = camTile(c.name, 'net'); camOpenNet(t, c.url);
+    const x = document.createElement('button'); x.className = 'cx'; x.textContent = '✕'; x.title = 'Retirer';
+    x.onclick = (e) => { e.stopPropagation(); CAMS.net = CAMS.net.filter((n) => n !== c); localStorage.setItem('jarvis-cams', JSON.stringify(CAMS.net)); camStopTile(t); t.el.remove(); CAMS.tiles = CAMS.tiles.filter((n) => n !== t); camRenumber(); };
+    t.el.append(x);
+  });
+  if (!devs.length && !CAMS.net.length && !remote) { const t = camTile('Aucune caméra', 'none'); camMsg(t, 'Aucune caméra trouvée sur cet appareil. Touche ＋ pour en ajouter une, ou 📡 pour voir celles du PC.'); }
+  if (remote) camsRemote();
+  return CAMS.tiles.length;
+}
+function closeCams() {
+  CAMS.open = false; $('#camsPanel').classList.remove('on');
+  CAMS.tiles.forEach(camStopTile); CAMS.tiles = []; $('#camsGrid').innerHTML = '';
+  for (const id of Object.keys(CAMS.view)) { try { CAMS.view[id].pc.close(); } catch { } syncSend({ t: 'camstop', id }); delete CAMS.view[id]; }
+  CAMS.want = null; clearTimeout(CAMS.wantTimer);
+}
+$('#camsClose').onclick = () => closeCams();
+$('#camsAddBtn').onclick = () => { $('#camsAdd').classList.toggle('on'); $('#camsName').focus(); };
+$('#camsSave').onclick = () => {
+  const url = $('#camsUrl').value.trim(), name = $('#camsName').value.trim() || `Caméra ${CAMS.net.length + 1}`;
+  if (!/^https?:\/\//i.test(url)) { $('#camsUrl').focus(); return say('Il me faut une adresse qui commence par https.'); }
+  CAMS.net.push({ name, url }); localStorage.setItem('jarvis-cams', JSON.stringify(CAMS.net));
+  $('#camsUrl').value = ''; $('#camsName').value = ''; $('#camsAdd').classList.remove('on'); openCams();
+};
+$('#camsRemote').onclick = () => camsRemote();
+
+// --- côté iPhone : demander les caméras des autres appareils ---
+function camsRemote() {
+  if (!SYNC.key) return say('Relie d\'abord tes appareils avec un code, dans les réglages, partie « Mes appareils ».');
+  if (!window.RTCPeerConnection) return say('Cet appareil ne sait pas recevoir de vidéo en direct.');
+  CAMS.want = Math.random().toString(36).slice(2, 10);
+  syncSend({ t: 'camreq', id: CAMS.want, ts: Date.now() });
+  say('Je demande les caméras à tes autres appareils.', true);
+  clearTimeout(CAMS.wantTimer);
+  CAMS.wantTimer = setTimeout(() => { if (CAMS.want && !Object.keys(CAMS.view).length) say('Aucun appareil n\'a répondu. Sur ton PC, ouvre Jarvis et coche « Autoriser mes appareils reliés à voir les caméras » dans les réglages.'); }, 15000);
+}
+function iceDone(pc) {
+  return new Promise((r) => {
+    if (pc.iceGatheringState === 'complete') return r();
+    const f = () => { if (pc.iceGatheringState === 'complete') { pc.removeEventListener('icegatheringstatechange', f); r(); } };
+    pc.addEventListener('icegatheringstatechange', f); setTimeout(r, 3500);
+  });
+}
+async function camsSignal(o) {
+  const fresh = Date.now() - (o.ts || 0) < 60000;
+  if (o.t === 'camreq') {
+    if (!fresh) return;
+    if (!S.camShare) return syncSend({ t: 'camdeny', id: o.id, to: o.from, ts: Date.now() });
+    return camShareStart(o);
+  }
+  if (o.to && o.to !== SYNC.me) return;
+  if (o.t === 'camdeny' && o.id === CAMS.want) return say(`Ton ${o.dev} refuse : coche « Autoriser mes appareils reliés à voir les caméras » dans ses réglages.`);
+  if (o.t === 'camoffer' && fresh && o.id === CAMS.want && !CAMS.view[o.id]) {
+    if (!CAMS.open) await openCams();
+    const pc = new RTCPeerConnection(RTC_CFG), seen = new Set();
+    CAMS.view[o.id] = { pc };
+    pc.ontrack = (e) => {
+      const st = e.streams[0]; if (!st || seen.has(st.id)) return; seen.add(st.id);
+      const t = camTile(`${o.dev} · ${(o.labels || {})[st.id] || 'caméra'}`, 'remote'); camVideo(t, st);
+    };
+    pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') say(`La vidéo du ${o.dev} n'arrive pas à passer. Mets les deux appareils sur le même Wi-Fi et réessaie.`); };
+    await pc.setRemoteDescription({ type: 'offer', sdp: o.sdp });
+    await pc.setLocalDescription(await pc.createAnswer());
+    await iceDone(pc);
+    syncSend({ t: 'camans', id: o.id, to: o.from, sdp: pc.localDescription.sdp, ts: Date.now() });
+    say(`Connexion aux caméras du ${o.dev}.`, true);
+    return;
+  }
+  if (o.t === 'camans' && CAMS.share[o.id]) { try { await CAMS.share[o.id].pc.setRemoteDescription({ type: 'answer', sdp: o.sdp }); } catch (e) { console.warn(e); } return; }
+  if (o.t === 'camstop') { if (CAMS.share[o.id]) camShareStop(o.id); if (CAMS.view[o.id]) { try { CAMS.view[o.id].pc.close(); } catch { } delete CAMS.view[o.id]; } }
+}
+// --- côté PC : partager ses caméras (seulement si la case est cochée) ---
+async function camShareStart(o) {
+  const devs = (await videoInputs().catch(() => [])).slice(0, 4);
+  const pc = new RTCPeerConnection(RTC_CFG), streams = [], labels = {};
+  for (let i = 0; i < devs.length; i++) {
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({ video: { ...(devs[i].deviceId ? { deviceId: { exact: devs[i].deviceId } } : {}), width: { ideal: 960 }, height: { ideal: 540 }, frameRate: { ideal: 15 } }, audio: false });
+      streams.push(s); labels[s.id] = camName(devs[i], i); s.getTracks().forEach((tr) => pc.addTrack(tr, s));
+    } catch { /* caméra occupée */ }
+  }
+  if (!streams.length) { pc.close(); return; }
+  CAMS.share[o.id] = { pc, streams, dev: o.dev };
+  pc.onconnectionstatechange = () => { if (['failed', 'closed'].includes(pc.connectionState)) camShareStop(o.id); };
+  await pc.setLocalDescription(await pc.createOffer());
+  await iceDone(pc);
+  await syncSend({ t: 'camoffer', id: o.id, to: o.from, sdp: pc.localDescription.sdp, labels, ts: Date.now() });
+  camShareBar();
+}
+function camShareStop(id) {
+  const s = CAMS.share[id]; if (!s) return;
+  s.streams.forEach((st) => st.getTracks().forEach((x) => x.stop())); try { s.pc.close(); } catch { }
+  delete CAMS.share[id]; camShareBar();
+}
+function camShareStopAll() { Object.keys(CAMS.share).forEach((id) => { syncSend({ t: 'camstop', id }); camShareStop(id); }); }
+function camShareBar() {
+  const list = Object.values(CAMS.share);
+  $('#camShareBar').classList.toggle('hidden', !list.length);
+  if (list.length) $('#camShareTxt').textContent = `Tes caméras sont regardées depuis : ${[...new Set(list.map((x) => x.dev))].join(', ')}`;
+}
+$('#camShareStop').onclick = () => { camShareStopAll(); say('Partage des caméras coupé.'); };
+
+// --- Jarvis regarde une caméra ---
+function camGrab(t) {
+  return new Promise((res) => {
+    const m = t && t.media; if (!m) return res(null);
+    const w0 = m.videoWidth || m.naturalWidth, h0 = m.videoHeight || m.naturalHeight; if (!w0) return res(null);
+    const w = Math.min(1024, w0), h = Math.round(h0 * w / w0), c = document.createElement('canvas'); c.width = w; c.height = h;
+    try { c.getContext('2d').drawImage(m, 0, 0, w, h); c.toBlob((b) => res(b), 'image/jpeg', 0.8); } catch { res(null); }
+  });
+}
+function camPick(n) {
+  const live = CAMS.tiles.filter((t) => t.media);
+  const num = n.match(/\bcameras? (?:numero |n )?(\d+|une|un|deux|trois|quatre|cinq|six)\b/);
+  if (num) { const k = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6 }[num[1]] || +num[1]; return CAMS.tiles[k - 1] || null; }
+  const byName = CAMS.tiles.find((t) => t.media && noAcc(t.label.toLowerCase()).split(/[^a-z0-9]+/).some((w) => w.length > 2 && new RegExp(`\\b${w}\\b`).test(n.replace(/\bcameras?\b/g, ''))));
+  return byName || live[0] || null;
+}
+async function camsCommands(raw, n) {
+  if (/\b(ferme|cache|quitte|coupe|eteins|arrete)\b.*\b(les cameras|cameras de la maison|cameras du pc|mur de cameras)\b/.test(n) && (CAMS.open || Object.keys(CAMS.share).length)) {
+    closeCams(); camShareStopAll(); say('Caméras fermées.'); return true;
+  }
+  const home = /\b(cameras|cameras? (de la maison|de chez moi|de surveillance|du pc|de mon pc|de l'ordi|de mon ordi|de mon ordinateur|du salon|de la cuisine|du jardin|de l'entree|du garage))\b/.test(n);
+  const remote = DEVICE !== 'PC' && /\b(du pc|de mon pc|de l'ordi|de mon ordi|de mon ordinateur|autres appareils)\b/.test(n);
+  if (home && /\b(qu'est ce que tu vois|que vois tu|tu vois quoi|regarde|decris|qu'est ce qui se passe|il y a quelqu'un|y a quelqu'un|surveille)\b/.test(n)) {
+    if (!CAMS.open) { await openCams(remote); await new Promise((r) => setTimeout(r, remote ? 9000 : 2500)); }
+    const t = camPick(n);
+    if (!t) { say('Je ne trouve pas cette caméra.'); return true; }
+    if (!hasAI()) { say('Il me faut une clé d\'IA pour comprendre les images. Ajoute-la dans les réglages.'); return true; }
+    const b = await camGrab(t);
+    if (!b) { say(`Je n'arrive pas à lire l'image de la caméra « ${t.label} ». Si c'est une caméra réseau, elle bloque peut-être la lecture d'image.`); return true; }
+    aiChat(`${raw} (C'est l'image de la caméra « ${t.label} ».)`, await blobB64(b));
+    return true;
+  }
+  if (home && /\b(montre|affiche|ouvre|mets|lance|allume|connecte|voir|regarder|branche|active)\b/.test(n)) {
+    const k = await openCams(remote);
+    say(remote ? 'J\'affiche tes caméras et je demande celles du PC.' : k ? `J'affiche ${k > 1 ? 'tes ' + k + ' caméras' : 'ta caméra'}.` : 'Aucune caméra pour l\'instant : touche le plus pour en ajouter une.');
+    return true;
+  }
+  return false;
+}
 
 /* ---------- Musique : Ma Musique (même site) + Spotify ---------- */
 const mmBus = 'BroadcastChannel' in self ? new BroadcastChannel('ma-musique') : null;
@@ -3536,14 +4149,16 @@ let lastAnswer = '';
 
 /* ---------- Démarrage ---------- */
 document.title = S.name; $('#startName').textContent = S.name.toUpperCase();
+$('#start').classList.add('light'); $('#start > div').innerHTML = '<button class="go" id="goBtn">Touche l\'écran pour activer</button>';
 $('#verTag').textContent = 'v' + APP_VERSION;
 $('#goBtn').insertAdjacentHTML('afterend', `<p style="font-size:11px;margin-top:10px">Version ${APP_VERSION}</p>`);
 if (!SR) S.handsFree = false;
 const SIRI = /[?&](ecoute|siri|go|q)\b/.test(location.search);
-if (window.__jarvisApp) setTimeout(() => { if (document.getElementById('start')) $('#goBtn').click(); }, 400);
+runIntro(/[?&](ecoute|siri|go|q)\b/.test(location.search));
+if (window.__jarvisApp) setTimeout(() => { if (document.getElementById('start')) $('#goBtn').click(); }, S.intro === false ? 400 : 2600);
 // « Dis Siri, Jarvis » → Siri écoute ta phrase → Jarvis s'ouvre avec ?q=ta phrase et la fait
 const SIRI_Q = (new URLSearchParams(location.search).get('q') || '').trim().slice(0, 500);
-if (SIRI) { $('#goBtn').textContent = SIRI_Q ? 'Voir la réponse' : 'Parler à ' + S.name; $('#start p').textContent = SIRI_Q ? `« ${SIRI_Q} » — touche l'écran n'importe où` : 'Touche l\'écran n\'importe où'; }
+if (SIRI) { $('#goBtn').textContent = SIRI_Q ? `« ${SIRI_Q} » — touche l'écran` : 'Touche l\'écran pour parler à ' + S.name; }
 $('#start').addEventListener('click', e => { if (e.target.id !== 'goBtn' && document.getElementById('start')) $('#goBtn').click(); });
 $('#goBtn').onclick = async () => {
   $('#start').remove();
