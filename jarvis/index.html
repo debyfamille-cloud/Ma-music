@@ -476,7 +476,7 @@ const sttKey = () => !!(S.groqKey || S.geminiKey);
 if (!localStorage.getItem('jarvis-mic-v34')) { localStorage.setItem('jarvis-mic-v34', '1'); if ((S.stt || 'browser') === 'browser') { S.stt = 'mix'; try { saveSettings(); } catch { } } }
 const useWhisper = () => sttKey() && (S.stt === 'gemini' || S.stt === 'mix') && Date.now() > sttCooldown;
 const MODEL = 'claude-opus-5-5';
-const APP_VERSION = '35';
+const APP_VERSION = '36';
 const MUSIC_URL = 'https://debyfamille-cloud.github.io/Ma-music/';
 
 const $ = s => document.querySelector(s);
@@ -3032,7 +3032,7 @@ async function loadWorld() {
   d.villes = d.villes.map(([n, la, lo, cap, pop, pays]) => ({ n, la, lo, cap, pop, pays, key: noAcc(n.toLowerCase()) }));
   MAP.data = d; return d;
 }
-function mapResize() { const dpr = Math.min(2, devicePixelRatio || 1); MW = innerWidth; MH = innerHeight; mcv.width = MW * dpr; mcv.height = MH * dpr; mg.setTransform(dpr, 0, 0, dpr, 0, 0); }
+function mapResize() { const dpr = Math.min(2, devicePixelRatio || 1); const bx = mcv.getBoundingClientRect(); MW = Math.round(bx.width) || innerWidth; MH = Math.round(bx.height) || innerHeight; mcv.width = MW * dpr; mcv.height = MH * dpr; mg.setTransform(dpr, 0, 0, dpr, 0, 0); }
 function mapClamp() { MAP.z = Math.max(1, Math.min(60, MAP.z)); const k = mapScale(); const hx = MW / 2 / k, hy = MH / 2 / k; MAP.cx = Math.max(Math.min(hx, 0.5), Math.min(Math.max(1 - hx, 0.5), MAP.cx)); MAP.cy = Math.max(Math.min(hy, 0.5), Math.min(Math.max(1 - hy, 0.5), MAP.cy)); }
 let mapRaf = 0;
 function mapDraw() { cancelAnimationFrame(mapRaf); mapRaf = requestAnimationFrame(mapPaint); }
@@ -3148,6 +3148,7 @@ $('#mapMe').onclick = () => {
   navigator.geolocation.getCurrentPosition((p) => { MAP.me = { lo: p.coords.longitude, la: p.coords.latitude }; mapFly(MAP.me.lo, MAP.me.la, 10); if (MAP.mode === '3d') gFly(MAP.me.lo, MAP.me.la, 5); },
     () => { $('#mapInfo').textContent = 'Position refusée ou indisponible (autorise la localisation dans les réglages de l\'iPhone).'; $('#mapInfo').classList.add('on'); }, { timeout: 10000 });
 };
+if (window.visualViewport) visualViewport.addEventListener('resize', () => { if ($('#mapPanel').classList.contains('on')) { mapResize(); mapDraw(); } });
 addEventListener('resize', () => { if ($('#mapPanel').classList.contains('on')) { mapResize(); mapClamp(); mapDraw(); } });
 
 /* ---------- Globe 3D holographique ---------- */
@@ -3218,7 +3219,7 @@ function gLoop() {
   const tick = (now) => {
     G.raf = 0;
     if (!$('#mapPanel').classList.contains('on') || MAP.mode !== '3d') return;
-    if (!document.hidden) { gStep(now); gPaint(now); }
+    if (!document.hidden) { if (Math.abs(mcv.clientWidth - MW) > 1 || Math.abs(mcv.clientHeight - MH) > 1) mapResize(); gStep(now); gPaint(now); }
     G.raf = requestAnimationFrame(tick);
   };
   G.raf = requestAnimationFrame(tick);
