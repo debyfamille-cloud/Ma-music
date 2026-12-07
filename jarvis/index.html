@@ -13,15 +13,17 @@
 <meta name="apple-mobile-web-app-title" content="Jarvis">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%2302060c'/%3E%3Ccircle cx='50' cy='50' r='34' fill='none' stroke='%233fd0ff' stroke-width='5' stroke-dasharray='14 6'/%3E%3Ccircle cx='50' cy='50' r='14' fill='%233fd0ff'/%3E%3C/svg%3E">
 <style>
-  :root { --c: #3fd0ff; --c2: #9be8ff; --dim: #2a6f8f; --bg: #02060c; --warn: #ffb347; --bad: #ff5c6c; --ok: #4dffb0; }
+  :root { --c: #3fd0ff; --c2: #9be8ff; --dim: #2a6f8f; --bg: #02060c; --warn: #ffb347; --bad: #ff5c6c; --ok: #4dffb0; --rgb: 63,208,255; --panel: 3,20,32; --glow: .08; }
+  body.iron { --c: #ff4b3e; --c2: #ffd2bf; --dim: #a8473a; --bg: #0e0203; --rgb: 255,75,62; --panel: 34,6,5; --glow: .2; }
+  body.iron { background: radial-gradient(ellipse at 50% 38%, #3a0907 0%, #160304 45%, #070102 100%); }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--c2);
     font: 14px/1.4 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
   body::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 1;
     background:
-      radial-gradient(ellipse at center, rgba(63,208,255,.08), transparent 60%),
-      repeating-linear-gradient(0deg, rgba(63,208,255,.035) 0 1px, transparent 1px 40px),
-      repeating-linear-gradient(90deg, rgba(63,208,255,.035) 0 1px, transparent 1px 40px); }
+      radial-gradient(ellipse at center, rgba(var(--rgb),var(--glow)), transparent 60%),
+      repeating-linear-gradient(0deg, rgba(var(--rgb),.035) 0 1px, transparent 1px 40px),
+      repeating-linear-gradient(90deg, rgba(var(--rgb),.035) 0 1px, transparent 1px 40px); }
   body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 2;
     background: repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 1px, transparent 1px 3px); }
   canvas#hud { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; }
@@ -31,7 +33,7 @@
   .corner { position: fixed; z-index: 5; padding: 14px 18px; text-transform: uppercase; }
   .tl { top: env(safe-area-inset-top, 0); left: 0; }
   .tr { top: env(safe-area-inset-top, 0); right: 0; text-align: right; }
-  #clock { font-size: 34px; font-weight: 200; color: var(--c); text-shadow: 0 0 12px rgba(63,208,255,.6); }
+  #clock { font-size: 34px; font-weight: 200; color: var(--c); text-shadow: 0 0 12px rgba(var(--rgb),.6); }
   #date { font-size: 12px; color: var(--dim); letter-spacing: .15em; }
   .stat { font-size: 11px; letter-spacing: .15em; color: var(--dim); display: flex; gap: 8px; justify-content: flex-end; align-items: center; margin-bottom: 4px; }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: #234; box-shadow: none; }
@@ -40,13 +42,13 @@
   @keyframes blink { 50% { opacity: .3; } }
 
   #stateLabel { position: fixed; z-index: 5; left: 0; right: 0; top: 64%; text-align: center; font-size: 12px;
-    letter-spacing: .3em; text-transform: uppercase; color: var(--c); text-shadow: 0 0 10px rgba(63,208,255,.5); padding: 0 16px; }
+    letter-spacing: .3em; text-transform: uppercase; color: var(--c); text-shadow: 0 0 10px rgba(var(--rgb),.5); padding: 0 16px; }
   #interim { position: fixed; z-index: 5; left: 0; right: 0; top: calc(64% + 24px); text-align: center; color: #fff; font-size: 16px; min-height: 22px; padding: 0 20px; opacity: .85; }
 
   #log { position: fixed; z-index: 5; left: 50%; transform: translateX(-50%); bottom: calc(86px + env(safe-area-inset-bottom, 0));
     width: min(680px, calc(100vw - 24px)); display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
   .msg { pointer-events: auto; padding: 8px 12px; border-radius: 6px; font-size: 14px; border-left: 2px solid var(--c);
-    background: rgba(3, 20, 32, .75); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: in .25s ease; }
+    background: rgba(var(--panel), .75); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: in .25s ease; }
   .msg.me { border-left-color: #fff; color: #fff; align-self: flex-end; border-left: 0; border-right: 2px solid #fff; }
   .msg .who { font-size: 10px; letter-spacing: .2em; color: var(--dim); display: block; text-transform: uppercase; }
   .msg a { color: var(--c); }
@@ -57,10 +59,17 @@
   #groupTag { position: fixed; z-index: 7; top: calc(150px + env(safe-area-inset-top, 0)); left: 50%; transform: translateX(-50%); font-size: 11px; letter-spacing: .15em; color: var(--ok); border: 1px solid rgba(77,255,176,.5); border-radius: 20px; padding: 4px 12px; background: rgba(0,20,12,.7); white-space: nowrap; }
   #callBar button { border: 0; border-radius: 20px; background: var(--bad); color: #fff; padding: 7px 14px; font-size: 13px; cursor: pointer; }
   @keyframes in { from { opacity: 0; transform: translateY(6px); } }
+  #feed { position: fixed; z-index: 3; top: calc(70px + env(safe-area-inset-top, 0)); left: 50%; transform: translateX(-50%); width: min(560px, calc(100vw - 28px));
+    height: 66px; overflow: hidden; pointer-events: none; font: 10.5px/13px ui-monospace, "SF Mono", Consolas, monospace; letter-spacing: .06em; color: rgba(var(--rgb),.75);
+    text-transform: uppercase; -webkit-mask-image: linear-gradient(to top, #000 55%, transparent); mask-image: linear-gradient(to top, #000 55%, transparent);
+    display: flex; flex-direction: column; justify-content: flex-end; }
+  #feed div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #feed .ok { color: var(--ok); } #feed .warn { color: var(--warn); } #feed .hi { color: #fff; }
+  #feed.hidden { display: none; }
   #veil { position: fixed; inset: 0; z-index: 30; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; opacity: 0; pointer-events: none; transition: opacity 1.4s ease; }
   #veil.on { opacity: 1; pointer-events: auto; }
-  #veil .vclock { font-size: 64px; font-weight: 200; color: rgba(63,208,255,.45); text-shadow: 0 0 18px rgba(63,208,255,.25); }
-  #veil .vhint { font-size: 12px; letter-spacing: .3em; text-transform: uppercase; color: rgba(63,208,255,.4); }
+  #veil .vclock { font-size: 64px; font-weight: 200; color: rgba(var(--rgb),.45); text-shadow: 0 0 18px rgba(var(--rgb),.25); }
+  #veil .vhint { font-size: 12px; letter-spacing: .3em; text-transform: uppercase; color: rgba(var(--rgb),.4); }
   #veil .vorb { width: 14px; height: 14px; border-radius: 50%; background: var(--c); box-shadow: 0 0 18px var(--c); animation: breathe 3.2s ease-in-out infinite; }
   #veil .vorb.off { background: #345; box-shadow: none; animation: none; }
   @keyframes breathe { 50% { transform: scale(1.9); opacity: .35; } }
@@ -71,23 +80,23 @@
 
   .bar { position: fixed; z-index: 6; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom, 0));
     display: flex; gap: 8px; align-items: center; width: min(680px, calc(100vw - 24px)); }
-  .bar input { flex: 1; min-width: 0; background: rgba(3,20,32,.8); border: 1px solid rgba(63,208,255,.35); color: #fff;
+  .bar input { flex: 1; min-width: 0; background: rgba(var(--panel),.8); border: 1px solid rgba(var(--rgb),.35); color: #fff;
     border-radius: 999px; padding: 12px 16px; font: inherit; font-size: 16px; outline: none; }
-  .bar input:focus { border-color: var(--c); box-shadow: 0 0 12px rgba(63,208,255,.35); }
-  .rb { width: 46px; height: 46px; flex: none; border-radius: 50%; border: 1px solid rgba(63,208,255,.45);
-    background: rgba(3,20,32,.8); display: grid; place-items: center; font-size: 18px; }
-  .rb:hover, .rb.on { border-color: var(--c); box-shadow: 0 0 14px rgba(63,208,255,.5); }
-  .rb.big { width: 56px; height: 56px; background: rgba(63,208,255,.15); }
+  .bar input:focus { border-color: var(--c); box-shadow: 0 0 12px rgba(var(--rgb),.35); }
+  .rb { width: 46px; height: 46px; flex: none; border-radius: 50%; border: 1px solid rgba(var(--rgb),.45);
+    background: rgba(var(--panel),.8); display: grid; place-items: center; font-size: 18px; }
+  .rb:hover, .rb.on { border-color: var(--c); box-shadow: 0 0 14px rgba(var(--rgb),.5); }
+  .rb.big { width: 56px; height: 56px; background: rgba(var(--rgb),.15); }
   @media (max-width: 440px) { .bar { gap: 6px !important; } .rb { width: 38px; height: 38px; font-size: 15px; } .rb.big { width: 50px; height: 50px; } .bar input { padding-left: 12px; padding-right: 8px; } }
   .rb.listening { background: var(--c); color: #001; animation: pulse 1s infinite; }
   @keyframes pulse { 50% { box-shadow: 0 0 26px var(--c); } }
   .rb svg { width: 22px; height: 22px; fill: currentColor; }
 
   #timers { position: fixed; z-index: 5; left: 18px; top: 110px; display: flex; flex-direction: column; gap: 6px; }
-  .timer { font-size: 13px; padding: 6px 10px; border: 1px solid rgba(63,208,255,.35); border-radius: 4px; background: rgba(3,20,32,.7); }
+  .timer { font-size: 13px; padding: 6px 10px; border: 1px solid rgba(var(--rgb),.35); border-radius: 4px; background: rgba(var(--panel),.7); }
   .timer b { color: #fff; font-size: 18px; font-weight: 300; margin-left: 6px; }
 
-  #camPreview { position: fixed; z-index: 5; right: 18px; top: 110px; width: 160px; border: 1px solid rgba(63,208,255,.5);
+  #camPreview { position: fixed; z-index: 5; right: 18px; top: 110px; width: 160px; border: 1px solid rgba(var(--rgb),.5);
     border-radius: 6px; overflow: hidden; display: none; background: #000; }
   #camPreview.show { display: block; }
   #camPreview video { width: 100%; display: block; opacity: .85; }
@@ -95,38 +104,38 @@
 
   .overlay { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; text-align: center; padding: 24px;
     background: radial-gradient(circle, rgba(2,10,20,.85), rgba(2,6,12,.98)); }
-  .overlay h1 { font-weight: 200; letter-spacing: .5em; color: var(--c); font-size: 42px; margin: 0 0 6px; text-shadow: 0 0 18px rgba(63,208,255,.7); }
+  .overlay h1 { font-weight: 200; letter-spacing: .5em; color: var(--c); font-size: 42px; margin: 0 0 6px; text-shadow: 0 0 18px rgba(var(--rgb),.7); }
   .overlay p { color: var(--dim); max-width: 460px; margin: 8px auto; }
-  .go { margin-top: 22px; padding: 16px 34px; border-radius: 999px; border: 1px solid var(--c); background: rgba(63,208,255,.15);
-    color: #fff; letter-spacing: .25em; text-transform: uppercase; font-size: 14px; box-shadow: 0 0 22px rgba(63,208,255,.35); }
+  .go { margin-top: 22px; padding: 16px 34px; border-radius: 999px; border: 1px solid var(--c); background: rgba(var(--rgb),.15);
+    color: #fff; letter-spacing: .25em; text-transform: uppercase; font-size: 14px; box-shadow: 0 0 22px rgba(var(--rgb),.35); }
 
   .panel { position: fixed; z-index: 15; inset: 0; background: rgba(2,6,12,.94); display: flex; flex-direction: column;
     padding: calc(14px + env(safe-area-inset-top, 0)) 16px calc(14px + env(safe-area-inset-bottom, 0)); }
   .panel.hidden { display: none; }
   .phead { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
   .phead h2 { flex: 1; margin: 0; font-weight: 300; letter-spacing: .25em; text-transform: uppercase; color: var(--c); font-size: 16px; }
-  .x { background: none; border: 1px solid rgba(63,208,255,.4); border-radius: 50%; width: 38px; height: 38px; font-size: 18px; }
-  #vImgWrap { flex: 1; min-height: 0; display: grid; place-items: center; border: 1px solid rgba(63,208,255,.25); border-radius: 8px; overflow: hidden; background: #000; position: relative; }
+  .x { background: none; border: 1px solid rgba(var(--rgb),.4); border-radius: 50%; width: 38px; height: 38px; font-size: 18px; }
+  #vImgWrap { flex: 1; min-height: 0; display: grid; place-items: center; border: 1px solid rgba(var(--rgb),.25); border-radius: 8px; overflow: hidden; background: #000; position: relative; }
   #vImg { max-width: 100%; max-height: 100%; object-fit: contain; }
   #vStamp { position: absolute; left: 10px; top: 8px; color: #fff; background: rgba(0,0,0,.55); padding: 2px 8px; border-radius: 4px; font-size: 13px; }
   #vEmpty { color: var(--dim); padding: 30px; text-align: center; }
   .vctl { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
   .vctl input[type=range] { flex: 1; accent-color: var(--c); }
   #vInfo { margin-top: 8px; color: #fff; min-height: 20px; }
-  .sbtn { border: 1px solid rgba(63,208,255,.45); background: rgba(3,20,32,.8); border-radius: 999px; padding: 9px 16px; }
+  .sbtn { border: 1px solid rgba(var(--rgb),.45); background: rgba(var(--panel),.8); border-radius: 999px; padding: 9px 16px; }
   .sbtn.danger { border-color: var(--bad); color: var(--bad); }
 
   #settings .scroll { overflow-y: auto; flex: 1; padding-bottom: 120px; max-width: 560px; width: 100%; margin: 0 auto; }
   .field { display: flex; flex-direction: column; gap: 4px; margin: 0 0 14px; }
   .field > span { font-size: 11px; letter-spacing: .2em; text-transform: uppercase; color: var(--dim); }
   .field small { color: #6d9cb3; }
-  .field input[type=text], .field input[type=password], .field select { background: rgba(3,20,32,.9); border: 1px solid rgba(63,208,255,.35);
+  .field input[type=text], .field input[type=password], .field select { background: rgba(var(--panel),.9); border: 1px solid rgba(var(--rgb),.35);
     border-radius: 6px; padding: 10px 12px; color: #fff; font: inherit; font-size: 16px; }
   .field input[type=range] { accent-color: var(--c); }
   .chk { display: flex; gap: 10px; align-items: center; margin: 0 0 14px; }
   .chk input { width: 20px; height: 20px; accent-color: var(--c); }
   .row { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 16px; }
-  hr { border: 0; border-top: 1px solid rgba(63,208,255,.2); margin: 18px 0; }
+  hr { border: 0; border-top: 1px solid rgba(var(--rgb),.2); margin: 18px 0; }
 
   @media (max-width: 640px) {
     #clock { font-size: 26px; }
@@ -139,6 +148,7 @@
 </head>
 <body>
 <canvas id="hud"></canvas>
+<div id="feed" class="mono"></div>
 <div id="veil"><div id="vOrb" class="vorb"></div><div id="vClock" class="vclock mono"></div><div id="vHint" class="vhint"></div></div>
 
 <div class="corner tl"><div id="clock" class="mono">00:00</div><div id="date"></div></div>
@@ -221,6 +231,8 @@
     <label class="field"><span>Sensibilité du clap</span><input type="range" id="oClapSens" min="0" max="1" step="0.05"><small>Plus à droite = plus sensible.</small></label>
     <label class="chk"><input type="checkbox" id="oHands"> Écoute en permanence : dis « Jarvis » à tout moment, sans toucher l'écran</label>
     <label class="chk" id="oBgWrap" style="display:none"><input type="checkbox" id="oBg"> 📱 Appli iPhone : écouter même quand je suis dans une autre appli (je réponds à voix haute ou je t'envoie une notification)</label>
+    <label class="field"><span>🎨 Style</span><select id="oTheme"><option value="iron">Iron Man (rouge)</option><option value="blue">Jarvis (bleu)</option></select></label>
+    <label class="chk"><input type="checkbox" id="oFeed"> Lignes de code et effets militaires sur l'écran</label>
     <label class="chk"><input type="checkbox" id="oStandby"> Écran de veille : l'écran reste allumé en noir, et Jarvis apparaît quand tu dis son nom</label>
     <label class="field"><span>Reconnaissance de ta voix</span><select id="oStt"><option value="browser">Navigateur (rapide, gratuite)</option><option value="gemini">IA : Groq Whisper ou Gemini (comprend mieux, plus stable sur iPhone)</option></select>
       <small>Si je comprends mal ou si le micro se coupe souvent, choisis Gemini.</small></label>
@@ -228,7 +240,7 @@
     <label class="chk"><input type="checkbox" id="oFollow"> Mode conversation : après ma réponse, je réécoute tout seul quelques secondes</label>
     <div class="row"><button class="sbtn" id="oMicTest">🎤 Tester le micro</button></div>
     <hr>
-    <label class="field"><span>📚 Mon emploi du temps</span><textarea id="oEdt" rows="5" placeholder="Lundi : maths, français, sport&#10;Mardi : anglais, histoire, SVT" style="width:100%;font:inherit;color:inherit;background:rgba(0,0,0,.35);border:1px solid rgba(63,208,255,.35);border-radius:8px;padding:8px"></textarea><small>Une ligne par jour. Ensuite demande « j'ai quoi demain ? ». Tu peux aussi dire « le lundi j'ai maths, français et sport ».</small></label>
+    <label class="field"><span>📚 Mon emploi du temps</span><textarea id="oEdt" rows="5" placeholder="Lundi : maths, français, sport&#10;Mardi : anglais, histoire, SVT" style="width:100%;font:inherit;color:inherit;background:rgba(0,0,0,.35);border:1px solid rgba(var(--rgb),.35);border-radius:8px;padding:8px"></textarea><small>Une ligne par jour. Ensuite demande « j'ai quoi demain ? ». Tu peux aussi dire « le lundi j'ai maths, français et sport ».</small></label>
     <div id="oMicResult" style="margin:-8px 0 14px;color:#fff;font-size:13px"></div>
     <hr>
     <label class="field"><span>Caméra</span><select id="oFacing"><option value="user">Avant / webcam</option><option value="environment">Arrière (téléphone)</option></select></label>
@@ -279,7 +291,7 @@ const isMobile = isIOS || /Android|Mobi/i.test(navigator.userAgent);
 const DEFAULTS = {
   name: 'JARVIS', user: 'Monsieur', voice: '', clap: !isMobile, clapSens: 0.5, handsFree: !isMobile,
   facing: isMobile ? 'environment' : 'user', interval: 5, hours: 24, camAuto: false, apiKey: '', geminiKey: '', realVoice: true, gVoice: 'Charon', fx: true, vol: 1, rate: 1.03, spClient: '',
-  groqKey: '', mistralKey: '', cerebrasKey: '', cVoices: { claude: 'Sulafat', gemini: 'Kore', groq: 'Fenrir', mistral: 'Puck', cerebras: 'Orus' }, realEco: false, stt: 'browser', silence: 1.6, followUp: true, standby: true, bgApp: false
+  groqKey: '', mistralKey: '', cerebrasKey: '', cVoices: { claude: 'Sulafat', gemini: 'Kore', groq: 'Fenrir', mistral: 'Puck', cerebras: 'Orus' }, realEco: false, stt: 'browser', silence: 1.6, followUp: true, standby: true, bgApp: false, theme: 'iron', feed: true
 };
 let S = Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem('atlas-settings') || '{}'));
 const saveSettings = () => localStorage.setItem('atlas-settings', JSON.stringify(S));
@@ -288,7 +300,7 @@ if (S.apiKey && !/^sk-ant-/.test(S.apiKey)) { if (!S.geminiKey) S.geminiKey = S.
 const hasAI = () => !!(S.apiKey || S.geminiKey || S.groqKey || S.mistralKey || S.cerebrasKey);
 const sttKey = () => !!(S.groqKey || S.geminiKey);
 const MODEL = 'claude-opus-5-5';
-const APP_VERSION = '26';
+const APP_VERSION = '27';
 const MUSIC_URL = 'https://debyfamille-cloud.github.io/Ma-music/';
 
 const $ = s => document.querySelector(s);
@@ -363,9 +375,10 @@ function draw(now) {
   if (mode === 'think') lv = 0.12 + 0.08 * Math.sin(t * 6);
   smooth += (lv - smooth) * 0.2;
 
-  let col = mode === 'think' ? '180,140,255' : mode === 'sleep' ? '40,120,170' : mode === 'speak' ? '160,235,255' : '63,208,255';
+  const TH = THEMES[S.theme] || THEMES.iron;
+  let col = mode === 'think' ? TH.think : mode === 'sleep' ? TH.sleep : mode === 'speak' ? TH.speak : TH.rgb;
   const fc = inCall && (callee || callees[0]);
-  if (fc) col = mode === 'speak' && speakingWho === 'callee' ? fc.light : mode === 'speak' ? '160,235,255' : fc.rgb;
+  if (fc) col = mode === 'speak' && speakingWho === 'callee' ? fc.light : mode === 'speak' ? TH.speak : fc.rgb;
   if (now < partyUntil) { const hh = (t * 120) % 360, k = x => Math.round(255 * Math.max(0, Math.min(1, Math.abs((hh / 60 + x) % 6 - 3) - 1))); col = `${k(0)},${k(4)},${k(2)}`; smooth = Math.max(smooth, 0.3 + 0.3 * Math.abs(Math.sin(t * 8))); }
   const a = mode === 'sleep' ? 0.55 : 1;
   g.clearRect(0, 0, W, H);
@@ -418,6 +431,8 @@ function draw(now) {
   g.fillStyle = grd; g.beginPath(); g.arc(cx, cy, rc * 1.9, 0, Math.PI * 2); g.fill();
   g.strokeStyle = `rgba(${col},${0.9 * a})`; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, rc, 0, Math.PI * 2); g.stroke();
 
+  if (S.feed !== false) drawMil(t, cx, cy, R, col, a);
+
   // nom
   g.fillStyle = `rgba(${col},${0.9 * a})`; g.font = `300 ${Math.max(12, R * 0.09)}px ui-monospace, Consolas, monospace`;
   g.textAlign = 'center'; g.fillText(S.name.toUpperCase().split('').join(' '), cx, cy + R * 1.38);
@@ -425,6 +440,86 @@ function draw(now) {
   if (lblTop !== lastLblTop) { lastLblTop = lblTop; $('#stateLabel').style.top = lblTop + 'px'; $('#interim').style.top = (lblTop + 24) + 'px'; }
 }
 requestAnimationFrame(draw);
+/* ---------- Style Iron Man : thèmes, décor militaire, lignes de code ---------- */
+const THEMES = {
+  iron: { rgb: '255,75,62', think: '255,170,60', sleep: '150,40,32', speak: '255,205,120', meta: '#0e0203' },
+  blue: { rgb: '63,208,255', think: '180,140,255', sleep: '40,120,170', speak: '160,235,255', meta: '#02060c' },
+};
+let blips = [];
+function drawMil(t, cx, cy, R, col, a) {
+  // balayage radar qui tourne dans l'anneau
+  const sw = t * 1.3 % (Math.PI * 2), rr = R * 1.1;
+  const sg = g.createConicGradient ? g.createConicGradient(sw - 0.9, cx, cy) : null;
+  if (sg) {
+    sg.addColorStop(0, 'rgba(0,0,0,0)'); sg.addColorStop(0.14, `rgba(${col},${0.22 * a})`); sg.addColorStop(0.145, 'rgba(0,0,0,0)'); sg.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = sg; g.beginPath(); g.arc(cx, cy, rr, 0, Math.PI * 2); g.arc(cx, cy, R * 0.62, 0, Math.PI * 2, true); g.fill();
+  }
+  g.strokeStyle = `rgba(${col},${0.7 * a})`; g.lineWidth = 1.5;
+  g.beginPath(); g.moveTo(cx + Math.cos(sw) * R * 0.62, cy + Math.sin(sw) * R * 0.62); g.lineTo(cx + Math.cos(sw) * rr, cy + Math.sin(sw) * rr); g.stroke();
+  // échos radar
+  if (Math.random() < 0.02 && blips.length < 6) { const an = Math.random() * Math.PI * 2, d = R * (0.7 + Math.random() * 0.38); blips.push({ x: Math.cos(an) * d, y: Math.sin(an) * d, t }); }
+  blips = blips.filter((b) => t - b.t < 3);
+  for (const b of blips) { const k = 1 - (t - b.t) / 3; g.fillStyle = `rgba(${col},${k * a})`; g.beginPath(); g.arc(cx + b.x, cy + b.y, 2.5, 0, Math.PI * 2); g.fill(); g.strokeStyle = `rgba(${col},${k * 0.6 * a})`; g.beginPath(); g.arc(cx + b.x, cy + b.y, 2.5 + (1 - k) * 10, 0, Math.PI * 2); g.stroke(); }
+  // crochets de visée qui respirent
+  const q = R * (1.32 + Math.sin(t * 1.6) * 0.03), L = R * 0.16;
+  g.strokeStyle = `rgba(${col},${0.8 * a})`; g.lineWidth = 2;
+  for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+    g.beginPath(); g.moveTo(cx + sx * q, cy + sy * (q - L)); g.lineTo(cx + sx * q, cy + sy * q); g.lineTo(cx + sx * (q - L), cy + sy * q); g.stroke();
+  }
+  // petites données autour
+  g.fillStyle = `rgba(${col},${0.65 * a})`; g.font = `${Math.max(9, R * 0.055)}px ui-monospace, Consolas, monospace`;
+  g.textAlign = 'left'; g.fillText(`AZ ${String(Math.floor(sw * 57.3)).padStart(3, '0')}°`, cx + q - L, cy - q - 6);
+  g.textAlign = 'right'; g.fillText(`PWR ${(96 + Math.sin(t * 0.7) * 3).toFixed(1)}%`, cx - q + L, cy - q - 6);
+  g.textAlign = 'left'; g.fillText(`SIG ${'▮'.repeat(3 + Math.floor((Math.sin(t * 2) + 1) * 1.5))}`, cx + q - L, cy + q + 14);
+  g.textAlign = 'right'; g.fillText(`T+${Math.floor(t)}`, cx - q + L, cy + q + 14);
+  // graduations latérales qui défilent
+  if (W >= 360) for (const side of [-1, 1]) {
+    const x = side < 0 ? 14 : W - 14, top = cy - R, h = R * 2;
+    g.strokeStyle = `rgba(${col},${0.35 * a})`; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(x, top); g.lineTo(x, top + h); g.stroke();
+    const off = (t * 18 * side) % 14;
+    for (let y = top + ((off + 14) % 14); y < top + h; y += 14) { g.beginPath(); g.moveTo(x, y); g.lineTo(x - side * (Math.round((y - top) / 14) % 4 === 0 ? 10 : 5), y); g.stroke(); }
+  }
+}
+function applyTheme() {
+  const th = S.theme === 'blue' ? 'blue' : 'iron';
+  document.body.classList.toggle('iron', th === 'iron');
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = THEMES[th].meta;
+  $('#feed').classList.toggle('hidden', S.feed === false);
+}
+const FEED = {
+  idle: ['ESTABLISHING CONTACT…', 'UPLINK SECURE ▸ AES-256 [OK]', 'SAT-LINK 0{n} ▸ HANDSHAKE OK', 'SCAN PÉRIMÈTRE 360° … RAS', 'ARC REACTOR ▸ OUTPUT {p}%',
+    'JARVIS.CORE.SYNC(0x{h}) … OK', 'TARGET LOCK ▸ AUCUNE CIBLE', 'THREAT LEVEL ▸ BAS', 'GRID {h}-{n}{n} ▸ NOMINAL', 'DECRYPT PACKET #{h} … DONE',
+    'MARK {n}{n} ▸ DIAGNOSTIC SYSTÈMES … OK', 'PING RELAY-{n} ▸ {n}{n} ms', 'MEM 0x{h}{h} ▸ CHECKSUM VALIDE', 'THERMAL ▸ {n}{n}.{n}°C', 'COMMS ▸ CANAL {n} OUVERT',
+    'PROTOCOLE « HOUSE PARTY » ▸ EN ATTENTE', 'RADAR ▸ {n} CONTACT(S) AMI(S)', 'FIREWALL ▸ 0 INTRUSION', 'GPS LOCK ▸ {n}{n}.{h} / {n}.{h}', 'BOOT SEQ {n}/{n} … OK'],
+  think: ['QUERY ▸ RÉSEAU NEURONAL … ANALYSE', 'LLM ROUTE ▸ {ai}', 'TOKENS ▸ {n}{n}{n} … STREAM', 'CROSS-CHECK ▸ SOURCES … OK', 'COMPUTE CLUSTER {n} ▸ CHARGE {p}%'],
+  listen: ['AUDIO INPUT ▸ ACTIF', 'VOICE PRINT ▸ RECONNU', 'NOISE GATE ▸ {n}{n} dB'],
+  speak: ['VOICE CHANNEL ▸ OUVERT', 'SYNTH ▸ VOIX {n} ▸ OK'],
+};
+let feedT = 0, feedQ = [];
+function feedFill(tpl) {
+  const r = (n) => Math.floor(Math.random() * n);
+  return tpl.replace(/\{n\}/g, () => r(10)).replace(/\{h\}/g, () => r(65536).toString(16).toUpperCase().padStart(4, '0'))
+    .replace(/\{p\}/g, () => (90 + Math.random() * 9.9).toFixed(1)).replace(/\{ai\}/g, () => ['GEMINI', 'GROQ', 'CEREBRAS', 'MISTRAL', 'CLAUDE'][r(5)]);
+}
+function feedLine(text, cls) {
+  const box = $('#feed'); if (!box || S.feed === false || document.hidden) return;
+  const d = document.createElement('div'); if (cls) d.className = cls;
+  box.append(d); while (box.children.length > 6) box.firstChild.remove();
+  const full = '> ' + text; let i = 0;
+  const step = () => { i = Math.min(full.length, i + 2 + Math.floor(Math.random() * 3)); d.textContent = full.slice(0, i) + (i < full.length ? '▌' : ''); if (i < full.length) setTimeout(step, 22); };
+  step();
+}
+function feedTick() {
+  const m = mode === 'think' || mode === 'listen' || mode === 'speak' ? mode : 'idle';
+  if (!(mode === 'sleep' && Math.random() < 0.6)) {
+    const pool = m === 'idle' ? FEED.idle : (Math.random() < 0.7 ? FEED[m] : FEED.idle);
+    const tx = feedFill(pool[Math.floor(Math.random() * pool.length)]);
+    feedLine(tx, /OK|RAS|VALIDE|DONE/.test(tx) && Math.random() < 0.5 ? 'ok' : /THREAT|INTRUSION/.test(tx) ? 'warn' : '');
+  }
+  feedT = setTimeout(feedTick, m === 'think' ? 260 : m === 'idle' && mode === 'sleep' ? 2600 : 900 + Math.random() * 700);
+}
+applyTheme(); feedTick();
 
 /* ---------- Voix (synthèse) ---------- */
 let speaking = false, speakEnd = 0, voices = [], lastSaid = '';
@@ -2451,7 +2546,7 @@ $('#txt').addEventListener('keydown', e => {
 /* ---------- Réglages ---------- */
 function fillSettings() {
   $('#oName').value = S.name; $('#oUser').value = S.user; $('#oVoice').value = S.voice;
-  $('#oClap').checked = S.clap; $('#oClapSens').value = S.clapSens; $('#oHands').checked = S.handsFree; $('#oStandby').checked = !!S.standby; $('#oBg').checked = !!S.bgApp; $('#oBgWrap').style.display = window.__jarvisApp ? '' : 'none'; $('#oEdt').value = edtLines();
+  $('#oClap').checked = S.clap; $('#oClapSens').value = S.clapSens; $('#oHands').checked = S.handsFree; $('#oStandby').checked = !!S.standby; $('#oTheme').value = S.theme || 'iron'; $('#oFeed').checked = S.feed !== false; $('#oBg').checked = !!S.bgApp; $('#oBgWrap').style.display = window.__jarvisApp ? '' : 'none'; $('#oEdt').value = edtLines();
   $('#oFacing').value = S.facing; $('#oInterval').value = S.interval; $('#oHours').value = S.hours;
   $('#oCamAuto').checked = S.camAuto; $('#oKey').value = S.apiKey; $('#oGKey').value = S.geminiKey; $('#oQKey').value = S.groqKey || '';
   $('#oReal').checked = S.realVoice; $('#oGVoice').value = S.gVoice; $('#oVClaude').value = S.cVoices.claude; $('#oVGemini').value = S.cVoices.gemini; $('#oVGroq').value = S.cVoices.groq; $('#oVMistral').value = S.cVoices.mistral || 'Puck'; $('#oVCerebras').value = S.cVoices.cerebras || 'Orus'; $('#oMKey').value = S.mistralKey || ''; $('#oCKey').value = S.cerebrasKey || ''; $('#oFx').checked = S.fx; $('#oVol').value = S.vol ?? 1;
@@ -2530,7 +2625,7 @@ $('#oSave').onclick = async () => {
   S.user = $('#oUser').value.trim() || 'Monsieur';
   S.voice = $('#oVoice').value;
   S.clap = $('#oClap').checked; S.clapSens = +$('#oClapSens').value;
-  S.handsFree = $('#oHands').checked && !!SR; S.standby = $('#oStandby').checked; S.bgApp = $('#oBg').checked; appSync(); setEdtFromText($('#oEdt').value);
+  S.handsFree = $('#oHands').checked && !!SR; S.standby = $('#oStandby').checked; S.theme = $('#oTheme').value; S.feed = $('#oFeed').checked; applyTheme(); S.bgApp = $('#oBg').checked; appSync(); setEdtFromText($('#oEdt').value);
   S.facing = $('#oFacing').value;
   S.interval = Math.max(1, parseInt($('#oInterval').value, 10) || 5);
   S.hours = Math.max(1, parseInt($('#oHours').value, 10) || 24);
