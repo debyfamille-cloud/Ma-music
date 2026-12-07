@@ -14,8 +14,8 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%2302060c'/%3E%3Ccircle cx='50' cy='50' r='34' fill='none' stroke='%233fd0ff' stroke-width='5' stroke-dasharray='14 6'/%3E%3Ccircle cx='50' cy='50' r='14' fill='%233fd0ff'/%3E%3C/svg%3E">
 <style>
   :root { --c: #3fd0ff; --c2: #9be8ff; --dim: #2a6f8f; --bg: #02060c; --warn: #ffb347; --bad: #ff5c6c; --ok: #4dffb0; --rgb: 63,208,255; --panel: 3,20,32; --glow: .08; }
-  body.iron { --c: #ff4b3e; --c2: #ffd2bf; --dim: #a8473a; --bg: #0e0203; --rgb: 255,75,62; --panel: 34,6,5; --glow: .2; }
-  body.iron { background: radial-gradient(ellipse at 50% 38%, #3a0907 0%, #160304 45%, #070102 100%); }
+  body.iron { --bg: #0e0203; --panel: 24,8,10; --glow: .1; }
+  body.iron { background: radial-gradient(ellipse at 50% 38%, #7a120c 0%, #3a0706 42%, #140203 100%); }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--c2);
     font: 14px/1.4 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
@@ -231,7 +231,7 @@
     <label class="field"><span>Sensibilité du clap</span><input type="range" id="oClapSens" min="0" max="1" step="0.05"><small>Plus à droite = plus sensible.</small></label>
     <label class="chk"><input type="checkbox" id="oHands"> Écoute en permanence : dis « Jarvis » à tout moment, sans toucher l'écran</label>
     <label class="chk" id="oBgWrap" style="display:none"><input type="checkbox" id="oBg"> 📱 Appli iPhone : écouter même quand je suis dans une autre appli (je réponds à voix haute ou je t'envoie une notification)</label>
-    <label class="field"><span>🎨 Style</span><select id="oTheme"><option value="iron">Iron Man (rouge)</option><option value="blue">Jarvis (bleu)</option></select></label>
+    <label class="field"><span>🎨 Style</span><select id="oTheme"><option value="iron">Iron Man (fond rouge)</option><option value="blue">Jarvis (tout bleu)</option></select></label>
     <label class="chk"><input type="checkbox" id="oFeed"> Lignes de code et effets militaires sur l'écran</label>
     <label class="chk"><input type="checkbox" id="oStandby"> Écran de veille : l'écran reste allumé en noir, et Jarvis apparaît quand tu dis son nom</label>
     <label class="field"><span>Reconnaissance de ta voix</span><select id="oStt"><option value="browser">Navigateur (rapide, gratuite)</option><option value="gemini">IA : Groq Whisper ou Gemini (comprend mieux, plus stable sur iPhone)</option></select>
@@ -300,7 +300,7 @@ if (S.apiKey && !/^sk-ant-/.test(S.apiKey)) { if (!S.geminiKey) S.geminiKey = S.
 const hasAI = () => !!(S.apiKey || S.geminiKey || S.groqKey || S.mistralKey || S.cerebrasKey);
 const sttKey = () => !!(S.groqKey || S.geminiKey);
 const MODEL = 'claude-opus-5-5';
-const APP_VERSION = '27';
+const APP_VERSION = '28';
 const MUSIC_URL = 'https://debyfamille-cloud.github.io/Ma-music/';
 
 const $ = s => document.querySelector(s);
@@ -442,7 +442,7 @@ function draw(now) {
 requestAnimationFrame(draw);
 /* ---------- Style Iron Man : thèmes, décor militaire, lignes de code ---------- */
 const THEMES = {
-  iron: { rgb: '255,75,62', think: '255,170,60', sleep: '150,40,32', speak: '255,205,120', meta: '#0e0203' },
+  iron: { rgb: '63,208,255', think: '180,140,255', sleep: '40,120,170', speak: '160,235,255', meta: '#0e0203' },
   blue: { rgb: '63,208,255', think: '180,140,255', sleep: '40,120,170', speak: '160,235,255', meta: '#02060c' },
 };
 let blips = [];
