@@ -73,10 +73,10 @@
   #intro canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   #intro .ititle { position: absolute; left: 0; right: 0; bottom: 18%; text-align: center; font: 300 13px ui-monospace, Consolas, monospace; letter-spacing: .45em; color: rgba(var(--rgb),.85); opacity: 0; transition: opacity .6s; }
   #intro .ititle.on { opacity: 1; }
-  #armor { position: fixed; z-index: 41; left: 50%; top: 44%; width: min(56vw, 260px); transform: translate(-50%,-50%) scale(.6); opacity: 0; pointer-events: none;
+  #armor { position: fixed; z-index: 41; left: 50%; top: 45%; width: min(46vw, 210px); --fillA: .12; transform: translate(-50%,-50%) scale(.6); opacity: 0; pointer-events: none;
     transition: left 1s cubic-bezier(.6,0,.2,1), top 1s cubic-bezier(.6,0,.2,1), width 1s cubic-bezier(.6,0,.2,1), transform 1s cubic-bezier(.6,0,.2,1), opacity .8s ease; filter: drop-shadow(0 0 10px rgba(var(--rgb),.55)); }
   #armor.show { opacity: 1; transform: translate(-50%,-50%) scale(1); }
-  #armor.dock { left: 8px; top: calc(64px + env(safe-area-inset-top, 0)); width: 56px; transform: translate(0,0) scale(1); z-index: 6; opacity: .95; filter: drop-shadow(0 0 5px rgba(var(--rgb),.5)); }
+  #armor.dock { left: 10px; top: calc(62px + env(safe-area-inset-top, 0)); width: 46px; transform: translate(0,0) scale(1); z-index: 6; opacity: .95; filter: drop-shadow(0 0 5px rgba(var(--rgb),.5)); }
   #armor svg { width: 100%; display: block; overflow: visible; animation: holo 5s steps(1) infinite; }
   @keyframes holo { 0%, 100% { opacity: 1; transform: none; } 31% { opacity: .55; transform: translateX(1.5px); } 32% { opacity: 1; transform: none; } 77% { opacity: .75; } 78% { opacity: 1; } }
   #armor .hl { fill: none; stroke: rgba(var(--rgb),.95); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; stroke-dasharray: 700; stroke-dashoffset: 700; transition: stroke .4s; }
@@ -85,7 +85,20 @@
   #armor .mesh.on { opacity: 1; stroke-dasharray: none; }
   #armor .todo { fill: none; stroke: rgba(var(--rgb),.22); stroke-width: 1; stroke-dasharray: 2 4; transition: stroke .8s, stroke-width .8s; }
   #armor .todo.on { stroke: rgba(var(--rgb),.9); stroke-width: 1.4; stroke-dasharray: none; }
-  #armor .face { fill: rgba(var(--rgb),.06); }
+  #armor .pr { fill: url(#aRed); fill-opacity: var(--fillA); transition: fill-opacity 2s; }
+  #armor .pg { fill: url(#aGold); fill-opacity: var(--fillA); transition: fill-opacity 2s; }
+  #armor.full .hl, #armor.full .todo.on { stroke: rgba(var(--rgb),.55); stroke-width: 1; }
+  #armImg { display: none; position: relative; }
+  #armor.custom svg { display: none; }
+  #armor.custom #armImg { display: block; }
+  #armImg img { display: block; width: 100%; }
+  #armImg .ac, #armImg .ae { position: absolute; inset: 0; }
+  #armImg .ae0 { opacity: .22; }
+  #armImg .ac { opacity: 0; transition: opacity 2.5s; }
+  #armor.full #armImg .ac { opacity: 1; }
+  #armor.full #armImg .ae { opacity: .45; }
+  #armImg .ae { clip-path: inset(0 0 var(--hide, 100%) 0); transition: clip-path 1s; }
+  #armor.custom.show:not(.dock) #armImg { animation: holo 3s steps(1) infinite; }
   @keyframes draw { to { stroke-dashoffset: 0; } }
   #armor .eye { fill: rgba(var(--rgb),.12); stroke: rgba(var(--rgb),.9); stroke-width: 1.2; transition: fill .5s, filter .5s; }
   #armor.lit .eye { fill: #e8fbff; filter: url(#aGlow); }
@@ -94,6 +107,7 @@
   #armor.talk .eye { animation: eyeTalk .5s ease-in-out infinite alternate; }
   @keyframes eyeTalk { to { fill: #9eeaff; } }
   #armor.alarm .hl, #armor.alarm .todo.on { stroke: #ff4a3a; }
+  #armor.alarm #armImg { filter: hue-rotate(170deg) saturate(2); }
   #armor.alarm .eye { fill: #ff4040; stroke: #ff4040; animation: none; }
   #armor .scan { opacity: 0; }
   #armor.show:not(.dock) .scan { animation: aScan 1.6s ease-in-out .2s 2; }
@@ -229,26 +243,38 @@
 <body>
 <canvas id="hud"></canvas>
 <div id="intro"><canvas id="introCv"></canvas><div class="ititle" id="introTitle">INITIALISATION</div></div>
-<div id="armor"><svg viewBox="0 0 200 250" aria-hidden="true">
+<div id="armor"><div id="armImg"><img class="ae0" alt=""><img class="ac" alt=""><img class="ae" alt=""></div><svg viewBox="0 0 200 360" aria-hidden="true">
   <defs>
+    <linearGradient id="aRed" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff4a3d"/><stop offset=".5" stop-color="#a5121a"/><stop offset="1" stop-color="#4a0508"/></linearGradient>
+    <linearGradient id="aGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0c0"/><stop offset=".45" stop-color="#d9b25c"/><stop offset="1" stop-color="#7d5f22"/></linearGradient>
     <radialGradient id="aCore"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#9eeaff"/><stop offset="1" stop-color="#2aa8e0"/></radialGradient>
-    <filter id="aGlow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <filter id="aGlow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
   </defs>
-  <path class="face" d="M100 40 C124 40 138 52 140 72 L139 96 L132 128 L124 150 L114 168 L86 168 L76 150 L68 128 L61 96 L60 72 C62 52 76 40 100 40 Z"/>
-  <g class="mesh" data-p="20"><path d="M58 58 Q100 48 142 58 M56 74 Q100 66 144 74 M58 112 Q100 120 142 112 M66 132 Q100 140 134 132 M74 156 Q100 162 126 156"/><path d="M82 42 Q72 100 88 168 M118 42 Q128 100 112 168 M100 40 L100 168"/></g>
-  <path class="hl" d="M100 14 C138 14 158 40 160 74 C161 92 158 104 156 114 L150 150 C146 166 132 182 118 190 L82 190 C68 182 54 166 50 150 L44 114 C42 104 39 92 40 74 C42 40 62 14 100 14 Z"/>
-  <path class="hl" d="M100 40 C124 40 138 52 140 72 L139 96 L132 128 L124 150 L114 168 L86 168 L76 150 L68 128 L61 96 L60 72 C62 52 76 40 100 40 Z"/>
-  <path class="hl" d="M100 14 L100 40 M86 17 L91 40 M114 17 L109 40"/>
-  <path class="eye" d="M65 81 L94 88 L92 97 L69 92 Z"/><path class="eye" d="M135 81 L106 88 L108 97 L131 92 Z"/>
-  <path class="todo" data-p="40" d="M61 96 L76 112 L82 140 M139 96 L124 112 L118 140"/>
-  <path class="todo" data-p="50" d="M80 136 L86 150 L114 150 L120 136"/>
-  <path class="todo" data-p="60" d="M86 168 L90 180 L110 180 L114 168"/>
-  <path class="todo" data-p="70" d="M44 114 L60 120 L68 150 L82 190 M156 114 L140 120 L132 150 L118 190"/>
-  <g class="todo" data-p="80"><circle cx="45" cy="100" r="10"/><circle cx="45" cy="100" r="4.5"/><circle cx="155" cy="100" r="10"/><circle cx="155" cy="100" r="4.5"/></g>
-  <path class="todo" data-p="88" d="M80 190 L78 210 M120 190 L122 210 M80 198 Q100 204 120 198 M78 206 Q100 212 122 206"/>
-  <path class="todo" data-p="95" d="M78 210 Q40 214 18 236 L14 250 M122 210 Q160 214 182 236 L186 250 M78 210 L100 224 L122 210"/>
-  <circle class="core" cx="100" cy="244" r="9"/>
-  <rect class="scan" x="20" y="0" width="160" height="2" fill="#bff3ff"/>
+  <g class="mesh" data-p="15"><path d="M30 0 V360 M60 0 V360 M100 0 V360 M140 0 V360 M170 0 V360 M0 60 H200 M0 120 H200 M0 180 H200 M0 240 H200 M0 300 H200"/></g>
+  <!-- jambes -->
+  <g class="todo" data-p="60"><path class="pg" d="M82 186 L99 189 L97 248 L80 250 L76 212 Z"/><path class="pg" d="M118 186 L101 189 L103 248 L120 250 L124 212 Z"/></g>
+  <g class="todo" data-p="70"><path class="pr" d="M80 250 L97 248 L98 262 L80 264 Z M120 250 L103 248 L102 262 L120 264 Z"/><path class="pr" d="M80 264 L98 262 L96 330 L82 331 Z M120 264 L102 262 L104 330 L118 331 Z"/></g>
+  <g class="todo" data-p="82"><path class="pr" d="M82 331 L96 330 L99 350 L72 354 L74 344 Z M118 331 L104 330 L101 350 L128 354 L126 344 Z"/></g>
+  <path class="todo" data-p="92" d="M86 200 L91 238 M114 200 L109 238 M84 276 L92 322 M116 276 L108 322 M80 257 L97 255 M120 257 L103 255"/>
+  <!-- bras gauche tendu, bras droit le long du corps -->
+  <g class="todo" data-p="40"><path class="pr" d="M48 99 L61 103 L51 150 L36 146 Z"/><path class="pr" d="M36 148 L51 152 L37 196 L22 190 Z"/><path class="pr" d="M22 190 L37 196 L35 214 L29 221 L18 215 L15 201 Z"/>
+    <path class="pr" d="M140 103 L152 99 L161 150 L146 152 Z"/><path class="pr" d="M146 153 L161 151 L165 196 L150 198 Z"/><path class="pr" d="M150 198 L165 196 L167 214 L160 222 L150 218 L148 206 Z"/></g>
+  <path class="todo" data-p="50" d="M44 120 L56 123 M40 170 L48 172 M146 122 L156 120 M151 172 L161 170 M26 196 L30 182 M155 198 L160 184"/>
+  <circle class="core" cx="26" cy="207" r="3.2"/><circle class="core" cx="158" cy="211" r="3.2"/>
+  <!-- buste -->
+  <path class="hl pr" d="M70 70 L130 70 L137 96 L132 130 L124 160 L112 176 L88 176 L76 160 L68 130 L63 96 Z"/>
+  <path class="hl pg" d="M86 116 L114 116 L112 160 L100 172 L88 160 Z"/>
+  <path class="hl" d="M78 76 Q100 71 122 76 L120 102 L100 113 L80 102 Z M86 130 L114 130 M88 145 L112 145 M100 116 L100 170 M76 160 L124 160"/>
+  <path class="hl pg" d="M88 176 L84 188 L116 188 L112 176 Z"/>
+  <path class="hl pg" d="M70 70 C55 67 45 76 45 90 C45 99 52 103 61 101 L67 92 Z"/><path class="hl pg" d="M130 70 C145 67 155 76 155 90 C155 99 148 103 139 101 L133 92 Z"/>
+  <path class="core" d="M91 85 L109 85 L100 101 Z"/>
+  <!-- casque -->
+  <path class="hl" d="M93 57 L92 68 M107 57 L108 68 M92 64 Q100 67 108 64"/>
+  <path class="hl pr" d="M100 8 C114 8 121 17 121 30 L120 42 C119 50 113 56 106 58 L94 58 C87 56 81 50 80 42 L79 30 C79 17 86 8 100 8 Z"/>
+  <path class="hl pg" d="M100 18 C109 18 114 23 114 31 L113 41 L108 51 L92 51 L87 41 L86 31 C86 23 91 18 100 18 Z"/>
+  <path class="eye" d="M88.5 30.5 L98 33 L97 36.5 L90 35 Z"/><path class="eye" d="M111.5 30.5 L102 33 L103 36.5 L110 35 Z"/>
+  <path class="hl" d="M94 45 L106 45"/>
+  <rect class="scan" x="0" y="0" width="200" height="2" fill="#bff3ff"/>
 </svg><div class="tag" id="armorTag"><b>MODÉLISATION </b>0 %<small>IA en cours d'initialisation</small></div></div>
 <div id="feed" class="mono"></div>
 <div id="veil"><div id="vOrb" class="vorb"></div><div id="vClock" class="vclock mono"></div><div id="vHint" class="vhint"></div></div>
@@ -348,6 +374,8 @@
     <label class="chk"><input type="checkbox" id="oHands"> Écoute en permanence : dis « Jarvis » à tout moment, sans toucher l'écran</label>
     <label class="chk" id="oBgWrap" style="display:none"><input type="checkbox" id="oBg"> 📱 Appli iPhone : écouter même quand je suis dans une autre appli (je réponds à voix haute ou je t'envoie une notification)</label>
     <label class="field"><span>🎨 Style</span><select id="oTheme"><option value="iron">Iron Man (fond rouge)</option><option value="blue">Jarvis (tout bleu)</option></select></label>
+    <div class="row"><label class="sbtn" style="display:inline-block">🦾 Mettre ma propre image d'armure<input type="file" id="oArmImg" accept="image/*" style="display:none"></label><button class="sbtn" id="oArmDel">Dessin de base</button></div>
+    <p style="font-size:12px;color:var(--dim);margin:-4px 0 10px">Choisis une image d'armure (fond uni, comme une image détourée). Jarvis en fait un contour bleu qui se construit, puis montre les vraies couleurs quand la modélisation arrive à 100 %. L'image reste seulement sur cet appareil.</p>
     <label class="chk"><input type="checkbox" id="oIntro"> Animation de démarrage (armure + pluie de code)</label>
     <label class="chk"><input type="checkbox" id="oSec"> 🛡 Protocole de sécurité : je me mets en pause tout seul en cas de surchauffe, de bugs en série ou d'IA en panne, puis je redémarre</label>
     <label class="chk"><input type="checkbox" id="oFeed"> Lignes de code et effets militaires sur l'écran</label>
@@ -429,7 +457,7 @@ if (S.apiKey && !/^sk-ant-/.test(S.apiKey)) { if (!S.geminiKey) S.geminiKey = S.
 const hasAI = () => !!(S.apiKey || S.geminiKey || S.groqKey || S.mistralKey || S.cerebrasKey);
 const sttKey = () => !!(S.groqKey || S.geminiKey);
 const MODEL = 'claude-opus-5-5';
-const APP_VERSION = '31';
+const APP_VERSION = '32';
 const MUSIC_URL = 'https://debyfamille-cloud.github.io/Ma-music/';
 
 const $ = s => document.querySelector(s);
@@ -3169,6 +3197,9 @@ function armorProgress(p) {
   const tag = $('#armorTag'); if (!tag) return;
   tag.innerHTML = `<b>MODÉLISATION </b>${ARM.p} %<small>${ARM.p >= 100 ? 'IA opérationnelle' : "IA en cours d'initialisation"}</small>`;
   document.querySelectorAll('#armor [data-p]').forEach((e) => e.classList.toggle('on', ARM.p >= +e.dataset.p));
+  const ar = $('#armor'); ar.classList.toggle('full', ARM.p >= 100);
+  ar.style.setProperty('--fillA', ARM.p >= 100 ? '.95' : String(.06 + ARM.p / 100 * .2));
+  ar.style.setProperty('--hide', (100 - ARM.p) + '%');
 }
 function armorGrow() {
   if (ARM.timer) return;
@@ -3179,6 +3210,78 @@ function armorGrow() {
     if (ARM.p >= 100) { clearInterval(ARM.timer); if (before < 100) feedLine('MODÉLISATION ARMURE ▸ 100 % ▸ IA OPÉRATIONNELLE', 'ok'); }
   }, 4000);
 }
+
+
+/* ---------- Image d'armure personnelle : contour bleu + vraies couleurs à 100 % ---------- */
+function armLoadImg(src) {
+  return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+}
+// retire le fond uni (couleur des bords) et réduit l'image
+async function armPrepare(file) {
+  const img = await armLoadImg(URL.createObjectURL(file));
+  const H = Math.min(520, img.naturalHeight), W = Math.round(img.naturalWidth * H / img.naturalHeight);
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(img, 0, 0, W, H); URL.revokeObjectURL(img.src);
+  const d = g.getImageData(0, 0, W, H), px = d.data;
+  const at = (x, y) => (y * W + x) * 4;
+  const seen = new Uint8Array(W * H), st = [];
+  for (let x = 0; x < W; x++) st.push(x, 0, x, H - 1);
+  for (let y = 0; y < H; y++) st.push(0, y, W - 1, y);
+  const k0 = at(0, 0), bg = [px[k0], px[k0 + 1], px[k0 + 2]];
+  while (st.length) {
+    const y = st.pop(), x = st.pop(), i = y * W + x; if (seen[i]) continue; seen[i] = 1;
+    const k = i * 4; if (px[k + 3] < 20) { px[k + 3] = 0; } else {
+      const near = Math.abs(px[k] - bg[0]) + Math.abs(px[k + 1] - bg[1]) + Math.abs(px[k + 2] - bg[2]) < 70;
+      if (!near) continue; px[k + 3] = 0;
+    }
+    if (x > 0) st.push(x - 1, y); if (x < W - 1) st.push(x + 1, y); if (y > 0) st.push(x, y - 1); if (y < H - 1) st.push(x, y + 1);
+  }
+  g.putImageData(d, 0, 0);
+  // recadre sur l'armure
+  let x0 = W, y0 = H, x1 = 0, y1 = 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (px[at(x, y) + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 <= x0) return c.toDataURL('image/png');
+  const o = document.createElement('canvas'); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1;
+  o.getContext('2d').drawImage(c, x0, y0, o.width, o.height, 0, 0, o.width, o.height);
+  return o.toDataURL('image/png');
+}
+// contour façon hologramme (détection des bords)
+function armEdges(img) {
+  const W = img.naturalWidth, H = img.naturalHeight, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0);
+  const src = g.getImageData(0, 0, W, H).data, L = new Float32Array(W * H), A = new Float32Array(W * H);
+  for (let i = 0; i < W * H; i++) { A[i] = src[i * 4 + 3] / 255; L[i] = (src[i * 4] * .3 + src[i * 4 + 1] * .59 + src[i * 4 + 2] * .11) * A[i] + A[i] * 120; }
+  const out = g.createImageData(W, H), o = out.data, rgb = (THEMES.iron.rgb).split(',').map(Number);
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+    const i = y * W + x, f = (dx, dy) => L[i + dy * W + dx];
+    const gx = -f(-1, -1) - 2 * f(-1, 0) - f(-1, 1) + f(1, -1) + 2 * f(1, 0) + f(1, 1);
+    const gy = -f(-1, -1) - 2 * f(0, -1) - f(1, -1) + f(-1, 1) + 2 * f(0, 1) + f(1, 1);
+    const m = Math.min(1, Math.hypot(gx, gy) / 160), k = i * 4, inside = A[i] > .1;
+    const a = Math.max(m > .18 ? m : 0, inside ? .07 : 0);
+    o[k] = rgb[0] + (255 - rgb[0]) * m * .5; o[k + 1] = rgb[1] + (255 - rgb[1]) * m * .5; o[k + 2] = 255; o[k + 3] = a * 255;
+  }
+  // lignes de balayage
+  for (let y = 0; y < H; y += 3) for (let x = 0; x < W; x++) { const k = (y * W + x) * 4; if (A[y * W + x] > .1) o[k + 3] = Math.max(o[k + 3], 40); }
+  g.putImageData(out, 0, 0);
+  return c.toDataURL('image/png');
+}
+async function armApply() {
+  const src = localStorage.getItem('jarvis-armor-img'), ar = $('#armor');
+  if (!src) { ar.classList.remove('custom'); return; }
+  try {
+    const img = await armLoadImg(src), edge = armEdges(img);
+    const [e0, ac, ae] = $('#armImg').querySelectorAll('img');
+    e0.src = edge; ae.src = edge; ac.src = src;
+    ar.classList.add('custom');
+  } catch { ar.classList.remove('custom'); }
+}
+$('#oArmImg').onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { localStorage.setItem('jarvis-armor-img', await armPrepare(f)); await armApply(); say('Nouvelle armure enregistrée.'); }
+  catch { say('Je n\'ai pas réussi à utiliser cette image. Essaie une image plus petite.'); }
+};
+$('#oArmDel').onclick = () => { localStorage.removeItem('jarvis-armor-img'); armApply(); say('Je reprends le dessin de base.'); };
+armApply();
 
 /* ---------- Caméras : celles de l'appareil, caméras réseau, et celles du PC à distance ---------- */
 const CAMS = { open: false, tiles: [], net: [], want: null, wantTimer: 0, view: {}, share: {} };
