@@ -1,5 +1,6 @@
 import UIKit
 import WebKit
+import AVFoundation
 
 /// Le cœur de l'appli : la page Jarvis, le pont micro, l'assistant d'arrière-plan et les commandes en attente.
 final class JarvisCore: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
@@ -34,6 +35,9 @@ final class JarvisCore: NSObject, WKScriptMessageHandler, WKNavigationDelegate, 
         if #available(iOS 16.4, *) { w.isInspectable = true }
         web = w
         speech.onEvent = { [weak self] ev in self?.sendToPage("__jarvisSR", ev) }
+        // CarPlay / Bluetooth et température du téléphone -> la page
+        NotificationCenter.default.addObserver(self, selector: #selector(routeChanged(_:)), name: AVAudioSession.routeChangeNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(thermalChanged(_:)), name: ProcessInfo.thermalStateDidChangeNotification, object: nil)
         _ = assistant
         w.load(URLRequest(url: Self.home))
         return w
@@ -49,11 +53,27 @@ final class JarvisCore: NSObject, WKScriptMessageHandler, WKNavigationDelegate, 
         guard let body = message.body as? [String: Any] else { return }
         if message.name == "jarvisSR" { speech.handle(body); return }
         switch body["cmd"] as? String {
-        case "ready": pageReady = true; flush()
+        case "ready": pageReady = true; flush(); pushRoute(); pushThermal()
         case "bg": assistant.configure(body)
         default: break
         }
     }
+
+    // MARK: voiture, Bluetooth, chaleur
+    @objc private func routeChanged(_ n: Notification) { DispatchQueue.main.async { self.pushRoute() } }
+    @objc private func thermalChanged(_ n: Notification) { DispatchQueue.main.async { self.pushThermal() } }
+    func pushRoute() {
+        var car = false, bt = false, name = ""
+        for o in AVAudioSession.sharedInstance().currentRoute.outputs {
+            switch o.portType {
+            case .carAudio: car = true; name = o.portName
+            case .bluetoothA2DP, .bluetoothHFP, .bluetoothLE: bt = true; if name.isEmpty { name = o.portName }
+            default: break
+            }
+        }
+        sendToPage("__jarvisRoute", ["car": car, "bt": bt, "name": name])
+    }
+    func pushThermal() { sendToPage("__jarvisThermal", ProcessInfo.processInfo.thermalState.rawValue) }
 
     /// Commande venue de Siri, d'une notification ou de l'arrière-plan.
     func queue(_ cmd: String) {

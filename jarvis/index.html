@@ -138,6 +138,17 @@
   #mapInfo { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(18px + env(safe-area-inset-bottom, 0)); width: min(520px, calc(100vw - 24px)); padding: 10px 14px; border-radius: 10px;
     background: rgba(var(--panel),.88); border: 1px solid rgba(var(--rgb),.35); color: #dff6ff; font-size: 14px; display: none; }
   #mapInfo.on { display: block; }
+  /* mode voiture */
+  #carPanel { position: fixed; inset: 0; z-index: 20; display: none; flex-direction: column; justify-content: space-between; padding: calc(18px + env(safe-area-inset-top, 0)) 18px calc(18px + env(safe-area-inset-bottom, 0)); background: radial-gradient(ellipse at 50% 30%, #082236, #01060c 72%); }
+  #carPanel.on { display: flex; }
+  #carPanel .cTop { display: flex; justify-content: space-between; align-items: baseline; }
+  #carClock { font-size: 64px; font-weight: 200; color: #fff; text-shadow: 0 0 18px rgba(var(--rgb),.5); }
+  #carSpeed { font-size: 30px; color: var(--c); }
+  #carState { font-size: 20px; letter-spacing: .06em; color: var(--c); text-align: center; min-height: 52px; }
+  #carSay { font-size: 22px; line-height: 1.35; color: #e6f7ff; text-align: center; max-height: 30vh; overflow: hidden; }
+  #carPanel .cBtns { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  #carPanel .cBtns button { height: 96px; border-radius: 18px; border: 1px solid rgba(var(--rgb),.5); background: rgba(var(--panel),.85); color: #fff; font-size: 34px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+  #carPanel .cBtns span { font-size: 15px; letter-spacing: .1em; text-transform: uppercase; color: var(--c); }
   /* protocole fête */
   body.party #hud { animation: partyHue 1.6s linear infinite; }
   @keyframes partyHue { from { filter: hue-rotate(0deg) saturate(1.6); } to { filter: hue-rotate(360deg) saturate(1.6); } }
@@ -173,6 +184,7 @@
   #camShareBar { position: fixed; z-index: 45; left: 50%; transform: translateX(-50%); top: calc(8px + env(safe-area-inset-top, 0)); background: #8e1010; color: #fff; border-radius: 999px; padding: 6px 8px 6px 14px; font-size: 13px; display: flex; gap: 10px; align-items: center; box-shadow: 0 4px 18px rgba(0,0,0,.5); }
   #camShareBar.hidden { display: none; }
   #camShareBar button { background: #fff; color: #8e1010; border: 0; border-radius: 999px; padding: 4px 12px; font-weight: 600; }
+  #mapZoom .rb.on { background: rgba(var(--rgb),.35); border-color: #fff; }
   #mapZoom { position: absolute; right: 12px; bottom: calc(110px + env(safe-area-inset-bottom, 0)); display: flex; flex-direction: column; gap: 8px; }
 
   #veil { position: fixed; inset: 0; z-index: 30; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; opacity: 0; pointer-events: none; transition: opacity 1.4s ease; }
@@ -325,7 +337,7 @@
   <div class="row"><button class="sbtn" id="secRetry">🔁 Redémarrer maintenant</button><button class="sbtn" id="secStay">⏸ Rester en sécurité</button></div></div>
 <div id="mapPanel"><canvas id="mapCv"></canvas>
   <div id="mapTop"><button class="rb" id="mapClose" title="Fermer">✕</button><input id="mapQ" placeholder="Chercher un pays ou une ville…" autocomplete="off" enterkeyhint="search"><button class="rb" id="mapMe" title="Ma position">📍</button></div>
-  <div id="mapZoom"><button class="rb" id="mapIn">＋</button><button class="rb" id="mapOut">－</button><button class="rb" id="mapAll" title="Monde entier">🌍</button><button class="rb" id="mapMode" title="Changer de vue" style="font-size:12px;font-weight:700">2D</button></div>
+  <div id="mapZoom"><button class="rb" id="mapIn">＋</button><button class="rb" id="mapOut">－</button><button class="rb" id="mapAll" title="Monde entier">🌍</button><button class="rb" id="mapIss" title="Station spatiale en direct">🛰</button><button class="rb" id="mapQuake" title="Séismes en direct">🌋</button><button class="rb" id="mapMode" title="Changer de vue" style="font-size:12px;font-weight:700">2D</button></div>
   <div id="mapInfo"></div></div>
 <div id="camsPanel">
   <div id="camsTop"><button class="rb" id="camsClose" title="Fermer">✕</button><b>CAMÉRAS</b><button class="sbtn" id="camsRemote">📡 Mes autres appareils</button><button class="rb" id="camsAddBtn" title="Ajouter une caméra réseau">＋</button></div>
@@ -333,6 +345,9 @@
     <p>Colle l'adresse d'image ou de flux de ta caméra (MJPEG, photo .jpg, ou flux .m3u8). Elle reste uniquement sur cet appareil.</p></div>
   <div id="camsGrid"></div>
   <div id="camsHint"></div></div>
+<div id="carPanel"><div class="cTop"><div id="carClock" class="mono">--:--</div><div id="carSpeed" class="mono">— km/h</div></div>
+  <div id="carState">Je vous écoute</div><div id="carSay"></div>
+  <div class="cBtns"><button id="carTalk">🎤<span>Parler</span></button><button id="carMusic">🎵<span>Musique</span></button><button id="carNav">🧭<span>Itinéraire</span></button><button id="carExit">✕<span>Quitter</span></button></div></div>
 <div id="scanFx"><i></i><i></i><i></i><i></i><b></b><span>ANALYSE HOLOGRAPHIQUE…</span></div>
 <div id="camShareBar" class="hidden">🔴 <span id="camShareTxt"></span><button id="camShareStop">Couper</button></div>
 <div class="overlay" id="start">
@@ -392,6 +407,7 @@
     <label class="field"><span>🎨 Style</span><select id="oTheme"><option value="iron">Iron Man (fond rouge)</option><option value="blue">Jarvis (tout bleu)</option></select></label>
     <div class="row"><label class="sbtn" style="display:inline-block">🦾 Mettre ma propre image d'armure<input type="file" id="oArmImg" accept="image/*" style="display:none"></label><button class="sbtn" id="oArmDel">Dessin de base</button></div>
     <p style="font-size:12px;color:var(--dim);margin:-4px 0 10px">Choisis une image d'armure (fond uni, comme une image détourée). Jarvis en fait un contour bleu qui se construit, puis montre les vraies couleurs quand la modélisation arrive à 100 %. L'image reste seulement sur cet appareil.</p>
+    <label class="field"><span>🚗 Mode voiture automatique</span><select id="oCar"><option value="car">Avec CarPlay et le Bluetooth de la voiture</option><option value="bt">Avec n'importe quel appareil Bluetooth</option><option value="off">Jamais (je dis « mode voiture »)</option></select><small>Il faut la dernière version de l'appli iPhone (réinstallée avec Sideloadly).</small></label>
     <label class="chk"><input type="checkbox" id="oLaunch"> Verrou au démarrage : Jarvis ne répond qu'après « lance le protocole de lancement »</label>
     <label class="chk"><input type="checkbox" id="oIntro"> Animation de démarrage (armure + pluie de code)</label>
     <label class="chk"><input type="checkbox" id="oSec"> 🛡 Protocole de sécurité : je me mets en pause tout seul en cas de surchauffe, de bugs en série ou d'IA en panne, puis je redémarre</label>
@@ -465,7 +481,7 @@ const isMobile = isIOS || /Android|Mobi/i.test(navigator.userAgent);
 const DEFAULTS = {
   name: 'JARVIS', user: 'Monsieur', voice: '', clap: !isMobile, clapSens: 0.5, handsFree: !isMobile,
   facing: isMobile ? 'environment' : 'user', interval: 5, hours: 24, camAuto: false, apiKey: '', geminiKey: '', realVoice: true, gVoice: 'Charon', fx: true, vol: 1, rate: 1.03, spClient: '',
-  groqKey: '', mistralKey: '', cerebrasKey: '', cVoices: { claude: 'Sulafat', gemini: 'Kore', groq: 'Fenrir', mistral: 'Puck', cerebras: 'Orus' }, realEco: false, stt: 'browser', silence: 1.6, followUp: true, standby: true, bgApp: false, theme: 'iron', feed: true, intro: true, secAuto: true, camShare: false, launchLock: true
+  groqKey: '', mistralKey: '', cerebrasKey: '', cVoices: { claude: 'Sulafat', gemini: 'Kore', groq: 'Fenrir', mistral: 'Puck', cerebras: 'Orus' }, realEco: false, stt: 'browser', silence: 1.6, followUp: true, standby: true, bgApp: false, theme: 'iron', feed: true, intro: true, secAuto: true, camShare: false, launchLock: true, carAuto: 'car'
 };
 let S = Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem('atlas-settings') || '{}'));
 const saveSettings = () => localStorage.setItem('atlas-settings', JSON.stringify(S));
@@ -476,7 +492,7 @@ const sttKey = () => !!(S.groqKey || S.geminiKey);
 if (!localStorage.getItem('jarvis-mic-v34')) { localStorage.setItem('jarvis-mic-v34', '1'); if ((S.stt || 'browser') === 'browser') { S.stt = 'mix'; try { saveSettings(); } catch { } } }
 const useWhisper = () => sttKey() && (S.stt === 'gemini' || S.stt === 'mix') && Date.now() > sttCooldown;
 const MODEL = 'claude-opus-5-5';
-const APP_VERSION = '36';
+const APP_VERSION = '37';
 const MUSIC_URL = 'https://debyfamille-cloud.github.io/Ma-music/';
 
 const $ = s => document.querySelector(s);
@@ -1198,6 +1214,7 @@ function isEcho(text) {
   return a.filter((x) => b.has(x)).length / a.length >= 0.7;
 }
 function onHeard(text, direct, alts = [text]) {
+  if (CAR.on && !direct) { const mus = (typeof jPlaying === 'function' && jPlaying()) || (typeof mmInfo !== 'undefined' && mmInfo && mmInfo.playing && Date.now() - mmSeen < 10000); if (!mus) { awake = true; lastActivity = Date.now(); } }
   text = dedupeSpeech(text); alts = alts.map(dedupeSpeech); if (!text) return;
   if (!direct && isEcho(text)) return;
   if (!direct && (speaking || Date.now() - speakEnd < 1200)) return; // évite qu'il s'entende parler
@@ -1230,7 +1247,7 @@ function goSleep(msg) {
   const done = () => setMode('sleep');
   if (msg !== false) say(msg || pickOne([`Je me mets en veille, ${S.user}.`, 'Très bien. Je reste à l\'écoute.', 'Mise en veille.'])).then(done); else done();
 }
-setInterval(() => { if (awake && S.handsFree && !inCall && !groupMode && !speaking && mode !== 'think' && Date.now() - lastActivity > 60000) goSleep(false); }, 5000);
+setInterval(() => { if (awake && S.handsFree && !CAR.on && !inCall && !groupMode && !speaking && mode !== 'think' && Date.now() - lastActivity > 60000) goSleep(false); }, 5000);
 
 /* ---------- Mémoire (IndexedDB) ---------- */
 let db, frames = [];
@@ -1603,10 +1620,10 @@ async function ai(messages, system, maxTokens) {
   throw err || new Error('Aucune clé d\'IA.');
 }
 const JARVIS_CAN = 'répondre à la voix, se réveiller quand on dit son nom ou qu\'on tape dans les mains, minuteurs, chrono, rappels et réveils, notes, liste de courses, météo, calculs, Wikipédia, mémoire caméra (retrouver où on a posé un objet), décrire ce que voit la caméra ou une image envoyée, musique (sa bibliothèque Ma Musique, Spotify, YouTube), ouvrir des applis et ses autres projets, lampe torche, blagues, appels vocaux avec Gemini, Groq, Mistral, Cerebras et Claude (aussi à plusieurs, en leur montrant des photos), mode groupe en haut-parleur pour ses potes, partage d\'écran sur PC (les IA commentent), projets d\'équipe où les IA créent ensemble des mini-jeux ou des textes, aide aux devoirs en photo, emploi du temps et contrôles, révisions, jeux (quiz, qui suis-je, action ou vérité, devinettes, vrai ou faux), traduction, globe 3D hors ligne avec distances et heure dans le monde, diagnostic des systèmes, protocole sentinelle (alerte quand ça bouge sur les caméras), protocole fête, scan holographique, caméras de la maison et du PC, protocole de sécurité';
-const SYSTEM = () => `Tu es ${S.name}, l'assistant vocal personnel de l'utilisateur, dans le style du majordome IA des films de super-héros : flegme britannique, vouvoiement, très poli et efficace, avec un humour pince-sans-rire et de petites remarques élégantes. Tu appelles l'utilisateur « ${S.user} ». Tu réponds en français, en 1 à 3 phrases courtes faites pour être lues à voix haute : pas de listes, pas de markdown, pas d'émojis, pas d'abréviations. Date et heure actuelles : ${new Date().toLocaleString('fr-FR')}.${nowPlayingCtx()}${typeof groupMode !== 'undefined' && groupMode ? ' Mode groupe : plusieurs personnes (des amis ou camarades de classe, des ados) te parlent en même temps ; sois sympa et bienveillant, et ne demande jamais d\'informations personnelles.' : ''} Tu es une appli web faite maison, et tu sais faire : ${JARVIS_CAN}. Si on te demande des idées d\'amélioration, propose des choses réalistes pour une appli web sur téléphone.${typeof gameSys === 'function' ? gameSys() : ''}${typeof tutorUntil !== 'undefined' && tutorUntil > Date.now() ? TUTOR : ''}`;
+const SYSTEM = () => `Tu es ${S.name}, l'assistant vocal personnel de l'utilisateur, dans le style du majordome IA des films de super-héros : flegme britannique, vouvoiement, très poli et efficace, avec un humour pince-sans-rire et de petites remarques élégantes. Tu appelles l'utilisateur « ${S.user} ». Tu réponds en français, en 1 à 3 phrases courtes faites pour être lues à voix haute : pas de listes, pas de markdown, pas d'émojis, pas d'abréviations. Date et heure actuelles : ${new Date().toLocaleString('fr-FR')}.${nowPlayingCtx()}${typeof groupMode !== 'undefined' && groupMode ? ' Mode groupe : plusieurs personnes (des amis ou camarades de classe, des ados) te parlent en même temps ; sois sympa et bienveillant, et ne demande jamais d\'informations personnelles.' : ''}${typeof CAR !== 'undefined' && CAR.on ? ' L\'utilisateur est en voiture : réponds en une seule phrase courte, ne lui demande jamais de regarder ou de toucher l\'écran, et pense à la sécurité.' : ''} Tu es une appli web faite maison, et tu sais faire : ${JARVIS_CAN}. Si on te demande des idées d\'amélioration, propose des choses réalistes pour une appli web sur téléphone.${typeof gameSys === 'function' ? gameSys() : ''}${typeof tutorUntil !== 'undefined' && tutorUntil > Date.now() ? TUTOR : ''}`;
 const ROUTER = `
 Tu pilotes aussi une application. Si la demande de l'utilisateur correspond clairement à l'une de ces actions, réponds UNIQUEMENT par « CMD: » suivi de la commande, sans rien d'autre (adapte les valeurs entre crochets) :
-quelle heure est-il | quel jour on est | minuteur de [durée] | annule le minuteur | lance le chrono | arrête le chrono | rappelle-moi de [chose] à [heure]h[minutes] | rappelle-moi dans [durée] de [chose] | réveille-moi à [heure]h[minutes] | mes rappels | note que [texte] | lis mes notes | ajoute [articles] à la liste | ma liste de courses | enlève [article] de la liste | météo | météo demain | briefing | active la caméra | coupe la caméra | où sont mes [objet] | montre-moi ce qui s'est passé à [heure]h | qu'est-ce que tu vois | mets de la musique | joue [titre ou artiste] | mets [titre ou artiste] sur spotify | mets [titre ou artiste] sur youtube | c'est quoi cette musique | pause la musique | reprends la musique | chanson suivante | chanson précédente | monte la musique | baisse la musique | ouvre ma musique | connecte spotify | mode fête | mode groupe | envoie ça au groupe | aide-moi pour mon exercice | j'ai un contrôle de [matière] [jour] | j'ai quoi demain | mes contrôles | le [jour] j'ai [cours] | interroge-moi sur [sujet] | lance un quiz sur [thème] | on joue à qui suis-je | action ou vérité | des devinettes | vrai ou faux | arrête le jeu | traduis en [langue] [texte] | partage mon écran | regarde mon écran | commentez mon écran | créez ensemble [projet] | mes projets IA | écoute en permanence | appelle claude | appelle gemini | appelle groq | appelle gemini et groq | appelle mistral | appelle cerebras | ouvre [nom d'une appli] | mes projets | ouvre wikirésumé | ouvre le créateur de sonneries | ouvre la bibliothèque des poètes | ouvre les réglages | ferme | change de voix | voix d'homme | voix de femme | parle plus fort | parle moins fort | parle plus vite | parle plus lentement | appelle-moi [nom] | allume la lampe | batterie | raconte une blague | pile ou face | dors | diagnostic | protocole fête | fin de la fête | scanne ça | montre le globe | distance entre [lieu] et [lieu] | c'est loin [lieu] | quelle heure est-il à [ville] | montre les caméras | active la surveillance | désactive la surveillance
+quelle heure est-il | quel jour on est | minuteur de [durée] | annule le minuteur | lance le chrono | arrête le chrono | rappelle-moi de [chose] à [heure]h[minutes] | rappelle-moi dans [durée] de [chose] | réveille-moi à [heure]h[minutes] | mes rappels | note que [texte] | lis mes notes | ajoute [articles] à la liste | ma liste de courses | enlève [article] de la liste | météo | météo demain | briefing | active la caméra | coupe la caméra | où sont mes [objet] | montre-moi ce qui s'est passé à [heure]h | qu'est-ce que tu vois | mets de la musique | joue [titre ou artiste] | mets [titre ou artiste] sur spotify | mets [titre ou artiste] sur youtube | c'est quoi cette musique | pause la musique | reprends la musique | chanson suivante | chanson précédente | monte la musique | baisse la musique | ouvre ma musique | connecte spotify | mode fête | mode groupe | envoie ça au groupe | aide-moi pour mon exercice | j'ai un contrôle de [matière] [jour] | j'ai quoi demain | mes contrôles | le [jour] j'ai [cours] | interroge-moi sur [sujet] | lance un quiz sur [thème] | on joue à qui suis-je | action ou vérité | des devinettes | vrai ou faux | arrête le jeu | traduis en [langue] [texte] | partage mon écran | regarde mon écran | commentez mon écran | créez ensemble [projet] | mes projets IA | écoute en permanence | appelle claude | appelle gemini | appelle groq | appelle gemini et groq | appelle mistral | appelle cerebras | ouvre [nom d'une appli] | mes projets | ouvre wikirésumé | ouvre le créateur de sonneries | ouvre la bibliothèque des poètes | ouvre les réglages | ferme | change de voix | voix d'homme | voix de femme | parle plus fort | parle moins fort | parle plus vite | parle plus lentement | appelle-moi [nom] | allume la lampe | batterie | raconte une blague | pile ou face | dors | diagnostic | protocole fête | fin de la fête | scanne ça | montre le globe | distance entre [lieu] et [lieu] | c'est loin [lieu] | quelle heure est-il à [ville] | montre les caméras | active la surveillance | désactive la surveillance | mode voiture | quitte le mode voiture | emmène-moi à [lieu] | à quelle vitesse je roule | météo à [ville] | où est la station spatiale | séismes | quiz des pays | quiz des capitales
 Pour toute autre demande (question, discussion, conseil), réponds normalement.`;
 const blobB64 = b => new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result.split(',')[1]); fr.readAsDataURL(b); });
 
@@ -2209,6 +2226,8 @@ const HELP_HTML = `<b>Commandes</b><br>
 🌍 « Montre le globe » · « Où est le Japon » · « Distance entre Paris et Tokyo » · « C'est loin New York ? » · « Quelle heure est-il à Tokyo ? »<br>
 🛠 « Diagnostic » (état de tous les systèmes) · « Protocole de sécurité » · « Redémarre »<br>
 🎥 « Montre les caméras » · « Montre les caméras du PC » · « Active la surveillance » (alerte si ça bouge) · « Qu'est-ce que tu vois sur la caméra 2 ? »<br>
+🚗 « Mode voiture » (ou tout seul avec CarPlay) · « Emmène-moi à Lyon » · « Itinéraire vers la gare avec Waze » · « À quelle vitesse je roule ? » · « Quitte le mode voiture »<br>
+🗺 « Où est la Bretagne / le Texas / l'Ontario » · touche une région sur le globe · « Météo à Tokyo » · « Où est la station spatiale ? » · « Séismes » · « Quiz des pays » · « Quiz des capitales »<br>
 🔍 « Scanne ça » (scan holographique de l'objet devant la caméra)<br>
 🎉 « Protocole fête » · « Fin de la fête »<br>
 🤖 Avec la clé IA : pose n'importe quelle question.`;
@@ -2223,7 +2242,9 @@ function launchProtocol() {
     .forEach((t, i) => setTimeout(() => feedLine(t, i === 4 ? 'hi' : 'ok'), i * 300));
   beep(880, 0.08); setTimeout(() => beep(1320, 0.1), 160);
   setMode(S.handsFree ? 'listen' : 'idle');
-  return say(`Protocole de lancement engagé. Tous les systèmes sont opérationnels. À votre service, ${S.user}.`);
+  const done = say(`Protocole de lancement engagé. Tous les systèmes sont opérationnels. À votre service, ${S.user}.`);
+  if (CAR.on) done.then(() => carGreet());
+  return done;
 }
 async function command(raw, fromAI) {
   lastActivity = Date.now();
@@ -2799,7 +2820,7 @@ $('#txt').addEventListener('keydown', e => {
 /* ---------- Réglages ---------- */
 function fillSettings() {
   $('#oName').value = S.name; $('#oUser').value = S.user; $('#oVoice').value = S.voice;
-  $('#oClap').checked = S.clap; $('#oClapSens').value = S.clapSens; $('#oHands').checked = S.handsFree; $('#oStandby').checked = !!S.standby; $('#oSyncCode').value = localStorage.getItem('jarvis-sync-code') || ''; $('#oSyncState').textContent = SYNC.key ? `🟢 Relié (cet appareil : ${DEVICE}).` : ''; $('#oTheme').value = S.theme || 'iron'; $('#oIntro').checked = S.intro !== false; $('#oLaunch').checked = S.launchLock !== false; $('#oSec').checked = S.secAuto !== false; $('#oCamShare').checked = !!S.camShare; $('#oFeed').checked = S.feed !== false; $('#oBg').checked = !!S.bgApp; $('#oBgWrap').style.display = window.__jarvisApp ? '' : 'none'; $('#oEdt').value = edtLines();
+  $('#oClap').checked = S.clap; $('#oClapSens').value = S.clapSens; $('#oHands').checked = S.handsFree; $('#oStandby').checked = !!S.standby; $('#oSyncCode').value = localStorage.getItem('jarvis-sync-code') || ''; $('#oSyncState').textContent = SYNC.key ? `🟢 Relié (cet appareil : ${DEVICE}).` : ''; $('#oTheme').value = S.theme || 'iron'; $('#oIntro').checked = S.intro !== false; $('#oLaunch').checked = S.launchLock !== false; $('#oCar').value = S.carAuto || 'car'; $('#oSec').checked = S.secAuto !== false; $('#oCamShare').checked = !!S.camShare; $('#oFeed').checked = S.feed !== false; $('#oBg').checked = !!S.bgApp; $('#oBgWrap').style.display = window.__jarvisApp ? '' : 'none'; $('#oEdt').value = edtLines();
   $('#oFacing').value = S.facing; $('#oInterval').value = S.interval; $('#oHours').value = S.hours;
   $('#oCamAuto').checked = S.camAuto; $('#oKey').value = S.apiKey; $('#oGKey').value = S.geminiKey; $('#oQKey').value = S.groqKey || '';
   $('#oReal').checked = S.realVoice; $('#oGVoice').value = S.gVoice; $('#oVClaude').value = S.cVoices.claude; $('#oVGemini').value = S.cVoices.gemini; $('#oVGroq').value = S.cVoices.groq; $('#oVMistral').value = S.cVoices.mistral || 'Puck'; $('#oVCerebras').value = S.cVoices.cerebras || 'Orus'; $('#oMKey').value = S.mistralKey || ''; $('#oCKey').value = S.cerebrasKey || ''; $('#oFx').checked = S.fx; $('#oVol').value = S.vol ?? 1;
@@ -2878,7 +2899,7 @@ $('#oSave').onclick = async () => {
   S.user = $('#oUser').value.trim() || 'Monsieur';
   S.voice = $('#oVoice').value;
   S.clap = $('#oClap').checked; S.clapSens = +$('#oClapSens').value;
-  S.handsFree = $('#oHands').checked && !!SR; S.standby = $('#oStandby').checked; S.theme = $('#oTheme').value; S.intro = $('#oIntro').checked; S.launchLock = $('#oLaunch').checked; S.secAuto = $('#oSec').checked; S.camShare = $('#oCamShare').checked; if (!S.camShare) camShareStopAll(); S.feed = $('#oFeed').checked; applyTheme(); S.bgApp = $('#oBg').checked; appSync(); setEdtFromText($('#oEdt').value);
+  S.handsFree = $('#oHands').checked && !!SR; S.standby = $('#oStandby').checked; S.theme = $('#oTheme').value; S.intro = $('#oIntro').checked; S.launchLock = $('#oLaunch').checked; S.carAuto = $('#oCar').value; carRouteCheck(); S.secAuto = $('#oSec').checked; S.camShare = $('#oCamShare').checked; if (!S.camShare) camShareStopAll(); S.feed = $('#oFeed').checked; applyTheme(); S.bgApp = $('#oBg').checked; appSync(); setEdtFromText($('#oEdt').value);
   S.facing = $('#oFacing').value;
   S.interval = Math.max(1, parseInt($('#oInterval').value, 10) || 5);
   S.hours = Math.max(1, parseInt($('#oHours').value, 10) || 24);
@@ -3055,26 +3076,27 @@ function mapPaint() {
   }
   mg.fillStyle = '#031421';
   for (const r of d.lacsP) { mg.beginPath(); mg.moveTo(r[0] * k + ox, r[1] * k + oy); for (let i = 2; i < r.length; i += 2) mg.lineTo(r[i] * k + ox, r[i + 1] * k + oy); mg.closePath(); mg.fill(); }
-  // noms des pays
-  mg.textAlign = 'center'; mg.textBaseline = 'middle';
-  for (const c of d.pays) {
-    const w = (c.bb[2] - c.bb[0]) * k; if (w < 46 && c !== MAP.sel) continue;
-    const [x, y] = toScr(c.l[0], c.l[1]); if (x < -50 || x > MW + 50 || y < -20 || y > MH + 20) continue;
-    mg.font = `${c === MAP.sel ? 700 : 500} ${Math.min(16, 9 + w / 40)}px system-ui, sans-serif`;
-    mg.fillStyle = c === MAP.sel ? '#fff' : 'rgba(200,240,255,.75)'; mg.fillText(c.n.toUpperCase(), x, y);
+  // provinces
+  if (MAP.z >= 2.5 && !d.prov) loadProv();
+  MAP.provVis = [];
+  if (d.prov && MAP.z >= 2.5) {
+    mg.setLineDash([3, 3]); mg.lineWidth = 0.6; mg.strokeStyle = `rgba(${rgb},.45)`;
+    for (const p of d.prov) {
+      if (!vis(p.bb)) continue; MAP.provVis.push(p);
+      mg.beginPath(); for (const r of p.pr) { mg.moveTo(r[0] * k + ox, r[1] * k + oy); for (let i = 2; i < r.length; i += 2) mg.lineTo(r[i] * k + ox, r[i + 1] * k + oy); mg.closePath(); }
+      if (MAP.selP && MAP.selP.includes(p)) { mg.fillStyle = `rgba(${rgb},.38)`; mg.fill(); }
+      mg.stroke();
+    }
+    mg.setLineDash([]);
   }
-  // villes
-  for (const v of d.villes) {
-    if (!(v.cap && MAP.z >= 2.2) && !(MAP.z >= 4.5) && !(v.pop > 10e6 && MAP.z >= 1.4)) continue;
-    const [x, y] = toScr(v.lo, v.la); if (x < 0 || x > MW || y < 0 || y > MH) continue;
-    mg.fillStyle = v.cap ? '#ffd35a' : '#cfefff'; mg.beginPath(); mg.arc(x, y, v.cap ? 3 : 2.2, 0, 7); mg.fill();
-    mg.font = '11px system-ui, sans-serif'; mg.textAlign = 'left'; mg.fillStyle = 'rgba(255,255,255,.85)'; mg.fillText(v.n, x + 5, y - 6); mg.textAlign = 'center';
-  }
+  const zl = MAP.z * Math.max(MW, MH * 1.1) / Math.min(MW, MH) / 2.6;
+  drawLabels((lo, la) => { const [x, y] = toScr(lo, la); return [x, y, 1]; }, zl, k / (2 * Math.PI));
   const mark = (p, col) => { const [x, y] = toScr(p.lo, p.la); mg.fillStyle = col; mg.beginPath(); mg.arc(x, y, 6, 0, 7); mg.fill(); mg.strokeStyle = '#fff'; mg.lineWidth = 2; mg.stroke(); mg.strokeStyle = col; mg.beginPath(); mg.arc(x, y, 14 + 4 * Math.sin(Date.now() / 300), 0, 7); mg.stroke(); };
   if (MAP.pin) mark(MAP.pin, '#ff4b3e');
   if (MAP.me) mark(MAP.me, '#3fd0ff');
+  drawLive((lo, la) => { const [x, y] = toScr(lo, la); return [x, y, 1]; }, Date.now());
   mg.font = '10px system-ui, sans-serif'; mg.textAlign = 'right'; mg.fillStyle = 'rgba(255,255,255,.4)'; mg.fillText('Natural Earth · hors ligne', MW - 8, MH - 8);
-  if (MAP.pin || MAP.me) mapDraw();
+  if (MAP.pin || MAP.me || LIVE.issOn || LIVE.qOn) mapDraw();
 }
 function mapFly(lon, lat, z) { const [x, y] = merc(lon, lat); MAP.cx = x; MAP.cy = y; MAP.z = z; mapClamp(); mapDraw(); }
 function pip(r, x, y) { let inside = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { const xi = r[i], yi = r[i + 1], xj = r[j], yj = r[j + 1]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside; } return inside; }
@@ -3089,31 +3111,37 @@ function showCountry(c, speak) {
   if (speak) say(`${c.n}, en ${cont}${cap ? `, capitale ${cap.n}` : ''}, environ ${pop}.`, false);
 }
 function mapFind(q) {
-  const d = MAP.data, k = noAcc(q.toLowerCase().trim()).replace(/^(le |la |les |l'|l |du |de la |des |de )/, '');
+  const d = MAP.data, k0 = noAcc(q.toLowerCase().trim()), art = /^(le |la |les |l'|l |du |de la |des |de |en |au |aux )/.test(k0), k = k0.replace(/^(le |la |les |l'|l |du |de la |des |de |en |au |aux )/, '');
   if (!k) return null;
   const ce = d.pays.find((c) => c.key === k || c.keyEn === k); if (ce) return { c: ce };
+  if (art) { const pr = provFind(k, true); if (pr) return pr; }
   const ve = d.villes.find((v) => v.key === k); if (ve) return { v: ve };
+  { const pr = provFind(k, false); if (pr) return pr; }
   const cp = d.pays.find((c) => c.key.startsWith(k) || c.keyEn.startsWith(k)); if (cp) return { c: cp };
   const vp = d.villes.find((v) => v.key.startsWith(k)); if (vp) return { v: vp };
-  const ci = d.pays.find((c) => c.key.includes(k)); return ci ? { c: ci } : null;
+  const ci = d.pays.find((c) => c.key.includes(k)); if (ci) return { c: ci };
+  const pp = d.prov && k.length >= 4 && d.prov.find((p) => p.key.startsWith(k)); return pp ? { p: [pp] } : null;
 }
 async function openMap(q, speak) {
   mapResize(); $('#mapPanel').classList.add('on');
   try { await loadWorld(); } catch { $('#mapInfo').textContent = 'Impossible de charger la carte. Ouvre Jarvis une fois avec Internet pour l\'enregistrer.'; $('#mapInfo').classList.add('on'); return false; }
+  loadMore();
   if (!q) { if (!MAP.sel) { MAP.z = 1; MAP.cx = 0.5; MAP.cy = 0.42; } mapClamp(); mapDraw(); return true; }
-  G.arc = null;
+  G.arc = null; MAP.selP = null;
+  await Promise.race([Promise.all([loadMore(), loadProv()]), new Promise((r) => setTimeout(r, 8000))]);
   const r = mapFind(q);
   if (!r) { mapClamp(); mapDraw(); if (speak) say(`Je ne trouve pas « ${q} » sur ma carte.`); return true; }
+  if (r.p) { MAP.pin = null; provFocus(r.p); showProv(r.p, speak, r.reg); return true; }
   if (r.c) { const c = r.c, w = c.bb[2] - c.bb[0], h = c.bb[3] - c.bb[1]; MAP.cx = (c.bb[0] + c.bb[2]) / 2; MAP.cy = (c.bb[1] + c.bb[3]) / 2; MAP.z = Math.max(1, Math.min(30, 0.55 / Math.max(w * Math.max(MW, MH * 1.1) / MW, h * Math.max(MW, MH * 1.1) / MH))); MAP.pin = null; mapClamp(); showCountry(c, speak); if (MAP.mode === '3d') gFocusCountry(c); }
-  else { const v = r.v; MAP.pin = { lo: v.lo, la: v.la }; mapFly(v.lo, v.la, 8); if (MAP.mode === '3d') gFly(v.lo, v.la, 6); MAP.sel = MAP.data.pays.find((c) => noAcc(c.e.toLowerCase()) === noAcc(v.pays.toLowerCase())) || null;
+  else { const v = r.v; MAP.pin = { lo: v.lo, la: v.la }; mapFly(v.lo, v.la, 8); if (MAP.mode === '3d') gFly(v.lo, v.la, 14); MAP.sel = MAP.data.pays.find((c) => noAcc(c.e.toLowerCase()) === noAcc(v.pays.toLowerCase())) || null;
     $('#mapInfo').innerHTML = `<b style="font-size:17px;color:#fff">${esc(v.n)}</b><br>${esc(MAP.sel ? MAP.sel.n : v.pays)}${v.cap ? ' · capitale' : ''} · ${(v.pop / 1e6).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} M d'habitants`; $('#mapInfo').classList.add('on');
-    if (speak) say(`${v.n}${MAP.sel ? ', en ' + MAP.sel.n : ''}.`, false); }
+    if (speak) say(`${v.n}${MAP.sel ? ', ' + enPays(MAP.sel.n) : ''}.`, false); }
   return true;
 }
-function closeMap() { $('#mapPanel').classList.remove('on'); MAP.pin = null; G.arc = null; }
+function closeMap() { $('#mapPanel').classList.remove('on'); MAP.pin = null; G.arc = null; MAP.selP = null; if (GEOQ) GEOQ = null; }
 async function mapCommands(raw, n) {
   if ($('#mapPanel').classList.contains('on') && /\b(ferme|quitte|cache|enleve)\b.*\bcarte\b/.test(n)) { closeMap(); say('Carte fermée.'); return true; }
-  let m = n.match(/\b(?:ou (?:est|se trouve|c'est)|montre(?: moi)?|trouve(?: moi)?|situe|localise)\s+(.+?)\s+(?:sur|dans) (?:la|une) carte\b/) || n.match(/\bou (?:est|se trouve|se situe)\s+(?:le |la |les |l')?(.+?)\s*\??$/);
+  let m = n.match(/\b(?:ou (?:est|se trouve|c'est)|montre(?: moi)?|trouve(?: moi)?|situe|localise)\s+(.+?)\s+(?:sur|dans) (?:la|une) carte\b/) || n.match(/\bou (?:est|se trouve|se situe)\s+(.+?)\s*\??$/);
   if (m && !/\b(mon|ma|mes|telephone|cle|fichier|la musique)\b/.test(m[1])) { await openMap(m[1].replace(/[?.!]/g, ''), true); return true; }
   if (/\b(carte du monde|la carte|une carte|planisphere|google maps|ouvre (la )?carte|montre (moi )?la carte)\b/.test(n)) { await openMap('', false); say('Voici la carte du monde. Elle marche même sans Internet.'); return true; }
   return false;
@@ -3125,7 +3153,7 @@ mcv.addEventListener('pointermove', (e) => {
   const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; MAP.moved += Math.abs(dx) + Math.abs(dy);
   if (MAP.mode === '3d') {
     G.touched = Date.now();
-    if (MAP.pts.size === 2 && MAP.pinch) { const [a, b] = [...MAP.pts.values()]; G.z = Math.max(0.7, Math.min(16, MAP.pinch.gz * Math.hypot(a.x - b.x, a.y - b.y) / MAP.pinch.d)); }
+    if (MAP.pts.size === 2 && MAP.pinch) { const [a, b] = [...MAP.pts.values()]; G.z = Math.max(0.7, Math.min(40, MAP.pinch.gz * Math.hypot(a.x - b.x, a.y - b.y) / MAP.pinch.d)); }
     else if (MAP.pts.size === 1) { const R = gR(); G.vlon = -dx / R / RAD * 0.9; G.vlat = dy / R / RAD * 0.9; G.lon -= dx / R / RAD; G.lat = Math.max(-80, Math.min(80, G.lat + dy / R / RAD)); }
     return;
   }
@@ -3133,13 +3161,20 @@ mcv.addEventListener('pointermove', (e) => {
   else if (MAP.pts.size === 1) { const k = mapScale(); MAP.cx -= dx / k; MAP.cy -= dy / k; }
   mapClamp(); mapDraw();
 });
-const mapUp = (e) => { const was = MAP.pts.size; MAP.pts.delete(e.pointerId); if (MAP.pts.size < 2) MAP.pinch = null; if (was === 1 && MAP.moved < 8 && MAP.data) { G.vlon = G.vlat = 0; const c = MAP.mode === '3d' ? gCountryAt(e.clientX, e.clientY) : countryAt(e.clientX, e.clientY); if (c) showCountry(c, false); } };
+const mapUp = (e) => { const was = MAP.pts.size; MAP.pts.delete(e.pointerId); if (MAP.pts.size < 2) MAP.pinch = null; if (was === 1 && MAP.moved < 8 && MAP.data) { G.vlon = G.vlat = 0;
+    if (MAP.data.prov && (MAP.mode === '3d' ? G.z >= 2.8 : MAP.z >= 2.5)) {
+      let xy = null; if (MAP.mode === '3d') { const g = gUnproj(e.clientX, e.clientY); if (g) xy = merc(g[0], g[1]); } else { const kk = mapScale(); xy = [(e.clientX - MW / 2) / kk + MAP.cx, (e.clientY - MH / 2) / kk + MAP.cy]; }
+      const pv = xy && provAtMerc(xy[0], xy[1]); if (pv) { showProv([pv], false); return; }
+    }
+    const c = MAP.mode === '3d' ? gCountryAt(e.clientX, e.clientY) : countryAt(e.clientX, e.clientY); if (c) { MAP.selP = null; showCountry(c, false); } } };
 mcv.addEventListener('pointerup', mapUp); mcv.addEventListener('pointercancel', mapUp);
-mcv.addEventListener('wheel', (e) => { e.preventDefault(); if (MAP.mode === '3d') { G.touched = Date.now(); G.z = Math.max(0.7, Math.min(16, G.z * (e.deltaY < 0 ? 1.15 : 1 / 1.15))); return; } const before = toGeo(e.clientX, e.clientY); MAP.z *= e.deltaY < 0 ? 1.18 : 1 / 1.18; mapClamp(); const [x1, y1] = merc(...before), k = mapScale(); MAP.cx = x1 - (e.clientX - MW / 2) / k; MAP.cy = y1 - (e.clientY - MH / 2) / k; mapClamp(); mapDraw(); }, { passive: false });
-$('#mapIn').onclick = () => { if (MAP.mode === '3d') { G.touched = Date.now(); return gFly(G.lon, G.lat, Math.min(16, G.z * 1.6), 500); } MAP.z *= 1.6; mapClamp(); mapDraw(); };
+mcv.addEventListener('wheel', (e) => { e.preventDefault(); if (MAP.mode === '3d') { G.touched = Date.now(); G.z = Math.max(0.7, Math.min(40, G.z * (e.deltaY < 0 ? 1.15 : 1 / 1.15))); return; } const before = toGeo(e.clientX, e.clientY); MAP.z *= e.deltaY < 0 ? 1.18 : 1 / 1.18; mapClamp(); const [x1, y1] = merc(...before), k = mapScale(); MAP.cx = x1 - (e.clientX - MW / 2) / k; MAP.cy = y1 - (e.clientY - MH / 2) / k; mapClamp(); mapDraw(); }, { passive: false });
+$('#mapIn').onclick = () => { if (MAP.mode === '3d') { G.touched = Date.now(); return gFly(G.lon, G.lat, Math.min(40, G.z * 1.6), 500); } MAP.z *= 1.6; mapClamp(); mapDraw(); };
 $('#mapOut').onclick = () => { if (MAP.mode === '3d') { G.touched = Date.now(); return gFly(G.lon, G.lat, Math.max(0.7, G.z / 1.6), 500); } MAP.z /= 1.6; mapClamp(); mapDraw(); };
 $('#mapAll').onclick = () => { G.arc = null; if (MAP.mode === '3d') gFly(G.lon, 25, 1); MAP.z = 1; MAP.cx = 0.5; MAP.cy = 0.42; MAP.sel = null; MAP.pin = null; $('#mapInfo').classList.remove('on'); mapClamp(); mapDraw(); };
 $('#mapClose').onclick = closeMap;
+$('#mapIss').onclick = async () => { LIVE.issOn = !LIVE.issOn; $('#mapIss').classList.toggle('on', LIVE.issOn); if (LIVE.issOn) { const p = await issFetch(); if (p && MAP.mode === '3d') gFly(p.lo, p.la, 2); } mapDraw(); };
+$('#mapQuake').onclick = async () => { LIVE.qOn = !LIVE.qOn; $('#mapQuake').classList.toggle('on', LIVE.qOn); if (LIVE.qOn) await quakesFetch(); mapDraw(); };
 $('#mapMode').onclick = () => setMapMode(MAP.mode === '3d' ? '2d' : '3d');
 $('#mapMode').textContent = MAP.mode === '3d' ? '2D' : '3D';
 $('#mapQ').addEventListener('keydown', (e) => { if (e.key === 'Enter') { openMap($('#mapQ').value, false); $('#mapQ').blur(); } });
@@ -3212,7 +3247,7 @@ function gStep(now) {
     if (Math.abs(G.vlon) + Math.abs(G.vlat) > 0.01) { G.lon += G.vlon; G.lat += G.vlat; G.vlon *= 0.93; G.vlat *= 0.93; }
     else if (Date.now() - G.touched > 3500 && !MAP.sel && !MAP.pin && !G.arc) G.lon += dt * 0.006;
   }
-  G.lat = Math.max(-80, Math.min(80, G.lat)); G.lon = ((G.lon + 540) % 360) - 180; G.z = Math.max(0.7, Math.min(16, G.z));
+  G.lat = Math.max(-80, Math.min(80, G.lat)); G.lon = ((G.lon + 540) % 360) - 180; G.z = Math.max(0.7, Math.min(40, G.z));
 }
 function gLoop() {
   if (G.raf) return;
@@ -3261,25 +3296,26 @@ function gPaint(now) {
   }
   mg.fillStyle = '#062a40';
   for (const r of d.lacs3) { mg.beginPath(); if (gRingPath(r)) mg.fill(); }
-  // villes (et lumières la nuit)
-  mg.textAlign = 'left'; mg.textBaseline = 'middle';
-  for (const v of d.villes) {
-    gPt(v.lo, v.la); if (gP[2] < 0.12) continue;
-    const night = sunDot(v.lo, v.la, sun) < -0.05;
-    const show = (v.cap && G.z >= 1.8) || G.z >= 4 || (v.pop > 10e6 && G.z >= 1.2);
-    if (night && v.pop > 1e6) { mg.fillStyle = 'rgba(255,205,110,.85)'; mg.beginPath(); mg.arc(gP[0], gP[1], 1.6 + Math.min(2.5, v.pop / 8e6), 0, 7); mg.fill(); }
-    if (!show) continue;
-    mg.fillStyle = v.cap ? '#ffd35a' : '#cfefff'; mg.beginPath(); mg.arc(gP[0], gP[1], v.cap ? 2.8 : 2, 0, 7); mg.fill();
-    mg.font = '11px system-ui, sans-serif'; mg.fillStyle = 'rgba(255,255,255,.85)'; mg.fillText(v.n, gP[0] + 5, gP[1] - 6);
+  // lumières des villes la nuit
+  for (const v of d.villes) { if (v.pop < 1e6) continue; gPt(v.lo, v.la); if (gP[2] < 0.12 || sunDot(v.lo, v.la, sun) > -0.05) continue; mg.fillStyle = 'rgba(255,205,110,.85)'; mg.beginPath(); mg.arc(gP[0], gP[1], 1.6 + Math.min(2.5, v.pop / 8e6), 0, 7); mg.fill(); }
+  // provinces / régions / États
+  if (G.z >= 2.2 && !d.prov) loadProv();
+  MAP.provVis = [];
+  if (d.prov && (G.z >= 2.8 || MAP.selP)) {
+    const vx = G.c0 * Math.cos(G.lon * RAD), vy = G.c0 * Math.sin(G.lon * RAD), vz = G.s0;
+    mg.setLineDash([3, 3]); mg.lineWidth = 0.6; mg.strokeStyle = `rgba(${rgb},${Math.max(0.12, Math.min(0.55, (G.z - 2.8) * 0.3))})`;
+    for (const p of d.prov) {
+      if (p.u[0] * vx + p.u[1] * vy + p.u[2] * vz < -Math.sin(Math.min(1.5, p.rad))) continue;
+      gPt(p.l[0], p.l[1]); const rr = p.rad * R + 4; if (gP[0] < -rr || gP[0] > MW + rr || gP[1] < -rr || gP[1] > MH + rr) continue;
+      MAP.provVis.push(p);
+      mg.beginPath(); for (const r of p.g3) gRingPath(r);
+      if (MAP.selP && MAP.selP.includes(p)) { mg.fillStyle = `rgba(${rgb},.38)`; mg.fill(); }
+      mg.stroke();
+    }
+    mg.setLineDash([]);
+    if (MAP.selP) { mg.strokeStyle = '#fff'; mg.lineWidth = 1.4; for (const p of MAP.selP) { mg.beginPath(); for (const r of p.g3) gRingPath(r); mg.stroke(); } }
   }
-  // noms des pays
-  mg.textAlign = 'center';
-  for (const c of d.pays) {
-    gPt(c.l[0], c.l[1]); if (gP[2] < 0.25) continue;
-    const w = (c.bb[2] - c.bb[0]) * 2 * Math.PI * R * gP[2]; if (w < 55 && c !== MAP.sel) continue;
-    mg.font = `${c === MAP.sel ? 700 : 500} ${Math.min(15, 8 + w / 45)}px system-ui, sans-serif`;
-    mg.fillStyle = c === MAP.sel ? '#fff' : `rgba(200,240,255,${0.35 + 0.5 * gP[2]})`; mg.fillText(c.n.toUpperCase(), gP[0], gP[1]);
-  }
+  drawLabels((lo, la) => { gPt(lo, la); return [gP[0], gP[1], gP[2]]; }, G.z, R);
   mg.restore();
   // trajet (arc lumineux)
   if (G.arc) {
@@ -3306,6 +3342,7 @@ function gPaint(now) {
   if (G.arc) mark(G.arc.a, '#3fd0ff');
   if (MAP.pin) mark(MAP.pin, '#ff4b3e');
   if (MAP.me) mark(MAP.me, '#3fd0ff');
+  drawLive((lo, la, alt) => { gPt(lo, la, alt); return [gP[0], gP[1], gP[2]]; }, now);
   // HUD
   mg.strokeStyle = `rgba(${rgb},.5)`; mg.lineWidth = 1; mg.beginPath(); mg.arc(cx, cy, R * 1.03, -0.3, 0.9); mg.stroke(); mg.beginPath(); mg.arc(cx, cy, R * 1.03, Math.PI - 0.3, Math.PI + 0.9); mg.stroke();
   mg.font = '10px ui-monospace, Consolas, monospace'; mg.fillStyle = `rgba(${rgb},.8)`; mg.textAlign = 'left';
@@ -3321,6 +3358,299 @@ function gFocusCountry(c) { const w = Math.max(c.bb[2] - c.bb[0], (c.bb[3] - c.b
 function setMapMode(m) {
   MAP.mode = m; localStorage.setItem('jarvis-map-mode', m); $('#mapMode').textContent = m === '3d' ? '2D' : '3D';
   if (m === '3d') gLoop(); else { mapClamp(); mapDraw(); }
+}
+
+/* ---------- Plus de villes (7 300) et provinces / régions / États (4 000) ---------- */
+function g3conv(ring) { const n = ring.length / 2, o = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const la = ring[2 * i + 1] * RAD; o[3 * i] = ring[2 * i] * RAD; o[3 * i + 1] = Math.sin(la); o[3 * i + 2] = Math.cos(la); } return o; }
+function loadMore() {
+  if (MAP.bigP) return MAP.bigP;
+  MAP.bigP = (async () => {
+    const d = await loadWorld();
+    try {
+      const j = await (await fetch('villes.json')).json();
+      d.villes = j.villes.map(([n, la, lo, cap, pop, pays, adm1]) => ({ n, la, lo, cap: !!cap, pop, pays, adm1, key: noAcc(n.toLowerCase()) }));
+      d.big = true; mapDraw();
+    } catch { MAP.bigP = null; }
+    return d;
+  })();
+  return MAP.bigP;
+}
+function loadProv() {
+  if (MAP.provP) return MAP.provP;
+  MAP.provP = (async () => {
+    const d = await loadWorld();
+    try {
+      const j = await (await fetch('provinces.json')).json();
+      const byEn = new Map(d.pays.map((c) => [noAcc((c.e || '').toLowerCase()), c]));
+      for (const p of j.prov) {
+        p.key = noAcc(p.n.toLowerCase()); p.gk = noAcc((p.g || '').toLowerCase());
+        p.c = byEn.get(noAcc((p.a || '').toLowerCase())) || null; p.cn = p.c ? p.c.n : p.a;
+        p.g3 = p.r.map(g3conv);
+        p.pr = p.r.map((ring) => { const o = new Float64Array(ring.length); for (let i = 0; i < ring.length; i += 2) { const [x, y] = merc(ring[i], ring[i + 1]); o[i] = x; o[i + 1] = y; } return o; });
+        p.bb = p.pr.reduce((b, r) => { for (let i = 0; i < r.length; i += 2) { b[0] = Math.min(b[0], r[i]); b[1] = Math.min(b[1], r[i + 1]); b[2] = Math.max(b[2], r[i]); b[3] = Math.max(b[3], r[i + 1]); } return b; }, [9, 9, -9, -9]);
+        const la = p.l[1] * RAD, lo = p.l[0] * RAD; p.u = [Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la)];
+        let rad = 0; for (const r of p.r) for (let i = 0; i < r.length; i += 8) rad = Math.max(rad, geoKm({ lo: p.l[0], la: p.l[1] }, { lo: r[i], la: r[i + 1] }) / 6371);
+        p.rad = rad || 0.01;
+      }
+      d.prov = j.prov; mapDraw();
+    } catch { MAP.provP = null; d.prov = null; }
+    return d.prov;
+  })();
+  return MAP.provP;
+}
+// grille anti-chevauchement des noms
+function labelGrid() { const used = new Set(); return (x, y, w, h) => { const c0 = Math.floor((x - w / 2) / 24), c1 = Math.floor((x + w / 2) / 24), r0 = Math.floor((y - h / 2) / 14), r1 = Math.floor((y + h / 2) / 14); for (let c = c0; c <= c1; c++) for (let r = r0; r <= r1; r++) if (used.has(c + ':' + r)) return false; for (let c = c0; c <= c1; c++) for (let r = r0; r <= r1; r++) used.add(c + ':' + r); return true; }; }
+const cityMin = (z) => z < 1.4 ? 9e6 : z < 2 ? 4e6 : z < 3 ? 1.5e6 : z < 4.5 ? 5e5 : z < 7 ? 2e5 : z < 12 ? 8e4 : 0;
+// noms : pays, puis villes, puis provinces (proj renvoie [x, y, profondeur])
+function drawLabels(proj, zoomLike, R) {
+  const d = MAP.data, take = labelGrid(), hidePays = GEOQ && GEOQ.kind === 'pays', hideV = !!GEOQ;
+  mg.textBaseline = 'middle';
+  // pays
+  mg.textAlign = 'center';
+  if (!hidePays) for (const c of d.pays) {
+    const [x, y, z] = proj(c.l[0], c.l[1]); if (z < 0.25 || x < -60 || x > MW + 60 || y < -20 || y > MH + 20) continue;
+    const w = (c.bb[2] - c.bb[0]) * 2 * Math.PI * R * z; if (w < 55 && c !== MAP.sel) continue;
+    const fs = Math.min(15, 8 + w / 45), txt = c.n.toUpperCase();
+    mg.font = `${c === MAP.sel ? 700 : 500} ${fs}px system-ui, sans-serif`;
+    if (!take(x, y, mg.measureText(txt).width, fs + 2) && c !== MAP.sel) continue;
+    mg.fillStyle = c === MAP.sel ? '#fff' : `rgba(200,240,255,${0.35 + 0.5 * z})`; mg.fillText(txt, x, y);
+  }
+  // villes
+  if (!hideV) {
+    const min = cityMin(zoomLike); let shown = 0; mg.textAlign = 'left';
+    for (const v of d.villes) {
+      if (shown > 220) break;
+      if (v.pop < min && !(v.cap && zoomLike >= 1.6)) continue;
+      const [x, y, z] = proj(v.lo, v.la); if (z < 0.12 || x < 0 || x > MW || y < 0 || y > MH) continue;
+      mg.font = `${v.cap ? 600 : 400} 11px system-ui, sans-serif`;
+      const w = mg.measureText(v.n).width; if (!take(x + 5 + w / 2, y - 6, w + 6, 13)) continue;
+      shown++;
+      mg.fillStyle = v.cap ? '#ffd35a' : '#cfefff'; mg.beginPath(); mg.arc(x, y, v.cap ? 2.8 : 2, 0, 7); mg.fill();
+      mg.fillStyle = 'rgba(255,255,255,.88)'; mg.fillText(v.n, x + 5, y - 6);
+    }
+  }
+  // provinces
+  if (d.prov && zoomLike >= 3 && !hidePays) {
+    mg.textAlign = 'center';
+    for (const p of (MAP.provVis || [])) {
+      const [x, y, z] = proj(p.l[0], p.l[1]); if (z < 0.3) continue;
+      const sel = MAP.selP && MAP.selP.includes(p), size = p.rad * R * 2 * z; if (size < 70 && !sel) continue;
+      mg.font = `italic ${sel ? 700 : 500} ${Math.min(13, 9 + size / 90)}px system-ui, sans-serif`;
+      if (!take(x, y, mg.measureText(p.n).width, 12)) continue;
+      mg.fillStyle = sel ? '#fff' : 'rgba(255,214,150,.72)'; mg.fillText(p.n, x, y);
+    }
+  }
+}
+function provAtMerc(x, y) { const L = MAP.provVis || []; return L.find((p) => x >= p.bb[0] && x <= p.bb[2] && y >= p.bb[1] && y <= p.bb[3] && p.pr.some((r) => pip(r, x, y))); }
+function provCities(list) {
+  const out = [];
+  for (const v of MAP.data.villes) {
+    if (out.length >= 3) break;
+    if (noAcc(v.pays.toLowerCase()) !== noAcc((list[0].a || '').toLowerCase())) continue;
+    const [x, y] = merc(v.lo, v.la);
+    if (list.some((p) => x >= p.bb[0] && x <= p.bb[2] && y >= p.bb[1] && y <= p.bb[3] && p.pr.some((r) => pip(r, x, y)))) out.push(v);
+  }
+  return out;
+}
+const PAYS_PL = /^(etats unis|etats-unis|pays bas|pays-bas|philippines|emirats|comores|seychelles|maldives|bahamas|fidji|iles|salomon)/;
+const PAYS_M = /^(mexique|cambodge|mozambique|zimbabwe|belize|suriname)$/;
+function enPays(n) { const k = noAcc(n.toLowerCase()); if (PAYS_PL.test(k)) return 'aux ' + n; if (/^[aeiouyh]/.test(k)) return 'en ' + n; return /e$/.test(k) && !PAYS_M.test(k) ? 'en ' + n : 'au ' + n; }
+function dePays(n, art) { const k = noAcc(n.toLowerCase()); if (PAYS_PL.test(k)) return 'des ' + n; if (/^[aeiouyh]/.test(k)) return (art && !/^(israel|oman|haiti|antigua)/.test(k) ? 'de l\'' : 'd\'') + n; if (/^(cuba|madagascar|singapour|malte|chypre|monaco|bahrein|taiwan|sainte|saint|sao|trinite|djibouti)/.test(k)) return 'de ' + n; return /e$/.test(k) && !PAYS_M.test(k) ? (art ? 'de la ' : 'de ') + n : 'du ' + n; }
+const plur = (w, n) => n > 1 && w && !/s$/.test(w) ? w + 's' : w;
+function showProv(list, speak, reg) {
+  MAP.selP = list; MAP.sel = null; MAP.pin = null; const p = list[0];
+  const cities = provCities(list), type = (p.t || 'région').toLowerCase();
+  const title = reg || p.n;
+  const sub = reg ? `Région · ${list.length} ${plur(type, list.length)} · ${p.cn}` : `${p.t || 'Région'}${p.g && noAcc(p.g.toLowerCase()) !== p.key ? ' · ' + p.g : ''} · ${p.cn}`;
+  $('#mapInfo').innerHTML = `<b style="font-size:17px;color:#fff">${esc(title)}</b><br>${esc(sub)}${cities.length ? `<br>Villes : ${cities.map((v) => `<b>${esc(v.n)}</b>`).join(', ')}` : ''}`;
+  $('#mapInfo').classList.add('on'); mapDraw();
+  if (speak) say(`${title} : ${reg ? 'région' : type} ${dePays(p.cn)}${cities.length ? `. Grandes villes : ${cities.map((v) => v.n).join(', ')}` : ''}.`, false);
+}
+function provFocus(list) {
+  const bb = list.reduce((b, p) => [Math.min(b[0], p.bb[0]), Math.min(b[1], p.bb[1]), Math.max(b[2], p.bb[2]), Math.max(b[3], p.bb[3])], [9, 9, -9, -9]);
+  const [lo, la] = unmerc((bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2), w = Math.max(bb[2] - bb[0], (bb[3] - bb[1]) * 0.8) * 360;
+  if (MAP.mode === '3d') gFly(lo, la, Math.max(2, Math.min(30, 120 / (w + 1))));
+  else { MAP.cx = (bb[0] + bb[2]) / 2; MAP.cy = (bb[1] + bb[3]) / 2; MAP.z = Math.max(1, Math.min(60, 0.5 / Math.max(bb[2] - bb[0], bb[3] - bb[1]))); mapClamp(); mapDraw(); }
+}
+function provFind(k, art) {
+  const P = MAP.data.prov; if (!P) return null;
+  const ex = P.filter((p) => p.key === k); if (ex.length) return { p: [ex.sort((a, b) => (b.c ? 1 : 0) - (a.c ? 1 : 0))[0]] };
+  const rg = P.filter((p) => p.gk === k); if (rg.length) return { p: rg, reg: rg[0].g };
+  if (art && k.length >= 4) { const pp = P.find((p) => p.key.startsWith(k)); if (pp) return { p: [pp] }; }
+  return null;
+}
+
+/* ---------- En direct : Station spatiale et séismes ---------- */
+const LIVE = { iss: null, trail: [], quakes: null, qAt: 0, issOn: false, qOn: false };
+async function issFetch() {
+  try { const j = await (await fetch('https://api.wheretheiss.at/v1/satellites/25544')).json(); LIVE.iss = { lo: j.longitude, la: j.latitude, alt: j.altitude, v: j.velocity }; LIVE.trail.push([j.longitude, j.latitude]); if (LIVE.trail.length > 150) LIVE.trail.shift(); return LIVE.iss; } catch { return null; }
+}
+async function quakesFetch() {
+  try { const j = await (await fetch('https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson')).json(); LIVE.quakes = j.features.map((f) => ({ lo: f.geometry.coordinates[0], la: f.geometry.coordinates[1], m: f.properties.mag, place: f.properties.place || '', t: f.properties.time })); LIVE.qAt = Date.now(); return LIVE.quakes; } catch { return null; }
+}
+setInterval(() => { if (!$('#mapPanel').classList.contains('on') || document.hidden) return; if (LIVE.issOn) issFetch(); if (LIVE.qOn && Date.now() - LIVE.qAt > 300000) quakesFetch(); }, 5000);
+function drawLive(proj, now) {
+  if (LIVE.qOn && LIVE.quakes) for (const q of LIVE.quakes) {
+    const [x, y, z] = proj(q.lo, q.la, 0); if (z < 0) continue;
+    const age = Math.min(1, (Date.now() - q.t) / 864e5), r = 2 + q.m * 1.7;
+    mg.fillStyle = `rgba(255,${Math.round(90 + 100 * age)},40,${0.85 - 0.5 * age})`; mg.beginPath(); mg.arc(x, y, r * 0.5, 0, 7); mg.fill();
+    mg.strokeStyle = `rgba(255,80,40,${0.6 - 0.4 * age})`; mg.lineWidth = 1.2; mg.beginPath(); mg.arc(x, y, r + 3 * Math.sin(now / 250 + q.lo), 0, 7); mg.stroke();
+    if (q.m >= 5) { mg.font = '700 10px ui-monospace, Consolas, monospace'; mg.fillStyle = '#ffb199'; mg.textAlign = 'left'; mg.fillText(q.m.toFixed(1), x + r + 3, y); }
+  }
+  if (LIVE.issOn && LIVE.iss) {
+    mg.strokeStyle = 'rgba(255,255,255,.45)'; mg.setLineDash([2, 4]); mg.lineWidth = 1.2; mg.beginPath(); let pen = false;
+    for (const [lo, la] of LIVE.trail) { const [x, y, z] = proj(lo, la, 0.065); if (z < 0) { pen = false; continue; } pen ? mg.lineTo(x, y) : mg.moveTo(x, y); pen = true; }
+    mg.stroke(); mg.setLineDash([]);
+    const [x, y, z] = proj(LIVE.iss.lo, LIVE.iss.la, 0.065);
+    if (z >= 0) {
+      mg.fillStyle = '#fff'; mg.fillRect(x - 3, y - 3, 6, 6); mg.fillStyle = '#7fd8ff'; mg.fillRect(x - 13, y - 2, 8, 4); mg.fillRect(x + 5, y - 2, 8, 4);
+      mg.strokeStyle = 'rgba(255,255,255,.6)'; mg.beginPath(); mg.arc(x, y, 14 + 3 * Math.sin(now / 300), 0, 7); mg.stroke();
+      mg.font = '700 11px ui-monospace, Consolas, monospace'; mg.fillStyle = '#fff'; mg.textAlign = 'left'; mg.fillText(`ISS · ${Math.round(LIVE.iss.alt)} km`, x + 16, y - 10);
+    }
+  }
+}
+function whereIs(lo, la) {
+  const [x, y] = merc(lo, la), c = MAP.data.pays.find((c) => x >= c.bb[0] && x <= c.bb[2] && y >= c.bb[1] && y <= c.bb[3] && c.pr.some((r) => pip(r, x, y)));
+  return c ? c.n : null;
+}
+async function liveCommands(n) {
+  if (/\b(station spatiale|l'iss\b|\biss\b)/.test(n) && /\b(ou|montre|affiche|suis|trouve|position)\b/.test(n)) {
+    if (MAP.mode !== '3d') setMapMode('3d'); await openMap('', false); LIVE.issOn = true; $('#mapIss').classList.add('on');
+    const p = await issFetch(); if (!p) { say('Je n\'arrive pas à joindre le service de suivi de la station. Il faut Internet.'); return true; }
+    gFly(p.lo, p.la, 2.2); const c = whereIs(p.lo, p.la);
+    say(`La Station spatiale internationale survole ${c ? (/^[aeiouyéèêàâîôûh]/i.test(c) ? 'l\'' : 'le ') + c : 'l\'océan'} en ce moment, à ${Math.round(p.alt)} kilomètres d'altitude et ${Math.round(p.v).toLocaleString('fr-FR')} kilomètres heure. Je la suis en direct.`, false);
+    return true;
+  }
+  if (/\b(seismes?|tremblements? de terre|sismes?)\b/.test(n)) {
+    if (MAP.mode !== '3d') setMapMode('3d'); await openMap('', false); LIVE.qOn = true; $('#mapQuake').classList.add('on');
+    const q = await quakesFetch(); if (!q) { say('Je n\'arrive pas à joindre le service des séismes. Il faut Internet.'); return true; }
+    if (!q.length) { say('Aucun séisme notable ces dernières vingt-quatre heures.'); return true; }
+    const big = q.reduce((a, b) => (b.m > a.m ? b : a)); gFly(big.lo, big.la, 1.6);
+    const c = whereIs(big.lo, big.la);
+    say(`${q.length} séismes de magnitude 2,5 ou plus ces dernières vingt-quatre heures. Le plus fort : magnitude ${big.m.toFixed(1).replace('.', ',')}${c ? ', ' + enPays(c) : ', ' + big.place.replace(/^.* of /, 'près de ')}.`, false);
+    return true;
+  }
+  return false;
+}
+
+/* ---------- Météo de n'importe quelle ville ---------- */
+async function cityWeather(q, tomorrow) {
+  try { await loadMore(); } catch { }
+  const p = placeOf(q); if (!p) return say(`Je ne trouve pas ${q}.`);
+  try {
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.la}&longitude=${p.lo}&current=temperature_2m,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=2`);
+    const d = await r.json(), c = d.current, dl = d.daily, i = tomorrow ? 1 : 0, name = p.via || p.name;
+    if ($('#mapPanel').classList.contains('on')) { MAP.pin = { lo: p.lo, la: p.la }; if (MAP.mode === '3d') gFly(p.lo, p.la, 4); }
+    return say(tomorrow ? `Demain à ${name} : entre ${Math.round(dl.temperature_2m_min[1])} et ${Math.round(dl.temperature_2m_max[1])} degrés, ${dl.precipitation_probability_max[1]} pour cent de risque de pluie.`
+      : `À ${name}, il fait ${Math.round(c.temperature_2m)} degrés, ${WMO[c.weather_code] || 'temps variable'}. Aujourd'hui entre ${Math.round(dl.temperature_2m_min[i])} et ${Math.round(dl.temperature_2m_max[i])} degrés.`);
+  } catch { return say('Le service météo ne répond pas.'); }
+}
+
+/* ---------- Quiz de géographie sur le globe ---------- */
+let GEOQ = null;
+async function geoQuizStart(kind) {
+  if (MAP.mode !== '3d') setMapMode('3d'); await openMap('', false); await loadMore();
+  GEOQ = { kind, score: 0, n: 0, cur: null, used: new Set() }; G.arc = null; MAP.selP = null;
+  await say(kind === 'pays' ? 'Quiz des pays : je montre un pays sur le globe, vous me dites lequel. Dites « passe » si vous séchez, « arrête le quiz » pour finir.' : 'Quiz des capitales : je vous donne un pays, vous me dites sa capitale.', false);
+  geoQuizNext();
+}
+function geoQuizNext() {
+  if (!GEOQ) return;
+  if (GEOQ.n >= 10) return geoQuizEnd();
+  const pool = MAP.data.pays.filter((c) => c.pop > 3e6 && !GEOQ.used.has(c) && (GEOQ.kind === 'pays' || capitalOf(c)));
+  const c = pool[(Math.random() * pool.length) | 0]; GEOQ.used.add(c); GEOQ.cur = c; GEOQ.n++;
+  MAP.sel = c; MAP.pin = null; gFocusCountry(c);
+  $('#mapInfo').innerHTML = `<b style="font-size:17px;color:#fff">Question ${GEOQ.n} / 10</b><br>Score : ${GEOQ.score}`; $('#mapInfo').classList.add('on');
+  setTimeout(() => say(GEOQ.kind === 'pays' ? 'Quel est ce pays ?' : `Quelle est la capitale ${dePays(c.n, true)} ?`, false), 900);
+}
+function geoQuizEnd() {
+  const g = GEOQ; GEOQ = null; if (!g) return;
+  const s = g.score, n = Math.max(1, g.n - (g.cur ? 0 : 1));
+  $('#mapInfo').innerHTML = `<b style="font-size:17px;color:#fff">Quiz terminé</b><br>Score : ${s} / ${n}`;
+  say(`Quiz terminé. Score : ${s} sur ${n}. ${s >= n * 0.8 ? 'Impressionnant, ' + S.user + '.' : s >= n / 2 ? 'Honorable.' : 'Il faudra réviser un peu, ' + S.user + '.'}`, false);
+}
+async function geoQuizAnswer(n) {
+  const g = GEOQ, c = g.cur;
+  if (/\b(arrete|stop|fin|termine|quitte)\b.*\b(quiz|jeu)\b|^(stop|arrete)$/.test(n)) { geoQuizEnd(); return true; }
+  const k = n.replace(/^(c'est |je pense que c'est |je dirais |euh |le |la |les |l'|l )+/, '').replace(/^(le |la |les |l')/, '').trim();
+  const right = g.kind === 'pays' ? c.n : (capitalOf(c) || {}).n || '';
+  if (/\b(passe|je (ne )?sais pas|aucune idee|donne la reponse|joker|suivant)\b/.test(n)) { await say(`C'était ${right}.`, false); geoQuizNext(); return true; }
+  const keys = g.kind === 'pays' ? [c.key, c.keyEn] : [noAcc(right.toLowerCase())];
+  const ok = keys.some((x) => x && k.length >= 3 && (x === k || x.includes(k) && k.length >= Math.min(5, x.length) || k.includes(x)));
+  if (ok) { g.score++; await say(pickOne(['Exact !', 'Bravo !', 'Parfait.', 'Correct, bien joué.']) + ` ${right}.`, false); }
+  else await say(`Non, c'était ${right}.`, false);
+  geoQuizNext(); return true;
+}
+
+/* ---------- Mode voiture (CarPlay / Bluetooth) ---------- */
+const CAR = { on: false, auto: false, watch: 0, speed: null, name: '', timer: 0, askDest: false, route: null, prevHands: false };
+const CAR_BT_RE = /car|auto|voiture|kit|sync|uconnect|mylink|peugeot|renault|citro|toyota|ford|bmw|audi|mercedes|benz|\bvw\b|volkswagen|kia|hyundai|dacia|nissan|tesla|skoda|seat|opel|fiat|mazda|honda|volvo|suzuki|mitsubishi|jeep|lexus|cupra|alpine|\bds\b/i;
+window.__jarvisRoute = (r) => { CAR.route = r || {}; carRouteCheck(); };
+function carRouteCheck() {
+  const r = CAR.route; if (!r) return;
+  if (document.getElementById('start')) { clearTimeout(CAR.rt); CAR.rt = setTimeout(carRouteCheck, 1000); return; }
+  const mode = S.carAuto || 'car';
+  const isCar = mode !== 'off' && (!!r.car || (!!r.bt && (mode === 'bt' || CAR_BT_RE.test(r.name || ''))));
+  if (isCar && !CAR.on) carOn(true, r.car ? 'CarPlay' : r.name);
+  else if (!isCar && CAR.on && CAR.auto) carOff(true);
+}
+function carTick() {
+  if (!CAR.on) return;
+  const d = new Date(); $('#carClock').textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  $('#carSpeed').textContent = CAR.speed == null ? '— km/h' : `${Math.round(CAR.speed)} km/h`;
+  const it = $('#interim').textContent.trim();
+  $('#carState').textContent = it ? '🎙 ' + it : (speaking ? 'Jarvis parle…' : LOCKED ? 'Dites « lance le protocole de lancement »' : ((typeof jPlaying === 'function' && jPlaying()) ? 'Musique en cours · dites « Jarvis » pour me parler' : 'Je vous écoute, parlez directement'));
+  $('#carSay').textContent = lastSaid || '';
+}
+async function carGreet() {
+  let extra = '';
+  try { const b = navigator.getBattery ? await navigator.getBattery() : null; if (b && b.level < 0.3 && !b.charging) extra += ` Attention, batterie à ${Math.round(b.level * 100)} pour cent : pensez à brancher le téléphone.`; } catch { }
+  try { const w = await Promise.race([getWeather(), new Promise((r) => setTimeout(() => r(''), 5000))]); if (w && /^Il fait/.test(w)) extra += ' ' + w.split('.')[0].replace(/^Il fait/, 'Dehors, il fait') + '.'; } catch { }
+  await say(`Mode voiture activé${CAR.name ? ', connecté à ' + CAR.name : ''}. Je prends les commandes : parlez-moi directement, sans dire mon nom.${extra} Où allons-nous, ${S.user} ?`);
+  CAR.askDest = true; setTimeout(() => { CAR.askDest = false; }, 60000);
+}
+function carOn(auto, name) {
+  CAR.on = true; CAR.auto = !!auto; CAR.name = name || '';
+  document.body.classList.add('car'); $('#carPanel').classList.add('on');
+  CAR.prevHands = wantContinuous; if (SR && !wantContinuous) startContinuous();
+  awake = true; lastActivity = Date.now();
+  if (navigator.geolocation && !CAR.watch) CAR.watch = navigator.geolocation.watchPosition((p) => { CAR.speed = p.coords.speed != null && p.coords.speed >= 0 ? p.coords.speed * 3.6 : CAR.speed; MAP.me = { lo: p.coords.longitude, la: p.coords.latitude }; }, () => { }, { enableHighAccuracy: true, maximumAge: 2000 });
+  clearInterval(CAR.timer); CAR.timer = setInterval(carTick, 500); carTick();
+  ['MODE VOITURE ▸ ACTIF', `SOURCE ▸ ${(CAR.name || 'MANUEL').toUpperCase()}`, 'COMMANDES VOCALES ▸ SANS MOT DE RÉVEIL'].forEach((t, i) => setTimeout(() => feedLine(t, i ? 'ok' : 'hi'), i * 250));
+  if (LOCKED) say('Système activé en mode voiture. Veuillez lancer le protocole de lancement.'); else carGreet();
+}
+function carOff(auto) {
+  if (!CAR.on) return;
+  CAR.on = false; CAR.askDest = false; clearInterval(CAR.timer);
+  if (CAR.watch) { navigator.geolocation.clearWatch(CAR.watch); CAR.watch = 0; }
+  document.body.classList.remove('car'); $('#carPanel').classList.remove('on');
+  if (!CAR.prevHands && !S.handsFree) stopContinuous();
+  feedLine('MODE VOITURE ▸ DÉSACTIVÉ', 'ok');
+  say(auto ? 'Vous êtes déconnecté de la voiture. Je repasse en mode normal.' : 'Mode voiture désactivé.');
+}
+function navigateTo(dest, waze) {
+  dest = dest.replace(/[?.!]+$/, '').trim(); if (!dest) return say('Où voulez-vous aller ?');
+  const ios = IN_APP || /iPhone|iPad/.test(navigator.userAgent);
+  const url = waze ? `${ios ? 'waze://' : 'https://waze.com/ul'}?q=${encodeURIComponent(dest)}&navigate=yes`
+    : ios ? `maps://?daddr=${encodeURIComponent(dest)}&dirflg=d` : `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}`;
+  say(`Je lance l'itinéraire vers ${dest}${waze ? ' avec Waze' : ''}. Bonne route, ${S.user}.`);
+  link(url, `Itinéraire vers ${dest}`);
+}
+async function carCommands(raw, n) {
+  if (/\b(quitte|desactive|arrete|coupe|sors du|fin du) (le )?mode (voiture|conduite)\b|^je suis arrive/.test(n)) { carOff(false); return true; }
+  if (/\b(mode (voiture|conduite)|je suis en voiture|on est en voiture|je conduis|je prends la route)\b/.test(n)) { if (CAR.on) say('Le mode voiture est déjà actif.'); else carOn(false, ''); return true; }
+  if (/\ba quelle vitesse (je roule|on roule|on va|je vais|tu vas)\b|\bma vitesse\b/.test(n)) { say(CAR.speed == null ? 'Je n\'ai pas encore votre vitesse. Activez le mode voiture et la localisation.' : `Vous roulez à ${Math.round(CAR.speed)} kilomètres heure.`); return true; }
+  const waze = /\bwaze\b/.test(n);
+  let m = n.match(/\b(?:emmene moi|amene moi|conduis moi|guide moi|itineraire|navigation|gps|direction|je veux aller|je dois aller|on va|allons|va)\s+(?:vers |jusqu'a |jusqu'au |a |au |aux |en |chez |pour |a la |a l')?(.+?)(?: avec waze| sur waze| par waze)?$/);
+  if (m && (CAR.on || /\b(emmene|amene|conduis|guide|itineraire|navigation|gps)\b/.test(n))) {
+    const rawDest = raw.replace(/^.*?(?:^|\s)(?:vers|jusqu'à|jusqu'au|à|au|aux|en|chez|pour)\s+/i, '').replace(/\s+(avec|sur|par) waze.*$/i, '');
+    navigateTo(rawDest && rawDest.length < raw.length ? rawDest : m[1], waze); CAR.askDest = false; return true;
+  }
+  if (CAR.on && CAR.askDest && !/\b(nulle part|non|rien|pas maintenant|aucun)\b/.test(n) && n.split(' ').length <= 6 && !/\b(musique|meteo|heure|joue|mets|appelle)\b/.test(n)) {
+    CAR.askDest = false; navigateTo(raw, waze); return true;
+  }
+  if (CAR.on && CAR.askDest) CAR.askDest = false;
+  return false;
 }
 
 /* ---------- Distances et heure dans le monde ---------- */
@@ -3448,6 +3778,11 @@ async function holoScan(raw) {
   finally { fx.classList.remove('on'); feedLine('SCAN ▸ TERMINÉ', 'ok'); }
 }
 async function jarvisCommands(raw, n) {
+  if (GEOQ && $('#mapPanel').classList.contains('on')) return geoQuizAnswer(n);
+  if (await carCommands(raw, n)) return true;
+  if (/\b(quiz|jeu|devine|devinette)s? (de |des |sur (la |les )?|en )?(geographie|geo|pays|capitales?)\b|\bdevine (le|les) pays\b|\bquiz (du |sur le )?globe\b/.test(n)) { await geoQuizStart(/capitale/.test(n) ? 'cap' : 'pays'); return true; }
+  if (await liveCommands(n)) return true;
+  { const w = n.match(/\b(?:meteo|quel temps (?:fait il|il fait|fait-il|fera t il|va t il faire)|temperature|il fait combien)\s+(?:a|au|aux|en|de|pour|sur)\s+(.+?)\s*\??$/); if (w && !/^(demain|aujourd'hui|maintenant)$/.test(w[1])) { const tm = /\bdemain\b/.test(w[1]); await cityWeather(w[1].replace(/\s*\bdemain\b\s*/, ' ').trim(), tm); return true; } }
   if (/\b(diagnostic|etat des systemes|statut des systemes|rapport (de statut|systeme|d'etat|complet)|bilan (systeme|des systemes)|check up|checkup)\b/.test(n)) { await diagnostic(); return true; }
   if (/\b(fin de la fete|arrete la fete|stop la fete|fin du protocole fete|desactive le protocole fete)\b/.test(n)) { partyOff(); return true; }
   if (/\b(protocole (fete|soiree|party|house party)|house party|mode fete|c'est la fete)\b/.test(n)) { await partyOn(); return true; }
@@ -3869,6 +4204,10 @@ function camShareBar() {
   $('#camShareBar').classList.toggle('hidden', !list.length);
   if (list.length) $('#camShareTxt').textContent = `Tes caméras sont regardées depuis : ${[...new Set(list.map((x) => x.dev))].join(', ')}`;
 }
+$('#carTalk').onclick = () => { stopSpeaking(); awake = true; lastActivity = Date.now(); if (!S.handsFree && !CAR.on) pushToTalk(); else if (useWhisper()) pttStart(false); else if (!recRunning) restartRec(); };
+$('#carMusic').onclick = () => { if (typeof jPlaying === 'function' && jPlaying()) command('pause'); else command('mets de la musique'); };
+$('#carNav').onclick = () => { CAR.askDest = true; setTimeout(() => { CAR.askDest = false; }, 60000); say('Où voulez-vous aller ?'); };
+$('#carExit').onclick = () => carOff(false);
 $('#camShareStop').onclick = () => { camShareStopAll(); say('Partage des caméras coupé.'); };
 
 /* ---------- Protocole sentinelle : alerte quand ça bouge sur une caméra ---------- */
