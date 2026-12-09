@@ -91,6 +91,30 @@
   #camBox::after { content: 'CAMÉRA'; position: absolute; left: 4px; top: 3px; font-size: 8px; letter-spacing: .2em; color: var(--pri); }
   #tap { position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%); width: 60vw; height: 60vw; max-width: 300px; max-height: 300px; border-radius: 50%; }
   #hint { position: fixed; left: 0; right: 0; text-align: center; font-size: 11px; letter-spacing: .3em; color: var(--pri); text-shadow: 0 0 8px rgba(var(--pri-rgb),.7); pointer-events: none; }
+  /* modes spéciaux : carte, brocante (pages de l'ancien Jarvis en surimpression), voiture */
+  .mx { display: flex; gap: 5px; margin-left: 2px; }
+  .mx button { background: rgba(var(--pri-rgb),.1); border: 1px solid rgba(var(--pri-rgb),.55); color: var(--white); font: inherit; font-size: 9.5px; letter-spacing: .12em; padding: 4px 7px; }
+  .mx button.on { border-color: var(--green); color: var(--green); }
+  #ovl { position: fixed; inset: 0; z-index: 20; display: none; background: #000; }
+  #ovl.on { display: block; }
+  #ovl iframe { width: 100%; height: 100%; border: 0; display: block; }
+  #ovlSay { position: fixed; z-index: 21; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0) + 10px); display: none; pointer-events: none;
+    font-size: 11px; letter-spacing: .14em; color: var(--pri); text-align: center; text-shadow: 0 0 8px #000, 0 0 8px #000; }
+  #ovlSay.on { display: block; }
+  #car { position: fixed; inset: 0; z-index: 15; display: none; flex-direction: column; align-items: center; justify-content: space-between;
+    padding: calc(env(safe-area-inset-top, 0) + 18px) 16px calc(env(safe-area-inset-bottom, 0) + 18px); background: radial-gradient(circle at 50% 40%, #022235, #00060a 70%); }
+  #car.on { display: flex; }
+  #car .top { width: 100%; display: flex; justify-content: space-between; align-items: center; font-size: 11px; letter-spacing: .26em; color: var(--pri); }
+  #car .top button { background: none; border: 1px solid var(--border); color: var(--white); font: inherit; letter-spacing: .14em; padding: 8px 12px; }
+  #carClock { font-size: 64px; font-weight: 200; color: var(--white); letter-spacing: .04em; }
+  #carSpeed { font-size: 120px; line-height: 1; color: var(--pri); text-shadow: 0 0 24px rgba(var(--pri-rgb),.5); text-align: center; }
+  #carSpeed small { display: block; font-size: 14px; letter-spacing: .3em; color: var(--dim); }
+  #carState { font-size: 13px; letter-spacing: .26em; color: var(--green); min-height: 18px; text-align: center; }
+  #carLast { font-size: 17px; color: var(--text); text-align: center; min-height: 48px; max-width: 520px; line-height: 1.35; }
+  #car .grid { width: 100%; max-width: 520px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  #car .grid button { height: 84px; font: inherit; font-size: 15px; letter-spacing: .14em; color: var(--white); background: rgba(var(--pri-rgb),.1); border: 1px solid rgba(var(--pri-rgb),.6);
+    clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px); }
+  #car .grid button span { display: block; font-size: 26px; margin-bottom: 4px; }
 </style>
 </head>
 <body>
@@ -106,7 +130,7 @@
 <div id="tap"></div>
 <div id="hint"></div>
 <div id="camBox"><video id="camV" playsinline muted autoplay></video></div>
-<div class="mod" id="log"><div class="h"><b>03</b>JOURNAL<i></i></div><div id="logIn"></div>
+<div class="mod" id="log"><div class="h"><b>03</b>JOURNAL<i></i><span class="mx"><button id="mMap">🗺 CARTE</button><button id="mCar">🚗 VOITURE</button><button id="mLook">🔎 BROCANTE</button></span></div><div id="logIn"></div>
   <div id="typeRow"><input id="typeIn" placeholder="Écrire à Jarvis…" enterkeyhint="send" autocomplete="off"><button id="typeGo">ENVOI</button></div></div>
 <div id="dock">
   <button class="db" id="bSetup">⚙<small>SETUP</small></button>
@@ -116,6 +140,18 @@
   <button class="db" id="bOld">↺<small>ANCIEN</small></button>
 </div>
 <div id="pop"></div>
+<div id="ovl"></div><div id="ovlSay" class="mono"></div>
+<div id="car">
+  <div class="top"><span>MARK LVIII · MODE VOITURE</span><button id="carX">✕ QUITTER</button></div>
+  <div id="carClock" class="mono">--:--</div>
+  <div id="carSpeed" class="mono">--<small>KM/H</small></div>
+  <div id="carState">—</div>
+  <div id="carLast"></div>
+  <div class="grid">
+    <button id="cNav"><span>🧭</span>NAVIGUER</button><button id="cMic"><span>🎙</span>MICRO</button>
+    <button id="cMus"><span>🎵</span>MUSIQUE</button><button id="cCall"><span>📞</span>APPELER</button>
+  </div>
+</div>
 
 <script>
 'use strict';
@@ -443,6 +479,16 @@ const TOOLS = [
     parameters: { type: 'OBJECT', properties: { command: { type: 'STRING', description: 'the order, in the user\'s words' } }, required: ['command'] } },
   { name: 'camera_control', description: 'Turn the iPhone camera on or off so you can see (open / close).',
     parameters: { type: 'OBJECT', properties: { action: { type: 'STRING', description: 'open or close' } }, required: ['action'] } },
+  { name: 'open_map', description: 'Open the interactive world map (countries, regions, provinces, cities, ISS, earthquakes, geography quiz) on a place, or with no place on the whole world. Use it whenever the user wants to SEE a place on the map.',
+    parameters: { type: 'OBJECT', properties: { place: { type: 'STRING', description: 'country, city or region, in French as the user said it' } } } },
+  { name: 'map_command', description: 'Send an order to the open map, word for word in French as the user said it: show/zoom on a place, "montre l\'ISS", "séismes", "vue 3D", "lance un quiz des capitales", and EVERY answer the user gives during the map quiz. Opens the map if needed.',
+    parameters: { type: 'OBJECT', properties: { text: { type: 'STRING', description: 'the user\'s words, in French, unchanged' } }, required: ['text'] } },
+  { name: 'close_map', description: 'Close the map, or the brocante scanner, whichever is open.', parameters: { type: 'OBJECT', properties: {} } },
+  { name: 'brocante', description: 'Flea-market mode: the camera scanner that identifies an object, its original price and resale value, and says if it is a good deal. action "open" opens it, "scan" scans what the camera sees, "price" gives the seller\'s asking price in euros.',
+    parameters: { type: 'OBJECT', properties: { action: { type: 'STRING', description: 'open, scan or price' }, price: { type: 'NUMBER', description: 'asking price in euros, for action price' } }, required: ['action'] } },
+  { name: 'car_mode', description: 'Turn driving mode on or off (big buttons, speed, short answers).', parameters: { type: 'OBJECT', properties: { on: { type: 'BOOLEAN' } }, required: ['on'] } },
+  { name: 'navigate_to', description: 'Start turn-by-turn GPS navigation to a destination in Apple Plans or Waze.',
+    parameters: { type: 'OBJECT', properties: { destination: { type: 'STRING' }, app: { type: 'STRING', description: 'plans (default) or waze' } }, required: ['destination'] } },
   { name: 'shutdown_jarvis', description: 'End the voice session. ONLY when the user explicitly asks to quit, close or exit.', parameters: { type: 'OBJECT', properties: {} } },
 ];
 const timers = [];
@@ -481,6 +527,17 @@ async function runTool(name, a) {
     }
     case 'pc_control': return await pcSend(String(a.command || ''));
     case 'camera_control': { if (/close|off|ferme|coupe/i.test(a.action)) { camStop(); return 'camera closed'; } return (await camStart()) ? 'camera open: frames are now coming in' : 'camera unavailable'; }
+    case 'open_map': return await ovlRun('map', String(a.place || ''), null);
+    case 'map_command': return await ovlRun('map', '', String(a.text || ''));
+    case 'close_map': { if (!OVL.kind) return 'nothing is open'; ovlPost({ mk58cmd: 'close' }); setTimeout(ovlClose, 300); return 'closed'; }
+    case 'brocante': {
+      const act = String(a.action || 'open').toLowerCase();
+      if (/price|prix/.test(act) && a.price != null) return await ovlRun('look', '', `il est à ${a.price} euros`);
+      if (/scan/.test(act)) return await ovlRun('look', '', 'scanne');
+      return await ovlRun('look', '', null);
+    }
+    case 'car_mode': if (a.on === false || a.on === 'false') { carOff(); return 'driving mode off'; } carOn(false, ''); return 'driving mode on: keep answers to one short sentence';
+    case 'navigate_to': return navTo(String(a.destination || ''), String(a.app || ''));
     case 'shutdown_jarvis': setTimeout(() => stopSession('Session terminée.'), 2500); return 'ending the session after this sentence';
   }
   return 'unknown tool';
@@ -558,6 +615,7 @@ Know your edges as precisely as your reach. Stating a limit plainly costs you no
 - You cannot control other iPhone apps beyond opening them, read notifications, send SMS for the user or change iPhone settings.
 - You see nothing unless the camera is on. You cannot see the screen.
 - Reminders only ring while this app stays open.
+- The map and the brocante scanner speak through you: their results come back to you as tool results or [APP_INFO].${CARM.on ? '\n\n[DRIVING]\nThe user is DRIVING right now. One short sentence per answer, no lists, nothing to read on the screen. Never encourage looking at the phone. For a destination, call navigate_to.' : ''}
 - Everything on the computer goes through pc_control, and only works when the PC is linked.
 
 [JUDGEMENT]
@@ -592,6 +650,8 @@ Only call shutdown_jarvis when the user explicitly ends the session.
 These arrive from the application, not the user. Never read the tag aloud.
 [SYSTEM_ALERT] — a reminder or warning. Speak it naturally and briefly in the user's language.
 [STARTUP_BRIEFING] — greet the user in one or two short sentences (time of day, one useful fact if you have it). Call no tools.
+[APP_INFO] — a result shown by the map or the brocante scanner (a place, a quiz question, a price verdict). Tell the user what it says naturally, in one or two short sentences of their language, without inventing anything. If it is a quiz question, ask it and wait for the answer; send that answer with map_command.
+[MODE] — the app changed mode (driving on/off, a button). Follow it; answer only if it asks you to.
 [PROACTIVE_CHECK] — the user has been quiet for a while. Say something genuinely useful or caring in 1-2 short sentences. Call no tools.
 
 [SPEED]
@@ -716,6 +776,101 @@ async function camStart() {
   } catch { err('Caméra indisponible.'); return false; }
 }
 function camStop() { clearInterval(camT); if (camStream) camStream.getTracks().forEach((t) => t.stop()); camStream = null; $('#camBox').classList.remove('on'); $('#bCam').classList.remove('on'); }
+
+/* ---------- Carte et brocante : les pages de l'ancien Jarvis, ouvertes par-dessus (iframe) ---------- */
+const OVL = { kind: '', ready: false, wait: null, queue: [], sayT: 0 };
+function ovlPost(o) { const f = $('#ovl iframe'); if (f && OVL.ready) f.contentWindow.postMessage(o, '*'); else OVL.queue.push(o); }
+function ovlOpen(kind, q) {
+  if (OVL.kind === kind) { if (q) ovlPost({ mk58cmd: 'map', q }); return; }
+  ovlClose();
+  OVL.kind = kind; OVL.ready = false;
+  const f = document.createElement('iframe'); f.allow = 'camera; microphone; geolocation; fullscreen';
+  f.src = `../?classic&embed=${kind}${q ? '&q=' + encodeURIComponent(q) : ''}`;
+  $('#ovl').appendChild(f); $('#ovl').classList.add('on'); $('#pop').classList.remove('on');
+  $('#mMap').classList.toggle('on', kind === 'map'); $('#mLook').classList.toggle('on', kind === 'look');
+}
+function ovlClose() {
+  $('#ovl').innerHTML = ''; $('#ovl').classList.remove('on'); $('#ovlSay').classList.remove('on');
+  OVL.kind = ''; OVL.ready = false; OVL.queue = []; $('#mMap').classList.remove('on'); $('#mLook').classList.remove('on');
+  if (OVL.wait) { const w = OVL.wait; OVL.wait = null; w.done('closed'); }
+}
+// Ouvre la page voulue, envoie l'ordre, et rend à Gemini ce que la page a affiché/dit (ou [APP_INFO] plus tard)
+function ovlRun(kind, q, text) {
+  if (OVL.wait) { const w = OVL.wait; OVL.wait = null; w.done('superseded'); }
+  ovlOpen(kind, q);
+  if (text) ovlPost({ mk58cmd: 'text', text });
+  const label = kind === 'map' ? 'map' : 'brocante scanner';
+  return new Promise((resolve) => {
+    const says = [], t0 = Date.now(); let quiet = 0;
+    const w = OVL.wait = { says, done: (why) => { clearInterval(iv); if (OVL.wait === w) OVL.wait = null; resolve(says.length ? `${label} shows: ${says.join(' ')}` : why === 'closed' ? `${label} closed` : `${label} open on screen${q ? ' (' + q + ')' : ''}; results will come as [APP_INFO]`); } };
+    const iv = setInterval(() => {
+      if (says.length && Date.now() - w.last > 800) return w.done();
+      if (!says.length && OVL.ready && Date.now() - OVL.readyAt > (q || text ? 6000 : 1500)) return w.done();
+      if (Date.now() - t0 > 12000) w.done();
+    }, 150);
+  });
+}
+function ovlSay(t) {
+  const b = $('#ovlSay'); b.textContent = t; b.classList.add('on'); clearTimeout(OVL.sayT); OVL.sayT = setTimeout(() => b.classList.remove('on'), 6000);
+}
+window.addEventListener('message', (e) => {
+  const f = $('#ovl iframe'), d = e.data || {}; if (!f || e.source !== f.contentWindow || !d.mk58) return;
+  if (d.ready) { OVL.ready = true; OVL.readyAt = Date.now(); const q = OVL.queue; OVL.queue = []; q.forEach((o) => f.contentWindow.postMessage(o, '*')); }
+  if (d.close) ovlClose();
+  if (d.say) {
+    const t = String(d.say).slice(0, 600); ovlSay(t);
+    if (OVL.wait) { OVL.wait.says.push(t); OVL.wait.last = Date.now(); }
+    else if (ready) sendText(`[APP_INFO] ${t}`);
+    else if ('speechSynthesis' in window) { const u = new SpeechSynthesisUtterance(t); u.lang = 'fr-FR'; speechSynthesis.speak(u); }
+  }
+});
+$('#mMap').onclick = () => OVL.kind === 'map' ? ovlClose() : ovlOpen('map', '');
+$('#mLook').onclick = () => OVL.kind === 'look' ? ovlClose() : ovlOpen('look', '');
+
+/* ---------- Mode voiture (CarPlay / Bluetooth de la voiture) ---------- */
+const CARM = { on: false, auto: false, watch: 0, timer: 0, speed: null, route: null };
+const CAR_BT_RE = /car|auto|voiture|kit|sync|uconnect|mylink|peugeot|renault|citro|toyota|ford|bmw|audi|mercedes|benz|\bvw\b|volkswagen|kia|hyundai|dacia|nissan|tesla|skoda|seat|opel|fiat|mazda|honda|volvo|suzuki|mitsubishi|jeep|lexus|cupra|alpine|\bds\b/i;
+function carOn(auto, name) {
+  if (CARM.on) return; CARM.on = true; CARM.auto = !!auto;
+  $('#car').classList.add('on'); $('#mCar').classList.add('on');
+  if (navigator.geolocation && !CARM.watch) CARM.watch = navigator.geolocation.watchPosition((p) => { CARM.speed = p.coords.speed != null && p.coords.speed >= 0 ? p.coords.speed * 3.6 : CARM.speed; }, () => {}, { enableHighAccuracy: true, maximumAge: 1000 });
+  clearInterval(CARM.timer); CARM.timer = setInterval(carTick, 500); carTick();
+  sys(`Mode voiture activé${name ? ' (' + name + ')' : ''}.`);
+  if (ready) sendText('[MODE] Driving mode is now ON: the user is driving. From now on one short sentence per answer, nothing to read on screen.');
+  else if (!wantOn) startSession();
+}
+function carOff() {
+  if (!CARM.on) return; CARM.on = false; CARM.auto = false;
+  $('#car').classList.remove('on'); $('#mCar').classList.remove('on'); clearInterval(CARM.timer);
+  if (CARM.watch) navigator.geolocation.clearWatch(CARM.watch); CARM.watch = 0;
+  sys('Mode voiture désactivé.');
+  if (ready) sendText('[MODE] Driving mode is now OFF.');
+}
+function carTick() {
+  const d = new Date(); $('#carClock').textContent = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  $('#carSpeed').firstChild.textContent = CARM.speed == null ? '--' : Math.round(CARM.speed);
+  $('#carState').textContent = !wantOn ? 'TOUCHE MICRO POUR PARLER' : !ready ? 'CONNEXION…' : muted ? 'MICRO COUPÉ' : speaking ? `${asstName().toUpperCase()} PARLE` : thinking ? 'JE CHERCHE…' : 'JE VOUS ÉCOUTE';
+  const a = [...document.querySelectorAll('#logIn .a')].pop(); $('#carLast').textContent = a ? a.textContent.slice(-220) : '';
+}
+function navTo(dest, app) {
+  if (!dest) return 'error: no destination';
+  const waze = /waze/i.test(app);
+  const u = waze ? `waze://?q=${encodeURIComponent(dest)}&navigate=yes` : `maps://?daddr=${encodeURIComponent(dest)}&dirflg=d`;
+  setTimeout(() => { location.href = u; }, 1200);
+  return `navigation to ${dest} starting in ${waze ? 'Waze' : 'Apple Plans'}`;
+}
+window.__jarvisRoute = (r) => {   // envoyé par l'appli iPhone : sortie audio CarPlay / Bluetooth
+  CARM.route = r || {}; const mode = S.carAuto || 'car';
+  const isCar = mode !== 'off' && (!!r.car || (!!r.bt && (mode === 'bt' || CAR_BT_RE.test(r.name || ''))));
+  if (isCar && !CARM.on) carOn(true, r.car ? 'CarPlay' : r.name);
+  else if (!isCar && CARM.on && CARM.auto) carOff();
+};
+$('#mCar').onclick = () => CARM.on ? carOff() : carOn(false, '');
+$('#carX').onclick = () => carOff();
+$('#cMic').onclick = () => { if (!wantOn) return startSession(); muted = !muted; refreshState(); carTick(); };
+$('#cNav').onclick = () => { const d = prompt('Destination ?'); if (d) navTo(d, ''); };
+$('#cMus').onclick = () => { location.href = 'music://'; };
+$('#cCall').onclick = () => { if (ready) sendText('[MODE] The user tapped CALL: ask in one short sentence who to call.'); else location.href = 'tel:'; };
 
 /* ---------- Fenêtre SETUP ---------- */
 const COLORS = ['#00d4ff', '#ff6b00', '#ffcc00', '#00ff88', '#b388ff', '#ff3355', '#ffffff'];

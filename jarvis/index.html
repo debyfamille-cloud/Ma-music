@@ -311,9 +311,14 @@ try { if (localStorage.getItem('jarvis-ui') !== 'classic' && !navigator.webdrive
     #camPreview { width: 110px; top: 96px; right: 12px; }
     #timers { top: 96px; left: 12px; }
   }
+  #mk58Pill { position: fixed; z-index: 40; top: calc(env(safe-area-inset-top) + 12px); left: calc(50% + 2px);
+    background: rgba(0,20,30,.7); border: 1px solid rgba(var(--rgb),.75); color: #fff; border-radius: 999px; padding: 5px 10px;
+    font: 600 10px/1 ui-monospace, Menlo, monospace; letter-spacing: .1em; box-shadow: 0 0 12px rgba(var(--rgb),.35); }
+  body.embed #mk58Pill, body.embed #start, body.embed #intro { display: none !important; }
 </style>
 </head>
 <body>
+<button id="mk58Pill" title="Revenir à la nouvelle interface">◢ MK LVIII</button>
 <canvas id="hud"></canvas>
 <div id="intro"><canvas id="introCv"></canvas><div class="ititle" id="introTitle">INITIALISATION</div></div>
 <div id="armor"><div id="armImg"><img class="ae0" alt=""><img class="ac" alt=""><img class="ae" alt=""></div><svg viewBox="0 0 200 360" aria-hidden="true">
@@ -529,6 +534,9 @@ try { if (localStorage.getItem('jarvis-ui') !== 'classic' && !navigator.webdrive
 
 <script>
 'use strict';
+const EMBED = (new URLSearchParams(location.search).get('embed') || '').replace(/[^a-z]/g, '');
+const EMBED_Q = (new URLSearchParams(location.search).get('q') || '').slice(0, 200);
+const toParent = (o) => { try { parent.postMessage(Object.assign({ mk58: 1 }, o), '*'); } catch {} };
 /* =====================================================================
    JARVIS — assistant vocal personnel (fichier unique, tout reste local)
    ===================================================================== */
@@ -550,7 +558,7 @@ const sttKey = () => !!(S.groqKey || S.geminiKey);
 if (!localStorage.getItem('jarvis-mic-v34')) { localStorage.setItem('jarvis-mic-v34', '1'); if ((S.stt || 'browser') === 'browser') { S.stt = 'mix'; try { saveSettings(); } catch { } } }
 const useWhisper = () => sttKey() && (S.stt === 'gemini' || S.stt === 'mix') && Date.now() > sttCooldown;
 const MODEL = 'claude-opus-5-5';
-const APP_VERSION = '39';
+const APP_VERSION = '40';
 const MUSIC_URL = 'https://debyfamille-cloud.github.io/Ma-music/';
 
 const $ = s => document.querySelector(s);
@@ -1038,6 +1046,7 @@ function stopSpeaking() {
 function resumeRecSoon() { setTimeout(() => { if (wantContinuous && !recRunning && !ptt && !speaking) restartRec(); }, 400); }
 function endSpeak() { resumeRecSoon(); speaking = false; speakEnd = Date.now(); setMode(awake ? (S.handsFree ? 'listen' : 'idle') : 'sleep'); if (inCall) callColors(); maybeFollowUp(); }
 async function say(text, logIt = true, fromAI = false, who = 'jarvis') {
+  if (EMBED) { lastSaid = text; toParent({ say: String(text || '') }); return; }
   if (logIt) addLog(who === 'callee' ? 'callee' : 'atlas', text);
   lastSaid = text;
   stopSpeaking();
@@ -2721,7 +2730,7 @@ async function openLook() {
   } catch { $('#lookHint').textContent = 'Caméra indisponible : touche 🖼 pour choisir une photo.'; }
 }
 function lookStopStream() { if (LOOK.stream) LOOK.stream.getTracks().forEach(t => t.stop()); LOOK.stream = null; const v = $('#lookVid'); if (v) v.srcObject = null; }
-function closeLook() { LOOK.on = false; lookStopStream(); $('#lookPanel').classList.remove('on'); }
+function closeLook() { LOOK.on = false; lookStopStream(); $('#lookPanel').classList.remove('on'); if (EMBED) toParent({ close: 1 }); }
 function lookFrame() {
   const v = $('#lookVid'); if (!v.videoWidth) return null;
   const k = Math.min(1, 1280 / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement('canvas');
@@ -3643,7 +3652,7 @@ async function openMap(q, speak) {
     if (speak) say(`${v.n}${MAP.sel ? ', ' + enPays(MAP.sel.n) : ''}.`, false); }
   return true;
 }
-function closeMap() { $('#mapPanel').classList.remove('on'); MAP.pin = null; G.arc = null; MAP.selP = null; if (GEOQ) GEOQ = null; }
+function closeMap() { $('#mapPanel').classList.remove('on'); MAP.pin = null; G.arc = null; MAP.selP = null; if (GEOQ) GEOQ = null; if (EMBED) toParent({ close: 1 }); }
 async function mapCommands(raw, n) {
   if ($('#mapPanel').classList.contains('on') && /\b(ferme|quitte|cache|enleve)\b.*\bcarte\b/.test(n)) { closeMap(); say('Carte fermée.'); return true; }
   let m = n.match(/\b(?:ou (?:est|se trouve|c'est)|montre(?: moi)?|trouve(?: moi)?|situe|localise)\s+(.+?)\s+(?:sur|dans) (?:la|une) carte\b/) || n.match(/\bou (?:est|se trouve|se situe)\s+(.+?)\s*\??$/);
@@ -4426,6 +4435,7 @@ $('#oSyncNew').onclick = () => {
 $('#oSyncOn').onclick = () => syncStart($('#oSyncCode').value);
 $('#oPcPing').onclick = () => pcPing();
 const goMk58 = () => { localStorage.setItem('jarvis-ui', 'mark58'); location.href = 'mark58/'; };
+$('#mk58Pill').onclick = goMk58;
 $('#oMk58').onclick = goMk58;
 $('#oSyncOff').onclick = () => { syncStop(); localStorage.removeItem('jarvis-sync-code'); $('#oSyncState').textContent = 'Cet appareil n\'est plus relié.'; };
 $('#oSyncPush').onclick = async () => {
@@ -5562,8 +5572,24 @@ $('#verTag').textContent = 'v' + APP_VERSION;
 $('#goBtn').insertAdjacentHTML('afterend', `<p style="font-size:11px;margin-top:10px">Version ${APP_VERSION}</p>`);
 if (!SR) S.handsFree = false;
 const SIRI = /[?&](ecoute|siri|go|q)\b/.test(location.search);
-runIntro(/[?&](ecoute|siri|go|q)\b/.test(location.search));
-if (window.__jarvisApp) setTimeout(() => { if (document.getElementById('start')) $('#goBtn').click(); }, S.intro === false ? 400 : 2600);
+if (EMBED) {
+  // Ouvert dans MARK LVIII (iframe) : seulement la carte ou la brocante, sans intro ni micro
+  document.body.classList.add('embed'); introDone = true;
+  LOCKED = false; awake = true;
+  window.addEventListener('message', (e) => {
+    const d = e.data || {}; if (e.source !== parent || !d.mk58cmd) return;
+    if (d.mk58cmd === 'text' && d.text) {
+      const t = String(d.text).slice(0, 300), n = noAcc(t.toLowerCase()).replace(/[?.!]/g, '').trim();
+      const m = EMBED === 'map' && !GEOQ && n.match(/^(?:montre|affiche|zoome? sur|va (?:a|en|au|aux|sur|vers)|et)(?: moi)?\s+(.+)$/);
+      if (m && !/\b(iss|station|seisme|tremblement|quiz|3d|2d|globe|carte|meteo|position)\b/.test(m[1])) openMap(m[1].replace(/^(le |la |les |l'|l )/, ''), true);
+      else command(t);
+    }
+    if (d.mk58cmd === 'map' && d.q) openMap(String(d.q).slice(0, 120), true);
+    if (d.mk58cmd === 'close') { if (EMBED === 'map') closeMap(); else closeLook(); }
+  });
+  setTimeout(() => { if (EMBED === 'map') openMap(EMBED_Q, true); else if (EMBED === 'look') openLook(); toParent({ ready: 1 }); }, 50);
+} else runIntro(/[?&](ecoute|siri|go|q)\b/.test(location.search));
+if (window.__jarvisApp && !EMBED) setTimeout(() => { if (document.getElementById('start')) $('#goBtn').click(); }, S.intro === false ? 400 : 2600);
 // « Dis Siri, Jarvis » → Siri écoute ta phrase → Jarvis s'ouvre avec ?q=ta phrase et la fait
 const SIRI_Q = (new URLSearchParams(location.search).get('q') || '').trim().slice(0, 500);
 if (SIRI) { $('#goBtn').textContent = SIRI_Q ? `« ${SIRI_Q} » — touche l'écran` : 'Touche l\'écran pour parler à ' + S.name; }
