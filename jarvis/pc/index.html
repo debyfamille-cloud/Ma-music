@@ -53,6 +53,27 @@ Ne montre jamais ta <b>clé Gemini</b> ni ton <b>code de synchro</b> à personne
 </table>
 Et dans l'autre sens, dis au Jarvis du PC « <b>envoie ça sur mon iPhone</b> » : le texte arrive sur ton téléphone.</div>
 
+<h2>3 · Commander la télé Samsung</h2>
+<div class="step"><b class="n">1</b>Télécharge le plugin télé :<br><a class="btn" href="samsung_tv.py" download>⬇ samsung_tv.py</a><br>Mets-le dans <code>Mark-LVIII-main\plugins\</code> (à côté de <code>jarvis_iphone.py</code>), puis relance Mark LVIII. Rien d'autre à installer.</div>
+<div class="step"><b class="n">2</b>Allume la télé. Elle doit être sur <b>le même Wi-Fi que le PC</b>.<br>Sur la télé, active <b>Réglages → Général → Réseau → Paramètres expert → « Allumer avec mobile »</b> (le nom peut changer un peu selon le modèle) : c'est ce qui permet de l'allumer à distance.</div>
+<div class="step"><b class="n">3</b>Sur le PC : <b>SETUP</b> → <b>⚙ PLUGIN SETTINGS</b> → <b>Télé Samsung</b> → <b>CHERCHER / TESTER</b>. La télé affiche « Autoriser Jarvis ? » : choisis <b>Autoriser</b> avec la télécommande.<br><small>Si elle n'est pas trouvée, écris son adresse IP (sur la télé : Réglages → Général → Réseau → État du réseau → Paramètres IP).</small></div>
+<div class="step"><b class="n">4</b>Ensuite, à l'iPhone (MARK LVIII) ou au PC :
+<table>
+<tr><th>Tu dis</th><th>La télé</th></tr>
+<tr><td>« Allume la télé » / « Éteins la télé »</td><td>s'allume / s'éteint</td></tr>
+<tr><td>« Mets Netflix sur la télé »</td><td>ouvre Netflix (aussi YouTube, Disney+, Prime Video, Spotify, Twitch…)</td></tr>
+<tr><td>« Monte le son de la télé de 5 »</td><td>volume +5</td></tr>
+<tr><td>« Mets la 6 » / « Coupe le son de la télé »</td><td>chaîne 6 / muet</td></tr>
+<tr><td>« Cherche Ninho sur YouTube sur la télé »</td><td>lance la recherche sur la télé</td></tr>
+</table><small>L'iPhone passe par le PC : il faut que le PC soit allumé avec Mark LVIII lancé.</small></div>
+
+<h2>4 · Jarvis sur l'écran de la télé ou du PC</h2>
+<div class="step"><b class="n">📺</b><b>Sur la télé Samsung</b> : ouvre l'appli <b>Internet</b> de la télé et va sur<br><code>debyfamille-cloud.github.io/Ma-music/jarvis/mark58/?tv</code><br>MARK LVIII s'affiche en grand, et tu te déplaces avec les <b>flèches</b> de la télécommande (OK pour valider, Retour pour fermer).<br>
+La télé n'a souvent pas de micro : elle se met alors en <b>mode écran</b>. Dans <b>SETUP</b>, entre ton code de synchro (le même que sur l'iPhone). Ensuite, tu parles à Jarvis sur ton iPhone et tout s'affiche sur la télé : ce que tu dis, ce qu'il répond, et la carte si tu en ouvres une.<br>
+<small>Astuce : ajoute la page aux favoris de la télé pour l'ouvrir en un clic.</small></div>
+<div class="step"><b class="n">💻</b><b>Sur le PC</b> : ouvre <code>debyfamille-cloud.github.io/Ma-music/jarvis/mark58/</code> dans Chrome ou Edge. La version PC se met toute seule : grand écran, journal à droite, et au clavier <kbd>Espace</kbd> = micro, <kbd>Entrée</kbd> = écrire, <kbd>Échap</kbd> = fermer.<br>
+<small>C'est la version web, avec la même clé Gemini. Pour contrôler le PC lui-même (ouvrir des programmes…), c'est le vrai Mark LVIII de la partie 1.</small></div>
+
 <h2>Sécurité</h2>
 <div class="step"><b class="n">🔒</b>Les ordres passent par le relais gratuit ntfy.sh, chiffrés avec ton code (AES-256). Sans le code, personne ne peut les lire ni en envoyer.<br>
 Un ordre vieux de plus de 90 secondes est ignoré, et le même ordre n'est jamais exécuté deux fois.<br>
@@ -64,6 +85,7 @@ Pour couper le pont : dans <b>Pont iPhone</b>, désactive « Accepter les ordres
 <b>« python » n'est pas reconnu</b> : réinstalle Python en cochant « Add python.exe to PATH ».<br>
 <b>« Le PC ne répond pas »</b> : vérifie que Mark LVIII est lancé, que le plugin est dans <code>plugins\</code> et que le code est exactement le même des deux côtés.<br>
 <b>Le PC dort</b> : un ordre de l'iPhone le réveille tout seul.<br>
+<b>La télé ne répond pas</b> : elle doit être allumée (ou en veille avec « Allumer avec mobile »), sur le même Wi-Fi que le PC. Refais CHERCHER / TESTER et accepte « Jarvis » sur la télé.<br>
 <b>Erreur pendant setup.py</b> : relance la commande. Si un module manque, installe-le avec <code>pip install nom_du_module</code>.</div>
 <p><small><a href="../">← Retour à Jarvis</a></small></p>
 </main></body></html>

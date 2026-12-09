@@ -61,6 +61,27 @@ def _unpack(key: bytes, s: str):
     return json.loads(data.decode("utf-8"))
 
 
+_TV = None
+
+
+def _tv_module():
+    """Charge samsung_tv.py posé à côté de ce fichier (dossier plugins/)."""
+    global _TV
+    if _TV is not None:
+        return _TV
+    import importlib.util, sys
+    mod = sys.modules.get("samsung_tv") or sys.modules.get("plugins.samsung_tv")
+    if mod is None:
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "samsung_tv.py")
+        if not os.path.exists(path):
+            return None
+        spec = importlib.util.spec_from_file_location("jarvis_samsung_tv", path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+    _TV = mod
+    return _TV
+
+
 class _Bridge:
     def __init__(self):
         self.code = ""
@@ -166,6 +187,17 @@ class _Bridge:
                 turn_complete=True),
             j._loop)
 
+    def run_tv(self, cid: str, action: str, value: str):
+        """Ordre « télé » venu de l'iPhone : on passe directement par le plugin Télé Samsung, sans Gemini."""
+        tv = _tv_module()
+        if tv is None:
+            return self.send({"t": "pcres", "id": cid, "ok": False, "text": "Le plugin Télé Samsung (samsung_tv.py) n'est pas dans le dossier plugins du PC."})
+        try:
+            res = tv.control(action, value)
+        except Exception as e:
+            res = f"Erreur télé : {type(e).__name__}"
+        self.send({"t": "pcres", "id": cid, "ok": True, "text": res})
+
     # ── réception ──────────────────────────────────────────────────────
     def on_message(self, s: str):
         if s.startswith("jp."):
@@ -184,7 +216,7 @@ class _Bridge:
         if not isinstance(o, dict) or o.get("from") == ME:
             return
         t, cid = o.get("t"), str(o.get("id") or "")
-        if t not in ("pc", "pcping"):
+        if t not in ("pc", "pcping", "tv"):
             return
         if abs(time.time() * 1000 - float(o.get("ts") or 0)) > MAX_AGE * 1000 or not cid or cid in self.seen:
             return
@@ -196,6 +228,9 @@ class _Bridge:
             return self.send({"t": "pcpong", "id": cid, "name": getattr(j, "_asst_name", "JARVIS") if j else "JARVIS", "ready": bool(j and getattr(j, "session", None))})
         if not _cfg().get("allow_commands", True):
             return self.send({"t": "pcres", "id": cid, "ok": False, "text": "Les ordres depuis l'iPhone sont désactivés dans les réglages du PC."})
+        if t == "tv":
+            threading.Thread(target=self.run_tv, args=(cid, str(o.get("action") or ""), str(o.get("value") or "")[:300]), daemon=True).start()
+            return
         text = str(o.get("text") or "").strip()[:800]
         if text:
             threading.Thread(target=self.run_command, args=(cid, text), daemon=True).start()

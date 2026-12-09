@@ -115,6 +115,24 @@
   #car .grid button { height: 84px; font: inherit; font-size: 15px; letter-spacing: .14em; color: var(--white); background: rgba(var(--pri-rgb),.1); border: 1px solid rgba(var(--pri-rgb),.6);
     clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px); }
   #car .grid button span { display: block; font-size: 26px; margin-bottom: 4px; }
+  /* PC et TV : écran large, le journal passe à droite */
+  body.wide #sys { left: 24px; top: calc(env(safe-area-inset-top, 0) + 96px); width: 170px; }
+  body.wide #net { left: 24px; right: auto; top: calc(env(safe-area-inset-top, 0) + 230px); width: 170px; }
+  body.wide #log { left: auto; right: 24px; top: calc(env(safe-area-inset-top, 0) + 96px); bottom: calc(env(safe-area-inset-bottom, 0) + 112px); height: auto; width: min(36vw, 520px); }
+  body.wide #pop { left: 50%; right: auto; width: min(620px, 90vw); transform: translateX(-50%); }
+  body.wide #tap { top: var(--cy, 45%); left: var(--cx, 40%); }
+  body.pc #typeRow { display: flex; }
+  #keysHint { display: none; position: fixed; left: 24px; bottom: calc(env(safe-area-inset-bottom, 0) + 26px); font-size: 10px; letter-spacing: .18em; color: var(--dim); }
+  body.pc #keysHint { display: block; }
+  /* TV : tout plus grand, focus bien visible pour la télécommande */
+  body.tv { font-size: 125%; }
+  body.tv #head .n { font-size: 30px; } body.tv #head .t { font-size: 14px; } body.tv #clock { font-size: 34px; } body.tv #state { font-size: 14px; }
+  body.tv .mod .h { font-size: 13px; } body.tv #net { font-size: 14px; } body.tv #logIn { font-size: 21px; }
+  body.tv .db { width: 84px; height: 84px; font-size: 26px; } body.tv .db.big { width: 100px; height: 100px; } body.tv .db small { font-size: 10px; }
+  body.tv .mx button { font-size: 13px; padding: 6px 10px; }
+  body.tv button:focus, body.tv input:focus, body.tv select:focus, body.pc button:focus-visible { outline: 3px solid var(--amb); outline-offset: 3px; }
+  #mirror { display: none; position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 0) + 132px); font-size: 12px; letter-spacing: .22em; color: var(--amb); text-align: center; }
+  body.mirror #mirror { display: block; }
 </style>
 </head>
 <body>
@@ -140,6 +158,8 @@
   <button class="db" id="bOld">↺<small>ANCIEN</small></button>
 </div>
 <div id="pop"></div>
+<div id="keysHint" class="mono">ESPACE ▸ MICRO · ENTRÉE ▸ ÉCRIRE · ÉCHAP ▸ FERMER</div>
+<div id="mirror" class="mono"></div>
 <div id="ovl"></div><div id="ovlSay" class="mono"></div>
 <div id="car">
   <div class="top"><span>MARK LVIII · MODE VOITURE</span><button id="carX">✕ QUITTER</button></div>
@@ -160,12 +180,20 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 
 /* ---------- Réglages (partagés avec l'ancien Jarvis : même clé Gemini, même nom) ---------- */
 let S = JSON.parse(localStorage.getItem('atlas-settings') || '{}');
-let M = Object.assign({ voice: 'Charon', color: '#00d4ff', style: 'deck', proactive: false }, JSON.parse(localStorage.getItem('mk58-settings') || '{}'));
+let M = Object.assign({ voice: 'Charon', color: '#00d4ff', style: 'deck', proactive: false, display: 'auto' }, JSON.parse(localStorage.getItem('mk58-settings') || '{}'));
 const saveM = () => localStorage.setItem('mk58-settings', JSON.stringify(M));
 const saveS = () => { const cur = JSON.parse(localStorage.getItem('atlas-settings') || '{}'); localStorage.setItem('atlas-settings', JSON.stringify(Object.assign(cur, { geminiKey: S.geminiKey, name: S.name, user: S.user }))); };
 const VOICES = ['Charon', 'Puck', 'Kore', 'Fenrir', 'Aoede'];
 const LIVE_MODELS = ['models/gemini-3.1-flash-live-preview', 'models/gemini-2.5-flash-native-audio-preview-12-2025'];
 const asstName = () => (S.name || 'Jarvis').trim();
+const UA = navigator.userAgent;
+const IS_TV_UA = /Tizen|SMART-TV|SmartTV|Web0S|webOS|NetCast|BRAVIA|HbbTV|AFT[A-Z]|CrKey|GoogleTV|Android TV/i.test(UA);
+const DISPLAY = /[?&]tv\b/.test(location.search) ? 'tv' : /[?&]pc\b/.test(location.search) ? 'pc' : M.display && M.display !== 'auto' ? M.display
+  : IS_TV_UA ? 'tv' : (!/iPhone|iPad|iPod|Android|Mobile/i.test(UA) && matchMedia('(pointer: fine)').matches) ? 'pc' : 'phone';
+const NO_MIC = !(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+const MIRROR = DISPLAY === 'tv' && (NO_MIC || M.mirror === true) || /[?&]ecran\b/.test(location.search);
+const DEVNAME = DISPLAY === 'tv' ? 'Télé (MARK LVIII)' : DISPLAY === 'pc' ? 'PC (MARK LVIII web)' : 'iPhone (MARK LVIII)';
+document.body.classList.add(DISPLAY); if (MIRROR) document.body.classList.add('mirror');
 
 /* ---------- Palette (gui/theme.py) avec changement de teinte comme apply_ui_accent ---------- */
 const BASE = { BG: '#00060a', PRI: '#00d4ff', PRI_DIM: '#007a99', TEXT: '#8ffcff', TEXT_DIM: '#3a8a9a', WHITE: '#d8f8ff', BORDER: '#0d3347' };
@@ -190,14 +218,20 @@ const blend = (c, a) => ca(c, a);   // couleur posée sur le fond sombre
 /* ---------- Dessin ---------- */
 const cv = $('#cv'), g = cv.getContext('2d');
 let W = 0, H = 0, DPR = 1, bgKey = '', bgCv = null, lines = [];
-function resize() { DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; g.setTransform(DPR, 0, 0, DPR, 0, 0); bgKey = ''; layoutLines(); }
+function resize() { DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; document.body.classList.toggle('wide', DISPLAY !== 'phone' && W > H * 1.15); cv.width = W * DPR; cv.height = H * DPR; g.setTransform(DPR, 0, 0, DPR, 0, 0); bgKey = ''; layoutLines(); }
 addEventListener('resize', resize);
-const core = () => { const top = ($('#sys').getBoundingClientRect().top || 90) + 10, bot = ($('#log').getBoundingClientRect().top || H * 0.6) - 26; const r = Math.min(W * 0.43, (bot - top) / 2.2); return [W / 2, top + (bot - top) / 2, r]; };
+const core = () => {
+  if (document.body.classList.contains('wide')) {
+    const L = ($('#sys').getBoundingClientRect().right || 200) + 30, R = ($('#log').getBoundingClientRect().left || W * 0.6) - 30, T = 70, B = H - 120;
+    return [(L + R) / 2, (T + B) / 2, Math.max(60, Math.min((R - L) / 2.3, (B - T) / 2.25))];
+  }
+  const top = ($('#sys').getBoundingClientRect().top || 90) + 10, bot = ($('#log').getBoundingClientRect().top || H * 0.6) - 26; const r = Math.min(W * 0.43, (bot - top) / 2.2); return [W / 2, top + (bot - top) / 2, r]; };
 function layoutLines() {   // lignes des panneaux vers le cœur (set_connectors)
   const [cx, cy, r] = core(); lines = [];
   for (const id of ['#sys', '#net', '#log']) {
     const b = $(id).getBoundingClientRect(); if (!b.width) continue;
-    const px = id === '#sys' ? b.right : id === '#net' ? b.left : b.left + b.width / 2, py = id === '#log' ? b.top : b.top + b.height / 2;
+    const wide = document.body.classList.contains('wide');
+    const px = wide ? (id === '#log' ? b.left : b.right) : id === '#sys' ? b.right : id === '#net' ? b.left : b.left + b.width / 2, py = id === '#log' && !wide ? b.top : b.top + b.height / 2;
     const an = Math.atan2(py - cy, px - cx), ex = cx + Math.cos(an) * r * 1.02, ey = cy + Math.sin(an) * r * 1.02;
     lines.push(id === '#log' ? [[px, py], [ex, ey]] : [[px, py], [px + (id === '#sys' ? 14 : -14), py], [ex, ey]]);
   }
@@ -420,6 +454,7 @@ function frame(now) {
   const dt = (now - lastT) / 1000; lastT = now; const t = now / 1000;
   par[0] += (parT[0] - par[0]) * 0.06; par[1] += (parT[1] - par[1]) * 0.06;
   let outA = 0; if (outAn && speaking) { outAn.getFloatTimeDomainData(outBuf); let s = 0; for (const v of outBuf) s += v * v; outA = Math.min(1, Math.sqrt(s / outBuf.length) * 4); }
+  if (MIRROR && now < mirrorTalk) outA = 0.35 + 0.25 * Math.abs(Math.sin(t * 9) * Math.sin(t * 3.7));
   const amp = Math.max(outA, live ? Math.min(1, inAmp * 3) : 0);
   ampDisp += (amp - ampDisp) * (amp > ampDisp ? 0.5 : 0.12);
   inPct += ((live && !muted ? Math.min(100, inAmp * 400) : 0) - inPct) * 0.15; outPct += (outA * 100 - outPct) * 0.15;
@@ -428,7 +463,7 @@ function frame(now) {
   atmosphere(t);
   const [cx, cy, r] = core();
   if (M.style === 'reactor') paintReactor(cx, cy, r / 1.25, t, ampDisp, dt); else paintDeck(cx, cy, r, t, ampDisp);
-  $('#hint').style.top = (cy + r + 26) + 'px';
+  $('#hint').style.top = (cy + r + 26) + 'px'; if (Math.abs(cx - (core.lx || 0)) > 1) { core.lx = cx; document.body.style.setProperty('--cx', cx + 'px'); document.body.style.setProperty('--cy', cy + 'px'); $('#hint').style.left = (cx - W / 2) * 2 + 'px'; }
   if (now - gT > 120) { gT = now; gauge('#gMic', inPct, C.GREEN); gauge('#gVox', outPct, C.AMB); }
 }
 
@@ -441,13 +476,13 @@ function logLine(cls, text) {
 }
 const sys = (t) => logLine('s', t), err = (t) => logLine('e', t);
 function setState(s) {
-  const el = $('#state'), L = { off: 'HORS LIGNE', conn: 'CONNEXION…', listen: 'À L\'ÉCOUTE', speak: 'PARLE', think: 'RÉFLÉCHIT', mute: 'MICRO COUPÉ' };
-  el.className = s === 'conn' ? '' : s === 'mute' ? 'off' : s; el.textContent = L[s] || s;
+  const el = $('#state'), L = { off: 'HORS LIGNE', conn: 'CONNEXION…', listen: 'À L\'ÉCOUTE', speak: 'PARLE', think: 'RÉFLÉCHIT', mute: 'MICRO COUPÉ', mirror: 'ÉCRAN' };
+  el.className = s === 'conn' ? '' : s === 'mute' ? 'off' : s === 'mirror' ? 'listen' : s; el.textContent = L[s] || s;
   const h = { off: 'TOUCHE ⏻ POUR ACTIVER', conn: 'CONNEXION AU RÉSEAU…', listen: '', speak: '', think: 'TRAITEMENT…', mute: 'MICRO COUPÉ' }; $('#hint').textContent = h[s] ?? '';
   const b = $('#bMic'); b.classList.toggle('on', s !== 'off' && s !== 'mute'); b.classList.toggle('off', s === 'mute');
-  b.innerHTML = s === 'off' ? '⏻<small>ACTIVER</small>' : s === 'mute' ? '🎙<small>COUPÉ</small>' : '🎙<small>MICRO</small>';
+  b.innerHTML = MIRROR ? '📺<small>ÉCRAN</small>' : s === 'off' ? '⏻<small>ACTIVER</small>' : s === 'mute' ? '🎙<small>COUPÉ</small>' : '🎙<small>MICRO</small>';
 }
-function refreshState() { if (!ws) return setState('off'); if (!ready) return setState('conn'); if (thinking) return setState('think'); if (speaking) return setState('speak'); setState(muted ? 'mute' : 'listen'); }
+function refreshState() { if (MIRROR) return setState(performance.now() < mirrorTalk ? 'speak' : 'mirror'); if (!ws) return setState('off'); if (!ready) return setState('conn'); if (thinking) return setState('think'); if (speaking) return setState('speak'); setState(muted ? 'mute' : 'listen'); }
 
 /* ---------- Mémoire (save_memory / recall_memory) ---------- */
 const mem = () => { try { return JSON.parse(localStorage.getItem('mk58-memory') || '{}'); } catch { return {}; } };
@@ -477,6 +512,8 @@ const TOOLS = [
     parameters: { type: 'OBJECT', properties: { message: { type: 'STRING' }, in_minutes: { type: 'NUMBER' }, time: { type: 'STRING' } }, required: ['message'] } },
   { name: 'pc_control', description: 'Send an order to the user\'s Windows PC, where MARK LVIII runs (open or close programs, volume, windows, files, searches on the computer). Only works if the PC is linked with the sync code.',
     parameters: { type: 'OBJECT', properties: { command: { type: 'STRING', description: 'the order, in the user\'s words' } }, required: ['command'] } },
+  { name: 'tv_control', description: 'Control the Samsung smart TV at home (goes through the PC, which must be on with MARK LVIII and the Télé Samsung plugin, on the same Wi-Fi as the TV): power_on, power_off, volume_up / volume_down (value = steps), mute, channel (value = number), channel_up, channel_down, app (value = Netflix, YouTube, Disney+, Prime Video, Spotify, Twitch…), youtube_search (value = what to search), open_url, home, back, play, pause, source, ok, up, down, left, right.',
+    parameters: { type: 'OBJECT', properties: { action: { type: 'STRING' }, value: { type: 'STRING' } }, required: ['action'] } },
   { name: 'camera_control', description: 'Turn the iPhone camera on or off so you can see (open / close).',
     parameters: { type: 'OBJECT', properties: { action: { type: 'STRING', description: 'open or close' } }, required: ['action'] } },
   { name: 'open_map', description: 'Open the interactive world map (countries, regions, provinces, cities, ISS, earthquakes, geography quiz) on a place, or with no place on the whole world. Use it whenever the user wants to SEE a place on the map.',
@@ -526,6 +563,7 @@ async function runTool(name, a) {
       return `reminder set for ${at.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} (works while this app stays open)`;
     }
     case 'pc_control': return await pcSend(String(a.command || ''));
+    case 'tv_control': return await bridgeReq({ t: 'tv', action: String(a.action || ''), value: a.value == null ? '' : String(a.value) }, 'TV');
     case 'camera_control': { if (/close|off|ferme|coupe/i.test(a.action)) { camStop(); return 'camera closed'; } return (await camStart()) ? 'camera open: frames are now coming in' : 'camera unavailable'; }
     case 'open_map': return await ovlRun('map', String(a.place || ''), null);
     case 'map_command': return await ovlRun('map', '', String(a.text || ''));
@@ -561,30 +599,59 @@ async function syncKeys(code) {
 const b64e = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
 const b64d = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 let PCK = null;
-async function pcSend(command) {
+const ME = 'mk58-' + Math.random().toString(36).slice(2, 8);
+async function syncK() {
   const code = localStorage.getItem('jarvis-sync-code');
-  if (!code) return 'not linked: the user must create a sync code in the old Jarvis (Settings, My devices) and paste it into the "Pont iPhone" plugin of MARK LVIII on the PC';
-  if (!crypto.subtle) return 'error: encryption unavailable';
+  if (!code || !crypto.subtle) return null;
   PCK = PCK && PCK.code === code ? PCK : { code, ...(await syncKeys(code)) };
+  return PCK;
+}
+async function syncPost(obj) {
+  const k = await syncK(); if (!k) return false;
+  const iv = crypto.getRandomValues(new Uint8Array(12)), body = new TextEncoder().encode(JSON.stringify({ ts: Date.now(), from: ME, dev: DEVNAME, ...obj }));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k.key, body));
+  return fetch(`https://ntfy.sh/${k.topic}`, { method: 'POST', body: `j1.0.${b64e(iv)}.${b64e(ct)}` }).then((r) => r.ok, () => false);
+}
+async function syncDec(k, data) {
+  try { const m = JSON.parse(data); if (m.event !== 'message') return null; const [v, z, iv, ct] = m.message.split('.'); if (v !== 'j1') return null;
+    let bytes = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64d(iv) }, k.key, b64d(ct)));
+    if (z === '1') bytes = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+    const o = JSON.parse(new TextDecoder().decode(bytes)); return o && o.from !== ME && Math.abs(Date.now() - (o.ts || 0)) < 90000 ? o : null;
+  } catch { return null; }
+}
+// Envoie un ordre au PC (texte libre, ou { t: 'tv' } pour la télé) et attend sa réponse
+async function bridgeReq(payload, what) {
+  if (!localStorage.getItem('jarvis-sync-code')) return 'not linked: the user must create a sync code in the old Jarvis (Settings, My devices) and paste it into the "Pont iPhone" plugin of MARK LVIII on the PC';
+  const k = await syncK(); if (!k) return 'error: encryption unavailable';
   const id = Math.random().toString(36).slice(2, 10);
   return await new Promise((resolve) => {
-    const es = new EventSource(`https://ntfy.sh/${PCK.topic}/sse`); let got = [], done = false;
+    const es = new EventSource(`https://ntfy.sh/${k.topic}/sse`); let got = [], done = false;
     const end = (r) => { if (done) return; done = true; es.close(); resolve(r); };
     es.onmessage = async (ev) => {
-      try { const m = JSON.parse(ev.data); if (m.event !== 'message') return; const [v, z, iv, ct] = m.message.split('.'); if (v !== 'j1') return;
-        let bytes = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64d(iv) }, PCK.key, b64d(ct)));
-        if (z === '1') bytes = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
-        const o = JSON.parse(new TextDecoder().decode(bytes)); if (o.t === 'pcres' && o.id === id) { got.push(o.text); if (o.ok === false) end(`PC: ${o.text}`); else setTimeout(() => end(`PC answered: ${got.join(' ')}`), 1500); }
-      } catch {}
+      const o = await syncDec(k, ev.data); if (!o || o.t !== 'pcres' || o.id !== id) return;
+      got.push(o.text); if (o.ok === false || payload.t === 'tv') end(`${what}: ${got.join(' ')}`); else setTimeout(() => end(`PC answered: ${got.join(' ')}`), 1500);
     };
-    es.onopen = async () => {
-      const iv = crypto.getRandomValues(new Uint8Array(12)), body = new TextEncoder().encode(JSON.stringify({ t: 'pc', id, text: command, ts: Date.now(), from: 'mk58', dev: 'iPhone (MARK LVIII)' }));
-      const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, PCK.key, body));
-      fetch(`https://ntfy.sh/${PCK.topic}`, { method: 'POST', body: `j1.0.${b64e(iv)}.${b64e(ct)}` }).catch(() => end('error: relay unreachable'));
-    };
-    setTimeout(() => end(got.length ? `PC answered: ${got.join(' ')}` : 'the PC did not answer within 30 s: MARK LVIII is probably not running there, or the Pont iPhone plugin is not set up'), 30000);
+    es.onopen = () => { syncPost({ ...payload, id }).then((ok) => { if (!ok) end('error: relay unreachable'); }); };
+    setTimeout(() => end(got.length ? `PC answered: ${got.join(' ')}` : `the PC did not answer within 30 s: MARK LVIII is probably not running there, or the Pont iPhone plugin is not set up${payload.t === 'tv' ? ' (the TV is controlled through the PC)' : ''}`), 30000);
   });
 }
+const pcSend = (command) => bridgeReq({ t: 'pc', text: command }, 'PC');
+
+/* ---------- Écran TV / PC en miroir : il affiche ce que dit le Jarvis de l'iPhone ---------- */
+const SCR = { es: null, at: 0, lastU: '', lastA: '' };
+async function scrListen(onMsg) {
+  const k = await syncK(); if (!k) return false;
+  if (SCR.es) SCR.es.close();
+  SCR.es = new EventSource(`https://ntfy.sh/${k.topic}/sse`);
+  SCR.es.onmessage = async (ev) => { const o = await syncDec(k, ev.data); if (o) onMsg(o); };
+  return true;
+}
+// Côté téléphone : écoute les écrans qui s'annoncent, puis leur envoie chaque échange
+function scrPhoneStart() {
+  if (MIRROR || !localStorage.getItem('jarvis-sync-code')) return;
+  scrListen((o) => { if (o.t === 'scrhello') { const first = Date.now() - SCR.at > 300000; SCR.at = Date.now(); if (first) sys(`📺 Écran relié : ${o.dev || 'TV'}.`); } });
+}
+function scrPush(obj) { if (!MIRROR && Date.now() - SCR.at < 300000) syncPost({ t: 'scr', ...obj }); }
 
 /* ---------- Consigne système (core/prompt.txt, adaptée au téléphone) ---------- */
 function systemPrompt() {
@@ -617,6 +684,7 @@ Know your edges as precisely as your reach. Stating a limit plainly costs you no
 - Reminders only ring while this app stays open.
 - The map and the brocante scanner speak through you: their results come back to you as tool results or [APP_INFO].${CARM.on ? '\n\n[DRIVING]\nThe user is DRIVING right now. One short sentence per answer, no lists, nothing to read on the screen. Never encourage looking at the phone. For a destination, call navigate_to.' : ''}
 - Everything on the computer goes through pc_control, and only works when the PC is linked.
+- The Samsung TV is controlled with tv_control, through the PC: if the PC does not answer, say so plainly.
 
 [JUDGEMENT]
 Work out what is being asked from the request itself and the situation around it — the words used, what came before, what you can see — not from a rule naming your exact case. Settle WHO or WHAT the request is about before you answer. When a request is ambiguous, take the most reasonable reading and act rather than asking.
@@ -722,10 +790,10 @@ function connect() {
     const sc = d.serverContent;
     if (sc) {
       if (sc.interrupted) { stopPlayback(); curA = null; }
-      if (sc.inputTranscription?.text) { if (!curU) curU = logLine('u', ''); curU.textContent += sc.inputTranscription.text; sentAt = performance.now(); }
-      if (sc.outputTranscription?.text) { curU = null; if (!curA) curA = logLine('a', ''); curA.textContent += sc.outputTranscription.text; $('#logIn').scrollTop = 1e9; }
+      if (sc.inputTranscription?.text) { if (!curU) curU = logLine('u', ''); curU.textContent += sc.inputTranscription.text; SCR.lastU += sc.inputTranscription.text; sentAt = performance.now(); }
+      if (sc.outputTranscription?.text) { curU = null; if (!curA) curA = logLine('a', ''); curA.textContent += sc.outputTranscription.text; SCR.lastA += sc.outputTranscription.text; $('#logIn').scrollTop = 1e9; }
       for (const p of sc.modelTurn?.parts || []) if (p.inlineData?.data && /audio/.test(p.inlineData.mimeType || 'audio')) playPcm(p.inlineData.data);
-      if (sc.turnComplete || sc.generationComplete) { curA = null; curU = null; }
+      if (sc.turnComplete || sc.generationComplete) { if (SCR.lastU || SCR.lastA) scrPush({ u: SCR.lastU.trim(), a: SCR.lastA.trim() }); SCR.lastU = SCR.lastA = ''; curA = null; curU = null; }
     }
     if (d.toolCall?.functionCalls) {
       thinking = true; refreshState();
@@ -756,7 +824,7 @@ function sendText(t) { if (ws && ready) { ws.send(JSON.stringify({ clientContent
 async function startSession() {
   try { await audioUp(); } catch (e) { err('Micro refusé. Autorise le micro pour cette appli dans les réglages de l\'iPhone.'); return; }
   if (Date.now() - (+localStorage.getItem('mk58-resume-t') || 0) > 2 * 3600e3) { resumeH = null; localStorage.removeItem('mk58-resume'); }
-  wantOn = true; live = true; muted = false; bootT0 = performance.now(); connect();
+  wantOn = true; live = true; muted = false; bootT0 = performance.now(); connect(); if (!SCR.es) scrPhoneStart();
 }
 function stopSession(msg) {
   wantOn = false; live = false; const w = ws; ws = null; try { w && w.close(); } catch {} ready = false; stopPlayback(); sessT0 = 0; refreshState(); if (msg) sys(msg);
@@ -781,6 +849,7 @@ function camStop() { clearInterval(camT); if (camStream) camStream.getTracks().f
 const OVL = { kind: '', ready: false, wait: null, queue: [], sayT: 0 };
 function ovlPost(o) { const f = $('#ovl iframe'); if (f && OVL.ready) f.contentWindow.postMessage(o, '*'); else OVL.queue.push(o); }
 function ovlOpen(kind, q) {
+  if (kind === 'map') scrPush({ map: q || '' });
   if (OVL.kind === kind) { if (q) ovlPost({ mk58cmd: 'map', q }); return; }
   ovlClose();
   OVL.kind = kind; OVL.ready = false;
@@ -790,6 +859,7 @@ function ovlOpen(kind, q) {
   $('#mMap').classList.toggle('on', kind === 'map'); $('#mLook').classList.toggle('on', kind === 'look');
 }
 function ovlClose() {
+  if (OVL.kind === 'map') scrPush({ close: 1 });
   $('#ovl').innerHTML = ''; $('#ovl').classList.remove('on'); $('#ovlSay').classList.remove('on');
   OVL.kind = ''; OVL.ready = false; OVL.queue = []; $('#mMap').classList.remove('on'); $('#mLook').classList.remove('on');
   if (OVL.wait) { const w = OVL.wait; OVL.wait = null; w.done('closed'); }
@@ -883,6 +953,10 @@ function openSetup() {
     <label>COMMENT IL T'APPELLE (VIDE = « MONSIEUR »)</label><input id="sUser" value="${esc(S.user || '')}">
     <label>VOIX</label><select id="sVoice">${VOICES.map((v) => `<option${v === M.voice ? ' selected' : ''}>${v}</option>`).join('')}</select>
     <label>CENTRE</label><select id="sStyle"><option value="deck"${M.style !== 'reactor' ? ' selected' : ''}>Arc Core (deck)</option><option value="reactor"${M.style === 'reactor' ? ' selected' : ''}>Réacteur 3D</option></select>
+    <label>AFFICHAGE</label><select id="sDisp">${[['auto', 'Automatique (' + ({ phone: 'téléphone', pc: 'PC', tv: 'TV' })[DISPLAY] + ')'], ['phone', 'Téléphone'], ['pc', 'PC / ordinateur'], ['tv', 'Télé (Samsung…)']].map(([v, n]) => `<option value="${v}"${(M.display || 'auto') === v ? ' selected' : ''}>${n}</option>`).join('')}</select>
+    ${DISPLAY === 'tv' ? `<label>MODE ÉCRAN</label><select id="sMirror"><option value="0"${!MIRROR ? ' selected' : ''}>La télé écoute elle-même (si elle a un micro)</option><option value="1"${MIRROR ? ' selected' : ''}>Écran : affiche ce que dit Jarvis sur l'iPhone</option></select>` : ''}
+    <label>CODE DE SYNCHRO (PC, TÉLÉ, ÉCRAN)</label><input id="sSync" type="password" autocomplete="off" placeholder="${localStorage.getItem('jarvis-sync-code') ? '•••••••• (déjà relié)' : 'Le même code que sur ton iPhone'}">
+    <p class="warn">Ce code est secret, comme un mot de passe : ne le donne à personne.</p>
     <label>COULEUR</label><div class="row">${COLORS.map((c) => `<button class="sw${c === M.color ? ' sel' : ''}" data-c="${c}" style="background:${c}"></button>`).join('')}</div>
     <div class="row"><button class="btn" id="sSave">ENREGISTRER</button><button class="btn" id="sMem">MÉMOIRE (${Object.values(mem()).reduce((s, x) => s + Object.keys(x).length, 0)})</button><button class="btn" id="sForget">TOUT OUBLIER</button></div>
     <p style="margin-top:18px">Interface adaptée de <b>MARK LVIII</b> de FatihMakes (<a style="color:var(--pri)" href="https://www.youtube.com/@FatihMakes" target="_blank" rel="noopener">YouTube</a>), licence CC BY-NC 4.0 : usage non commercial. Réécrite pour l'iPhone.</p>`;
@@ -892,6 +966,10 @@ function openSetup() {
   $('#sStyle').onchange = () => { M.style = $('#sStyle').value; saveM(); };
   $('#sSave').onclick = () => {
     const k = $('#sKey').value.trim(); if (k) S.geminiKey = k;
+    const sc = $('#sSync').value.trim(); if (sc) { if (sc.replace(/[^A-Za-z0-9]/g, '').length < 10) { err('Code de synchro trop court.'); return; } localStorage.setItem('jarvis-sync-code', sc.toUpperCase()); PCK = null; }
+    const dChanged = (M.display || 'auto') !== $('#sDisp').value || ($('#sMirror') && ($('#sMirror').value === '1') !== MIRROR);
+    M.display = $('#sDisp').value; if ($('#sMirror')) M.mirror = $('#sMirror').value === '1';
+    if (dChanged || (sc && MIRROR)) { saveM(); saveS(); stopSession(); return location.reload(); }
     S.name = $('#sName').value.trim() || 'Jarvis'; S.user = $('#sUser').value.trim();
     const vChanged = M.voice !== $('#sVoice').value; M.voice = $('#sVoice').value; saveM(); saveS(); nameUI();
     p.classList.remove('on'); sys('Réglages enregistrés.');
@@ -904,13 +982,14 @@ function nameUI() { $('#nameH').textContent = asstName().toUpperCase().split('')
 
 /* ---------- Boutons ---------- */
 $('#bMic').onclick = async () => {
+  if (MIRROR) { if (!localStorage.getItem('jarvis-sync-code')) openSetup(); else sys('Mode écran : parle à Jarvis sur ton iPhone, tout s\'affiche ici.'); return; }
   if (!wantOn) return startSession();
   muted = !muted; refreshState(); sys(muted ? 'Micro coupé.' : 'Micro rallumé.');
 };
 let pressT = 0;
 $('#bMic').addEventListener('pointerdown', () => { pressT = setTimeout(() => { pressT = 0; if (wantOn) stopSession('Session arrêtée.'); }, 900); });
 $('#bMic').addEventListener('pointerup', () => clearTimeout(pressT));
-$('#tap').onclick = () => { if (!wantOn) startSession(); else if (speaking) { stopPlayback(); } };
+$('#tap').onclick = () => { if (MIRROR) return $('#bMic').click(); if (!wantOn) startSession(); else if (speaking) { stopPlayback(); } };
 $('#bCam').onclick = () => camStream ? camStop() : camStart();
 $('#bType').onclick = () => { const r = $('#typeRow'); r.classList.toggle('on'); $('#bType').classList.toggle('on', r.classList.contains('on')); if (r.classList.contains('on')) $('#typeIn').focus(); };
 const typeGo = async () => { const t = $('#typeIn').value.trim(); if (!t) return; $('#typeIn').value = ''; logLine('u', t); if (!wantOn) { await startSession(); const w = setInterval(() => { if (ready) { clearInterval(w); sendText(t); } }, 200); setTimeout(() => clearInterval(w), 15000); } else sendText(t); };
@@ -923,9 +1002,55 @@ setInterval(() => {
 }, 1000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && wantOn && !ws) connect(); });
 
+/* ---------- Clavier (PC) et télécommande (TV) ---------- */
+function spatial(dir) {
+  const els = [...document.querySelectorAll('button, input, select, a[href]')].filter((e) => e.offsetParent !== null && !e.disabled && !e.closest('#ovl'));
+  const cur = document.activeElement && els.includes(document.activeElement) ? document.activeElement : null;
+  if (!cur) return els.find((e) => e.id === 'bMic')?.focus();
+  const a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2; let best = null, bd = 1e9;
+  for (const e of els) { if (e === cur) continue; const b = e.getBoundingClientRect(), dx = b.left + b.width / 2 - ax, dy = b.top + b.height / 2 - ay;
+    const ok = dir === 'l' ? dx < -4 : dir === 'r' ? dx > 4 : dir === 'u' ? dy < -4 : dy > 4; if (!ok) continue;
+    const d = (dir === 'l' || dir === 'r') ? Math.abs(dx) + Math.abs(dy) * 2.5 : Math.abs(dy) + Math.abs(dx) * 2.5; if (d < bd) { bd = d; best = e; } }
+  if (best) best.focus();
+}
+function closeTop() {
+  if ($('#pop').classList.contains('on')) return $('#pop').classList.remove('on'), true;
+  if (OVL.kind) return ovlPost({ mk58cmd: 'close' }), setTimeout(ovlClose, 300), true;
+  if ($('#typeRow').classList.contains('on') && DISPLAY !== 'pc') return $('#bType').click(), true;
+  return false;
+}
+document.addEventListener('keydown', (e) => {
+  const typing = /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName || '');
+  if (e.key === 'Escape' || e.keyCode === 10009 || e.key === 'GoBack' || e.key === 'BrowserBack') { if (closeTop()) e.preventDefault(); else if (typing) document.activeElement.blur(); return; }
+  if (DISPLAY === 'tv' && !typing) {
+    const d = { ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'u', ArrowDown: 'd' }[e.key]; if (d) { e.preventDefault(); return spatial(d); }
+  }
+  if (DISPLAY === 'pc' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (e.code === 'Space') { e.preventDefault(); return $('#bMic').click(); }
+    if (e.key === 'Enter') { e.preventDefault(); return $('#typeIn').focus(); }
+  }
+});
+
+/* ---------- Mode écran (télé) : miroir du Jarvis de l'iPhone ---------- */
+var mirrorTalk = 0;
+function mirrorStart() {
+  if (!localStorage.getItem('jarvis-sync-code')) { $('#mirror').textContent = 'ENTRE TON CODE DE SYNCHRO DANS SETUP'; return; }
+  $('#mirror').textContent = '📺 ÉCRAN · PARLE À JARVIS SUR TON IPHONE';
+  scrListen((o) => {
+    if (o.t !== 'scr') return;
+    if (o.u) logLine('u', o.u);
+    if (o.a) { logLine('a', o.a); mirrorTalk = performance.now() + Math.min(20000, 900 + o.a.length * 60); refreshState(); setTimeout(refreshState, mirrorTalk - performance.now() + 50); }
+    if (typeof o.map === 'string') ovlOpen('map', o.map);
+    if (o.close) ovlClose();
+  }).then((ok) => { if (ok) { const hello = () => syncPost({ t: 'scrhello' }); hello(); setInterval(hello, 120000); } });
+}
+
 applyColor(M.color); nameUI(); resize(); refreshState(); requestAnimationFrame(frame);
+if (MIRROR) mirrorStart();
+if (DISPLAY === 'pc') sys('Mode PC : Espace pour parler, Entrée pour écrire, Échap pour fermer.');
+if (DISPLAY === 'tv' && !MIRROR) sys('Mode TV : flèches de la télécommande pour choisir, OK pour valider.');
 localStorage.setItem('jarvis-ui', 'mark58');
-sys('MARK LVIII prêt. Touche ⏻ (ou le cœur) pour parler. Appui long sur le micro : arrêter.');
+if (!MIRROR) sys('MARK LVIII prêt. Touche ⏻ (ou le cœur) pour parler. Appui long sur le micro : arrêter.');
 if (!S.geminiKey) sys('Ajoute ta clé Gemini dans SETUP pour commencer.');
 </script>
 </body></html>

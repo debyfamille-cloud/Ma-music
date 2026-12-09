@@ -558,7 +558,7 @@ const sttKey = () => !!(S.groqKey || S.geminiKey);
 if (!localStorage.getItem('jarvis-mic-v34')) { localStorage.setItem('jarvis-mic-v34', '1'); if ((S.stt || 'browser') === 'browser') { S.stt = 'mix'; try { saveSettings(); } catch { } } }
 const useWhisper = () => sttKey() && (S.stt === 'gemini' || S.stt === 'mix') && Date.now() > sttCooldown;
 const MODEL = 'claude-opus-5-5';
-const APP_VERSION = '40';
+const APP_VERSION = '41';
 const MUSIC_URL = 'https://debyfamille-cloud.github.io/Ma-music/';
 
 const $ = s => document.querySelector(s);
