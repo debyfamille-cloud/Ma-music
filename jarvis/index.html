@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
+<script>/* MARK LVIII est l'interface par défaut ; l'ancien Jarvis reste accessible par son bouton « ANCIEN » */
+try { if (localStorage.getItem('jarvis-ui') !== 'classic' && !navigator.webdriver && !/[?&]classic\b/.test(location.search)) location.replace('mark58/'); } catch (e) {}</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="robots" content="noindex, nofollow">
@@ -454,6 +456,7 @@
     <label class="chk"><input type="checkbox" id="oHands"> Écoute en permanence : dis « Jarvis » à tout moment, sans toucher l'écran</label>
     <label class="chk" id="oBgWrap" style="display:none"><input type="checkbox" id="oBg"> 📱 Appli iPhone : écouter même quand je suis dans une autre appli (je réponds à voix haute ou je t'envoie une notification)</label>
     <label class="field"><span>🎨 Style</span><select id="oTheme"><option value="iron">Iron Man (fond rouge)</option><option value="blue">Jarvis (tout bleu)</option></select></label>
+    <div class="row"><button class="sbtn" id="oMk58">🆕 Passer à l'interface MARK LVIII</button></div>
     <label class="field"><span>⚛️ Cœur</span><select id="oCore"><option value="arc">Arc Core (anneaux, jauges, radar, ligne de voix)</option><option value="classique">Classique</option></select></label>
     <label class="field"><span>🌈 Couleur</span><select id="oAccent"><option value="bleu">Bleu Jarvis</option><option value="or">Or</option><option value="rouge">Rouge</option><option value="vert">Vert</option><option value="violet">Violet</option><option value="blanc">Blanc</option></select></label>
     <label class="field"><span>🧩 Fond</span><select id="oBgKind"><option value="aucun">Aucun</option><option value="grille">Grille</option><option value="hexagones">Hexagones</option><option value="etoiles">Étoiles</option></select></label>
@@ -2677,6 +2680,7 @@ function pcReceive(o) {
 }
 function apparCommands(n) {
   let m;
+  if (/\b(passe|bascule|va|mets)\b.*\b(mark (58|lviii|cinquante huit)|nouvelle interface)\b|^(mark 58|nouvelle interface)$/.test(n)) { say('Je passe à l\'interface MARK LVIII.'); setTimeout(goMk58, 1200); return true; }
   const done = (t) => { saveSettings(); applyAccent(); say(t); return true; };
   if ((m = n.match(/\b(?:couleur|mets (?:toi )?en|passe en|change (?:la )?couleur (?:en|pour)?)\s+(bleu|or|dore|rouge|vert|violet|blanc)\b/))) { S.accent = m[1] === 'dore' ? 'or' : m[1]; return done(`Couleur ${S.accent} appliquée, Monsieur.`); }
   if ((m = n.match(/\bfond (?:en )?(grille|hexagones?|etoiles?|etoile|aucun|vide|noir)\b/))) { S.bg = /^hex/.test(m[1]) ? 'hexagones' : /^etoile/.test(m[1]) ? 'etoiles' : m[1] === 'grille' ? 'grille' : 'aucun'; return done('Fond modifié.'); }
@@ -4421,6 +4425,8 @@ $('#oSyncNew').onclick = () => {
 };
 $('#oSyncOn').onclick = () => syncStart($('#oSyncCode').value);
 $('#oPcPing').onclick = () => pcPing();
+const goMk58 = () => { localStorage.setItem('jarvis-ui', 'mark58'); location.href = 'mark58/'; };
+$('#oMk58').onclick = goMk58;
 $('#oSyncOff').onclick = () => { syncStop(); localStorage.removeItem('jarvis-sync-code'); $('#oSyncState').textContent = 'Cet appareil n\'est plus relié.'; };
 $('#oSyncPush').onclick = async () => {
   if (!SYNC.key) { $('#oSyncState').textContent = 'Relie d\'abord cet appareil avec un code.'; return; }
