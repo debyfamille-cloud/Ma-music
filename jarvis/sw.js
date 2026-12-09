@@ -1,5 +1,5 @@
 // Jarvis : toujours la dernière version quand il y a du réseau, sinon la copie hors-ligne.
-const CACHE = 'jarvis-v38';
+const CACHE = 'jarvis-v39';
 const ASSETS = ['./', 'index.html', 'manifest.json', 'jarvis-192.png', 'jarvis-512.png', 'monde.json', 'villes.json', 'provinces.json'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS.map(u => new Request(u, { cache: 'reload' }))))); self.skipWaiting(); });
 self.addEventListener('activate', e => {

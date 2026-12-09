@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Jarvis PC : installation et pont iPhone</title>
+<style>
+  :root { --c: #3fd0ff; --rgb: 63,208,255; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: radial-gradient(ellipse at 50% 0, #082236, #01060c 70%) fixed; color: #dff4ff; font: 16px/1.55 system-ui, -apple-system, Segoe UI, sans-serif; padding: calc(18px + env(safe-area-inset-top)) 16px 40px; }
+  main { max-width: 760px; margin: 0 auto; }
+  h1 { font-weight: 300; letter-spacing: .18em; color: var(--c); font-size: 22px; text-shadow: 0 0 14px rgba(var(--rgb),.5); margin: 8px 0 4px; }
+  .sub { color: #7fb3cc; margin: 0 0 20px; font-size: 14px; }
+  h2 { font-size: 15px; letter-spacing: .14em; color: var(--c); font-weight: 600; margin: 28px 0 8px; text-transform: uppercase; }
+  .step { position: relative; padding: 12px 14px 12px 52px; margin: 10px 0; border: 1px solid rgba(var(--rgb),.3); border-radius: 14px; background: rgba(3,20,32,.7); }
+  .step b.n { position: absolute; left: 12px; top: 12px; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--c); color: var(--c); display: grid; place-items: center; font-size: 14px; }
+  code, kbd { background: #031826; border: 1px solid rgba(var(--rgb),.35); border-radius: 6px; padding: 1px 6px; font: 14px ui-monospace, Consolas, monospace; color: #fff; }
+  pre { background: #031826; border: 1px solid rgba(var(--rgb),.35); border-radius: 10px; padding: 10px 12px; overflow-x: auto; font: 14px ui-monospace, Consolas, monospace; color: #fff; margin: 8px 0 0; }
+  a { color: var(--c); }
+  .btn { display: inline-block; margin-top: 8px; padding: 10px 16px; border-radius: 12px; border: 1px solid var(--c); background: rgba(var(--rgb),.15); color: #fff; text-decoration: none; font-weight: 600; }
+  .warn { border-color: rgba(255,180,70,.5); background: rgba(60,35,5,.5); }
+  .warn b { color: #ffc46b; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 8px; }
+  td, th { border-bottom: 1px solid rgba(var(--rgb),.2); padding: 7px 6px; text-align: left; vertical-align: top; }
+  th { color: var(--c); font-weight: 600; }
+  small { color: #7fa3b5; }
+</style></head>
+<body><main>
+<h1>JARVIS PC · MARK 58</h1>
+<p class="sub">Installer le Jarvis de FatihMakes (Mark LVIII) sur ton PC Windows et le relier à ton Jarvis iPhone.</p>
+
+<div class="step warn"><b class="n">!</b><b>À lire d'abord.</b> Mark LVIII est créé par <b>FatihMakes</b> (<a href="https://www.youtube.com/@FatihMakes" target="_blank" rel="noopener">sa chaîne YouTube</a>, avec une vidéo d'installation). Sa licence (CC BY-NC 4.0) permet de l'utiliser gratuitement pour toi, mais pas de le revendre. Le « Pont iPhone » plus bas est un petit plugin écrit pour ton Jarvis.<br>
+Ne montre jamais ta <b>clé Gemini</b> ni ton <b>code de synchro</b> à personne : avec ce code, quelqu'un pourrait donner des ordres à ton PC.</div>
+
+<h2>1 · Installer Mark LVIII sur le PC</h2>
+<div class="step"><b class="n">1</b>Installe <b>Python 3.12</b> depuis <a href="https://www.python.org/downloads/windows/" target="_blank" rel="noopener">python.org</a> (prends 3.11, 3.12 ou 3.13).<br>⚠️ Sur le premier écran de l'installation, coche <b>« Add python.exe to PATH »</b>.</div>
+<div class="step"><b class="n">2</b>Fais un clic droit sur <code>Mark-LVIII-main.zip</code> → <b>Extraire tout…</b> Mets le dossier dans <code>Documents</code>, par exemple.</div>
+<div class="step"><b class="n">3</b>Ouvre le dossier <code>Mark-LVIII-main</code>. Clique dans la barre d'adresse de l'explorateur, tape <kbd>cmd</kbd> et appuie sur Entrée. Une fenêtre noire s'ouvre. Tape :
+<pre>python setup.py</pre><small>Ça installe tout ce qu'il faut (quelques minutes). Si Windows demande l'autorisation réseau, accepte pour les réseaux privés.</small></div>
+<div class="step"><b class="n">4</b>Crée ta clé Gemini gratuite sur <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">aistudio.google.com</a> (bouton « Create API key »). Tu peux aussi reprendre celle de ton Jarvis iPhone.</div>
+<div class="step"><b class="n">5</b>Lance Jarvis :
+<pre>python main.py</pre>Au premier lancement, colle ta clé quand il la demande. C'est prêt : parle-lui, par exemple « ouvre Chrome » ou « baisse le son ».<br><small>Astuce : dans le menu <b>SETUP</b> en bas, « CREATE DESKTOP SHORTCUT » crée un raccourci sur le bureau.</small></div>
+
+<h2>2 · Relier ton iPhone au PC</h2>
+<div class="step"><b class="n">1</b>Télécharge le plugin sur le PC :<br><a class="btn" href="jarvis_iphone.py" download>⬇ jarvis_iphone.py</a><br>Mets-le dans le dossier <code>Mark-LVIII-main\plugins\</code>, puis relance Mark LVIII (<code>python main.py</code>).</div>
+<div class="step"><b class="n">2</b>Sur l'iPhone : Jarvis → <b>⚙ Réglages</b> → <b>Mes appareils</b> → <b>✨ Créer un code</b> (ou garde ton code actuel s'il en a déjà un).</div>
+<div class="step"><b class="n">3</b>Sur le PC : menu <b>SETUP</b> en bas → <b>⚙ PLUGIN SETTINGS</b> → <b>Pont iPhone</b>. Recopie le même code, puis appuie sur <b>TESTER</b>. Ton iPhone doit dire « Le PC est relié ».</div>
+<div class="step"><b class="n">4</b>Sur l'iPhone, dis par exemple :
+<table>
+<tr><th>Tu dis à l'iPhone</th><th>Le PC fait</th></tr>
+<tr><td>« Sur le PC, ouvre Chrome »</td><td>ouvre Chrome et répond sur l'iPhone</td></tr>
+<tr><td>« Sur le PC, baisse le son à 20 »</td><td>règle le volume du PC</td></tr>
+<tr><td>« Sur le PC, mets Spotify à gauche de l'écran »</td><td>déplace la fenêtre</td></tr>
+<tr><td>« Demande au PC de chercher des billets pour Lyon »</td><td>fait la recherche et te répond</td></tr>
+<tr><td>« Le PC est en ligne ? »</td><td>vérifie que le Jarvis du PC est lancé</td></tr>
+</table>
+Et dans l'autre sens, dis au Jarvis du PC « <b>envoie ça sur mon iPhone</b> » : le texte arrive sur ton téléphone.</div>
+
+<h2>Sécurité</h2>
+<div class="step"><b class="n">🔒</b>Les ordres passent par le relais gratuit ntfy.sh, chiffrés avec ton code (AES-256). Sans le code, personne ne peut les lire ni en envoyer.<br>
+Un ordre vieux de plus de 90 secondes est ignoré, et le même ordre n'est jamais exécuté deux fois.<br>
+Si le PC est verrouillé par Face Lock, il refuse les ordres.<br>
+Pour couper le pont : dans <b>Pont iPhone</b>, désactive « Accepter les ordres venant de l'iPhone ».</div>
+
+<h2>Ça ne marche pas ?</h2>
+<div class="step"><b class="n">?</b>
+<b>« python » n'est pas reconnu</b> : réinstalle Python en cochant « Add python.exe to PATH ».<br>
+<b>« Le PC ne répond pas »</b> : vérifie que Mark LVIII est lancé, que le plugin est dans <code>plugins\</code> et que le code est exactement le même des deux côtés.<br>
+<b>Le PC dort</b> : un ordre de l'iPhone le réveille tout seul.<br>
+<b>Erreur pendant setup.py</b> : relance la commande. Si un module manque, installe-le avec <code>pip install nom_du_module</code>.</div>
+<p><small><a href="../">← Retour à Jarvis</a></small></p>
+</main></body></html>

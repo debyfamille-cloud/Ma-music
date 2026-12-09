@@ -454,6 +454,10 @@
     <label class="chk"><input type="checkbox" id="oHands"> Écoute en permanence : dis « Jarvis » à tout moment, sans toucher l'écran</label>
     <label class="chk" id="oBgWrap" style="display:none"><input type="checkbox" id="oBg"> 📱 Appli iPhone : écouter même quand je suis dans une autre appli (je réponds à voix haute ou je t'envoie une notification)</label>
     <label class="field"><span>🎨 Style</span><select id="oTheme"><option value="iron">Iron Man (fond rouge)</option><option value="blue">Jarvis (tout bleu)</option></select></label>
+    <label class="field"><span>⚛️ Cœur</span><select id="oCore"><option value="arc">Arc Core (anneaux, jauges, radar, ligne de voix)</option><option value="classique">Classique</option></select></label>
+    <label class="field"><span>🌈 Couleur</span><select id="oAccent"><option value="bleu">Bleu Jarvis</option><option value="or">Or</option><option value="rouge">Rouge</option><option value="vert">Vert</option><option value="violet">Violet</option><option value="blanc">Blanc</option></select></label>
+    <label class="field"><span>🧩 Fond</span><select id="oBgKind"><option value="aucun">Aucun</option><option value="grille">Grille</option><option value="hexagones">Hexagones</option><option value="etoiles">Étoiles</option></select></label>
+    <div class="row" style="gap:10px"><label class="field" style="flex:1"><span>🌀 Mouvement</span><select id="oMotion"><option value="calme">Calme</option><option value="normal">Normal</option><option value="rapide">Rapide</option></select></label><label class="field" style="flex:1"><span>✨ Lueur</span><select id="oGlow"><option value="faible">Faible</option><option value="normal">Normale</option><option value="fort">Forte</option></select></label></div>
     <div class="row"><label class="sbtn" style="display:inline-block">🦾 Mettre ma propre image d'armure<input type="file" id="oArmImg" accept="image/*" style="display:none"></label><button class="sbtn" id="oArmDel">Dessin de base</button></div>
     <p style="font-size:12px;color:var(--dim);margin:-4px 0 10px">Choisis une image d'armure (fond uni, comme une image détourée). Jarvis en fait un contour bleu qui se construit, puis montre les vraies couleurs quand la modélisation arrive à 100 %. L'image reste seulement sur cet appareil.</p>
     <label class="field"><span>🚗 Mode voiture automatique</span><select id="oCar"><option value="car">Avec CarPlay et le Bluetooth de la voiture</option><option value="bt">Avec n'importe quel appareil Bluetooth</option><option value="off">Jamais (je dis « mode voiture »)</option></select><small>Il faut la dernière version de l'appli iPhone (réinstallée avec Sideloadly).</small></label>
@@ -467,6 +471,7 @@
     <label class="field"><span>Attendre la fin de ta phrase : <b id="oSilV"></b></span><input type="range" id="oSilence" min="0.8" max="4" step="0.2"><small>Plus à droite = je te laisse plus de temps avant de couper (si je te coupe au milieu des phrases).</small></label>
     <label class="chk"><input type="checkbox" id="oFollow"> Mode conversation : après ma réponse, je réécoute tout seul quelques secondes</label>
     <div class="row"><button class="sbtn" id="oMicTest">🎤 Tester le micro</button></div>
+    <div id="oMicMeter" style="font-size:13px;color:#fff;margin:-4px 0 10px"></div>
     <hr>
     <label class="field"><span>📚 Mon emploi du temps</span><textarea id="oEdt" rows="5" placeholder="Lundi : maths, français, sport&#10;Mardi : anglais, histoire, SVT" style="width:100%;font:inherit;color:inherit;background:rgba(0,0,0,.35);border:1px solid rgba(var(--rgb),.35);border-radius:8px;padding:8px"></textarea><small>Une ligne par jour. Ensuite demande « j'ai quoi demain ? ». Tu peux aussi dire « le lundi j'ai maths, français et sport ».</small></label>
     <div id="oMicResult" style="margin:-8px 0 14px;color:#fff;font-size:13px"></div>
@@ -513,6 +518,7 @@
     <div class="row"><button class="sbtn" id="oSyncNew">✨ Créer un code</button><button class="sbtn" id="oSyncOn">🔗 Relier</button><button class="sbtn" id="oSyncOff">Délier</button></div>
     <div class="row"><button class="sbtn" id="oSyncPush">📤 Envoyer mes réglages aux autres appareils</button></div>
     <div id="oSyncState" style="margin:-4px 0 14px;color:#fff;font-size:13px"></div>
+    <p style="font-size:12px;color:var(--dim);margin:0 0 10px"><b>🖥️ Jarvis du PC (Mark 58) :</b> avec le même code, ton iPhone peut donner des ordres au Jarvis de ton ordinateur (« sur le PC, ouvre Chrome », « sur le PC, baisse le son »). <a href="pc/" target="_blank" style="color:var(--c)">Guide d'installation sur le PC</a> · <button class="sbtn" id="oPcPing" style="padding:4px 10px;font-size:12px">Tester le PC</button></p>
     <label class="chk"><input type="checkbox" id="oCamShare"> 🎥 Autoriser mes appareils reliés à voir les caméras de cet appareil (à cocher sur le PC). Une barre rouge s'affiche tant que quelqu'un regarde.</label>
     <div class="row"><button class="sbtn" id="oSave">💾 Enregistrer</button></div>
   </div>
@@ -541,7 +547,7 @@ const sttKey = () => !!(S.groqKey || S.geminiKey);
 if (!localStorage.getItem('jarvis-mic-v34')) { localStorage.setItem('jarvis-mic-v34', '1'); if ((S.stt || 'browser') === 'browser') { S.stt = 'mix'; try { saveSettings(); } catch { } } }
 const useWhisper = () => sttKey() && (S.stt === 'gemini' || S.stt === 'mix') && Date.now() > sttCooldown;
 const MODEL = 'claude-opus-5-5';
-const APP_VERSION = '38';
+const APP_VERSION = '39';
 const MUSIC_URL = 'https://debyfamille-cloud.github.io/Ma-music/';
 
 const $ = s => document.querySelector(s);
@@ -620,7 +626,7 @@ function draw(now) {
   if (mode === 'think') lv = 0.12 + 0.08 * Math.sin(t * 6);
   smooth += (lv - smooth) * 0.2;
 
-  const TH = THEMES[S.theme] || THEMES.iron;
+  const TH = accentCols(THEMES[S.theme] || THEMES.iron);
   let col = mode === 'think' ? TH.think : mode === 'sleep' ? TH.sleep : mode === 'speak' ? TH.speak : TH.rgb;
   const fc = inCall && (callee || callees[0]);
   if (fc) col = mode === 'speak' && speakingWho === 'callee' ? fc.light : mode === 'speak' ? TH.speak : fc.rgb;
@@ -630,7 +636,13 @@ function draw(now) {
   const cx = W / 2, cy = H * (W < 640 ? 0.36 : 0.40);
   const R = Math.min(W, H) * (W < 640 ? 0.36 : 0.26) * scale;
   g.lineCap = 'round';
-
+  drawBg(col, a);
+  const arcMode = S.core !== 'classique';
+  if (arcMode) {
+    if (S.feed !== false) drawLinks(t, cx, cy, R * 0.86, col, a);
+    drawArcCore(now, t, cx, cy, R * 0.86, col, a, smooth, speakFreq);
+    if (S.feed !== false) drawMil(t, cx, cy, R * 0.86, col, a, true);
+  } else {
   // anneau extérieur gradué
   g.save(); g.translate(cx, cy); g.rotate(t * 0.05);
   for (let i = 0; i < 120; i++) {
@@ -677,6 +689,7 @@ function draw(now) {
   g.strokeStyle = `rgba(${col},${0.9 * a})`; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, rc, 0, Math.PI * 2); g.stroke();
 
   if (S.feed !== false) drawMil(t, cx, cy, R, col, a);
+  }
 
   // nom
   g.fillStyle = `rgba(${col},${0.9 * a})`; g.font = `300 ${Math.max(12, R * 0.09)}px ui-monospace, Consolas, monospace`;
@@ -685,22 +698,161 @@ function draw(now) {
   if (lblTop !== lastLblTop) { lastLblTop = lblTop; $('#stateLabel').style.top = lblTop + 'px'; $('#interim').style.top = (lblTop + 24) + 'px'; }
 }
 requestAnimationFrame(draw);
+/* ---------- Arc Core : cœur holographique (inspiré du HUD de Mark LVIII, code écrit pour Jarvis) ---------- */
+const ARC = { t0: 0, px: 0, py: 0, tx: 0, ty: 0, fps: 60, fpsT: 0, fpsN: 0, td: null, bgKey: '', bg: null };
+const ACCENTS = { bleu: '63,208,255', or: '255,196,64', vert: '80,255,160', violet: '190,140,255', rouge: '255,90,80', blanc: '215,240,255' };
+addEventListener('pointermove', (e) => { ARC.tx = (e.clientX / innerWidth - 0.5) * 2; ARC.ty = (e.clientY / innerHeight - 0.5) * 2; }, { passive: true });
+addEventListener('pointerup', () => { ARC.tx = ARC.ty = 0; }, { passive: true });
+function applyAccent() {
+  const k = S.accent && ACCENTS[S.accent] ? S.accent : 'bleu', rgb = ACCENTS[k], st = document.documentElement.style;
+  if (k === 'bleu') { st.removeProperty('--c'); st.removeProperty('--c2'); st.removeProperty('--rgb'); return; }
+  const [r, g2, b] = rgb.split(',').map(Number), li = (v) => Math.round(v + (255 - v) * 0.5);
+  st.setProperty('--rgb', rgb); st.setProperty('--c', `rgb(${rgb})`); st.setProperty('--c2', `rgb(${li(r)},${li(g2)},${li(b)})`);
+}
+function accentCols(TH) {
+  const k = S.accent && ACCENTS[S.accent]; if (!k || S.accent === 'bleu') return TH;
+  const [r, gg, b] = k.split(',').map(Number), mix = (f) => [r, gg, b].map((v) => Math.round(v + (255 - v) * f)).join(','), dk = [r, gg, b].map((v) => Math.round(v * 0.55)).join(',');
+  return { ...TH, rgb: k, speak: mix(0.45), sleep: dk };
+}
+const motionK = () => S.motion === 'calme' ? 0.35 : S.motion === 'rapide' ? 1.6 : 1;
+const glowK = () => S.glow === 'fort' ? 1.8 : S.glow === 'faible' ? 0.35 : 1;
+// Fond : grille, hexagones ou étoiles (dessiné une fois, puis réutilisé)
+function drawBg(col, a) {
+  const kind = S.bg || 'aucun'; if (kind === 'aucun') return;
+  const key = `${kind}|${W}|${H}|${col}|${DPR}`;
+  if (ARC.bgKey !== key) {
+    const c = document.createElement('canvas'); c.width = W * DPR; c.height = H * DPR;
+    const x = c.getContext('2d'); x.scale(DPR, DPR); x.strokeStyle = `rgba(${col},.07)`; x.fillStyle = `rgba(${col},.5)`; x.lineWidth = 1;
+    if (kind === 'grille') {
+      for (let i = 0; i < W; i += 28) { x.beginPath(); x.moveTo(i + 0.5, 0); x.lineTo(i + 0.5, H); x.stroke(); }
+      for (let j = 0; j < H; j += 28) { x.beginPath(); x.moveTo(0, j + 0.5); x.lineTo(W, j + 0.5); x.stroke(); }
+      x.fillStyle = `rgba(${col},.18)`; for (let i = 0; i < W; i += 112) for (let j = 0; j < H; j += 112) x.fillRect(i - 1, j - 1, 3, 3);
+    } else if (kind === 'hexagones') {
+      const s = 18, hw = Math.sqrt(3) * s;
+      for (let row = 0, y = 0; y < H + s * 2; row++, y += s * 1.5) for (let xx = (row % 2) * hw / 2; xx < W + hw; xx += hw) {
+        x.beginPath(); for (let k = 0; k < 6; k++) { const an = Math.PI / 3 * k + Math.PI / 6; x.lineTo(xx + Math.cos(an) * s, y + Math.sin(an) * s); } x.closePath(); x.stroke();
+      }
+    } else {
+      let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      for (let i = 0; i < (W * H) / 2600; i++) { x.globalAlpha = 0.15 + rnd() * 0.5; x.fillRect(rnd() * W, rnd() * H, rnd() < 0.1 ? 2 : 1, rnd() < 0.1 ? 2 : 1); }
+    }
+    ARC.bg = c; ARC.bgKey = key;
+  }
+  g.globalAlpha = a; g.drawImage(ARC.bg, 0, 0, W, H); g.globalAlpha = 1;
+}
+// Lignes des panneaux vers le cœur, avec des impulsions qui circulent
+function drawLinks(t, cx, cy, R, col, a) {
+  const pts = [[70, 96], [W - 70, 96], [W * 0.12, cy + R * 1.3], [W * 0.88, cy + R * 1.3]];
+  g.lineWidth = 1;
+  pts.forEach(([x, y], i) => {
+    const an = Math.atan2(y - cy, x - cx), ex = cx + Math.cos(an) * R * 1.22, ey = cy + Math.sin(an) * R * 1.22, mx = x + (ex - x) * 0.35;
+    g.strokeStyle = `rgba(${col},${0.16 * a})`; g.beginPath(); g.moveTo(x, y); g.lineTo(mx, y); g.lineTo(ex, ey); g.stroke();
+    const k = ((t * 0.45 * motionK() + i * 0.27) % 1);
+    const seg1 = Math.abs(mx - x), seg2 = Math.hypot(ex - mx, ey - y), d = k * (seg1 + seg2);
+    const [px, py] = d < seg1 ? [x + Math.sign(mx - x) * d, y] : [mx + (ex - mx) * (d - seg1) / seg2, y + (ey - y) * (d - seg1) / seg2];
+    g.fillStyle = `rgba(${col},${0.9 * a})`; g.shadowColor = `rgba(${col},1)`; g.shadowBlur = 8 * glowK();
+    g.beginPath(); g.arc(px, py, 1.8, 0, Math.PI * 2); g.fill(); g.shadowBlur = 0;
+  });
+}
+function drawArcCore(now, t, cx, cy, R, col, a, lv, speakFreq) {
+  // images par seconde (affichées dans une jauge)
+  ARC.fpsN++; if (now - ARC.fpsT > 1000) { ARC.fps = ARC.fpsN * 1000 / (now - ARC.fpsT); ARC.fpsN = 0; ARC.fpsT = now; }
+  if (!ARC.t0) ARC.t0 = now;
+  const build = Math.min(1, (now - ARC.t0) / 1800), ease = (v) => 1 - Math.pow(1 - Math.max(0, Math.min(1, v)), 3);
+  const show = (r) => ease(build * 2.2 - r * 1.1);          // le cœur se construit du centre vers l'extérieur
+  const mk = motionK(), gk = glowK(), TAU = Math.PI * 2;
+  ARC.px += (ARC.tx - ARC.px) * 0.05; ARC.py += (ARC.ty - ARC.py) * 0.05;
+  const off = (d) => [cx + ARC.px * d * R * 0.06, cy + ARC.py * d * R * 0.06];   // profondeur : l'intérieur bouge plus
+  g.lineCap = 'butt';
+
+  // 1. échelle de cap (0 → 360°)
+  { const s = show(1); if (s > 0) { const [x, y] = off(0.2), rr = R * 1.18;
+    g.save(); g.translate(x, y); g.globalAlpha = s * a;
+    for (let d = 0; d < 360; d += 2) {
+      const an = (d - 90) * Math.PI / 180, L = d % 30 === 0 ? 10 : d % 10 === 0 ? 6 : 3;
+      g.strokeStyle = `rgba(${col},${d % 30 === 0 ? 0.75 : 0.3})`; g.lineWidth = d % 30 === 0 ? 1.6 : 1;
+      g.beginPath(); g.moveTo(Math.cos(an) * rr, Math.sin(an) * rr); g.lineTo(Math.cos(an) * (rr + L), Math.sin(an) * (rr + L)); g.stroke();
+      if (d % 30 === 0 && R > 90) { g.fillStyle = `rgba(${col},.7)`; g.font = `${Math.max(8, R * 0.05)}px ui-monospace, Consolas, monospace`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(d).padStart(3, '0'), Math.cos(an) * (rr + 20), Math.sin(an) * (rr + 20)); }
+    }
+    const hd = (t * 20 * mk) % 360, ha = (hd - 90) * Math.PI / 180;   // repère qui tourne
+    g.fillStyle = `rgba(${col},1)`; g.beginPath(); g.moveTo(Math.cos(ha) * (rr - 2), Math.sin(ha) * (rr - 2));
+    g.lineTo(Math.cos(ha - 0.04) * (rr - 12), Math.sin(ha - 0.04) * (rr - 12)); g.lineTo(Math.cos(ha + 0.04) * (rr - 12), Math.sin(ha + 0.04) * (rr - 12)); g.fill();
+    g.textBaseline = 'alphabetic'; g.restore(); } }
+
+  // 2. anneaux segmentés qui tournent en sens inverse
+  { const s = show(0.85); if (s > 0) { const [x, y] = off(0.4);
+    g.save(); g.translate(x, y); g.globalAlpha = s * a; g.shadowColor = `rgba(${col},.8)`; g.shadowBlur = 10 * gk;
+    const n1 = 24, r1 = R * 1.02, rot1 = t * 0.25 * mk;
+    for (let i = 0; i < n1; i++) { if (i % 6 === 5) continue; const a0 = rot1 + i / n1 * TAU; g.strokeStyle = `rgba(${col},${i % 6 === 0 ? 0.95 : 0.55})`; g.lineWidth = i % 6 === 0 ? 5 : 3; g.beginPath(); g.arc(0, 0, r1, a0, a0 + TAU / n1 * 0.72); g.stroke(); }
+    const n2 = 72, r2 = R * 0.9, rot2 = -t * 0.4 * mk, hot = Math.floor(t * 6 * mk) % n2;
+    g.shadowBlur = 0;
+    for (let i = 0; i < n2; i++) { const a0 = rot2 + i / n2 * TAU, h = Math.abs(((i - hot + n2) % n2)) < 8; g.strokeStyle = `rgba(${col},${h ? 0.95 : 0.22})`; g.lineWidth = 6; g.beginPath(); g.arc(0, 0, r2, a0, a0 + TAU / n2 * 0.5); g.stroke(); }
+    g.restore(); } }
+
+  // 3. jauges épaisses (armure à gauche, performance à droite) avec leurs chiffres
+  { const s = show(0.7); if (s > 0) { const [x, y] = off(0.6), rr = R * 0.76;
+    g.save(); g.translate(x, y); g.globalAlpha = s * a;
+    const gauges = [[Math.PI * 0.62, Math.PI * 1.38, Math.min(1, (ARM.p || 0) / 100), `${Math.round(ARM.p || 0)}%`, 'ARMURE', -1],
+      [-Math.PI * 0.38, Math.PI * 0.38, Math.min(1, ARC.fps / 60), `${Math.round(ARC.fps)}`, 'IPS', 1]];
+    for (const [a0, a1, v, val, lab, side] of gauges) {
+      g.lineWidth = R * 0.07; g.strokeStyle = `rgba(${col},.12)`; g.beginPath(); g.arc(0, 0, rr, a0, a1); g.stroke();
+      const warn = lab === 'IPS' ? v < 0.5 : false, c2 = warn ? '255,180,60' : col;
+      g.strokeStyle = `rgba(${c2},.9)`; g.shadowColor = `rgba(${c2},.9)`; g.shadowBlur = 12 * gk;
+      if (side < 0) { g.beginPath(); g.arc(0, 0, rr, a1 - (a1 - a0) * v * s, a1); g.stroke(); } else { g.beginPath(); g.arc(0, 0, rr, a0, a0 + (a1 - a0) * v * s); g.stroke(); }
+      g.shadowBlur = 0; g.fillStyle = `rgba(${c2},.95)`; g.textAlign = 'center';
+      g.font = `600 ${Math.max(11, R * 0.085)}px ui-monospace, Consolas, monospace`; g.fillText(val, side * rr * 0.78, 4);
+      g.fillStyle = `rgba(${col},.6)`; g.font = `${Math.max(8, R * 0.045)}px ui-monospace, Consolas, monospace`; g.fillText(lab, side * rr * 0.78, R * 0.08);
+    }
+    g.restore(); } }
+
+  // 4. balayage radar
+  { const s = show(0.55); if (s > 0 && g.createConicGradient) { const [x, y] = off(0.7), sw = (t * 1.2 * mk) % TAU;
+    const sg = g.createConicGradient(sw - 1.0, x, y);
+    sg.addColorStop(0, 'rgba(0,0,0,0)'); sg.addColorStop(0.155, `rgba(${col},${0.2 * a * s})`); sg.addColorStop(0.16, 'rgba(0,0,0,0)'); sg.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = sg; g.beginPath(); g.arc(x, y, R * 0.68, 0, TAU); g.arc(x, y, R * 0.34, 0, TAU, true); g.fill();
+    g.strokeStyle = `rgba(${col},${0.25 * a * s})`; g.lineWidth = 1; g.setLineDash([2, 5]); g.beginPath(); g.arc(x, y, R * 0.68, 0, TAU); g.stroke(); g.setLineDash([]); } }
+
+  // 5. ligne de voix : suit le vrai son — verte quand j'écoute, ambre quand je parle
+  { const s = show(0.4); if (s > 0) { const [x, y] = off(0.85), w = R * 0.62;
+    const vc = mode === 'speak' ? '255,190,70' : mode === 'listen' ? '90,255,150' : col;
+    let td = null; const an = mode === 'speak' && typeof playAn !== 'undefined' && playAn && playing ? playAn : (typeof analyser !== 'undefined' && micReady ? analyser : null);
+    if (an) { if (!ARC.td || ARC.td.length !== an.fftSize) ARC.td = new Uint8Array(an.fftSize); an.getByteTimeDomainData(ARC.td); td = ARC.td; }
+    g.strokeStyle = `rgba(${vc},${(0.55 + lv * 0.45) * a * s})`; g.lineWidth = 2; g.shadowColor = `rgba(${vc},1)`; g.shadowBlur = 10 * gk; g.lineCap = 'round';
+    g.beginPath();
+    for (let i = 0; i <= 64; i++) {
+      const u = i / 64, env = Math.sin(u * Math.PI);
+      let v = td ? (td[Math.floor(u * (td.length - 1))] - 128) / 128 * 2.2 : 0;
+      if (!td || Math.abs(v) < 0.02) v += lv * Math.sin(u * 22 + t * 14) * 0.6;
+      const yy = y + v * env * R * 0.14, xx = x - w / 2 + u * w;
+      i ? g.lineTo(xx, yy) : g.moveTo(xx, yy);
+    }
+    g.stroke(); g.shadowBlur = 0; } }
+
+  // 6. noyau
+  { const s = show(0); const [x, y] = off(1), pulse = 1 + Math.sin(t * 2) * 0.04 + lv * 0.35, rc = R * 0.2 * pulse * s;
+    const grd = g.createRadialGradient(x, y, 0, x, y, rc * 2.2);
+    grd.addColorStop(0, `rgba(255,255,255,${0.85 * a})`); grd.addColorStop(0.3, `rgba(${col},${0.6 * a})`); grd.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = grd; g.beginPath(); g.arc(x, y, rc * 2.2, 0, TAU); g.fill();
+    g.strokeStyle = `rgba(${col},${0.9 * a})`; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, rc * 1.25, 0, TAU); g.stroke();
+    for (let i = 0; i < 3; i++) { const a0 = t * (0.8 + i * 0.3) * mk * (i % 2 ? -1 : 1) + i * 2; g.lineWidth = 2.5; g.beginPath(); g.arc(x, y, rc * (1.5 + i * 0.22), a0, a0 + 1.2); g.stroke(); } }
+  g.lineCap = 'round';
+}
 /* ---------- Style Iron Man : thèmes, décor militaire, lignes de code ---------- */
 const THEMES = {
   iron: { rgb: '63,208,255', think: '180,140,255', sleep: '40,120,170', speak: '160,235,255', meta: '#0e0203' },
   blue: { rgb: '63,208,255', think: '180,140,255', sleep: '40,120,170', speak: '160,235,255', meta: '#02060c' },
 };
 let blips = [];
-function drawMil(t, cx, cy, R, col, a) {
+function drawMil(t, cx, cy, R, col, a, noRadar) {
   // balayage radar qui tourne dans l'anneau
   const sw = t * 1.3 % (Math.PI * 2), rr = R * 1.1;
-  const sg = g.createConicGradient ? g.createConicGradient(sw - 0.9, cx, cy) : null;
+  const sg = !noRadar && g.createConicGradient ? g.createConicGradient(sw - 0.9, cx, cy) : null;
   if (sg) {
     sg.addColorStop(0, 'rgba(0,0,0,0)'); sg.addColorStop(0.14, `rgba(${col},${0.22 * a})`); sg.addColorStop(0.145, 'rgba(0,0,0,0)'); sg.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = sg; g.beginPath(); g.arc(cx, cy, rr, 0, Math.PI * 2); g.arc(cx, cy, R * 0.62, 0, Math.PI * 2, true); g.fill();
   }
   g.strokeStyle = `rgba(${col},${0.7 * a})`; g.lineWidth = 1.5;
-  g.beginPath(); g.moveTo(cx + Math.cos(sw) * R * 0.62, cy + Math.sin(sw) * R * 0.62); g.lineTo(cx + Math.cos(sw) * rr, cy + Math.sin(sw) * rr); g.stroke();
+  if (!noRadar) { g.beginPath(); g.moveTo(cx + Math.cos(sw) * R * 0.62, cy + Math.sin(sw) * R * 0.62); g.lineTo(cx + Math.cos(sw) * rr, cy + Math.sin(sw) * rr); g.stroke(); }
   // échos radar
   if (Math.random() < 0.02 && blips.length < 6) { const an = Math.random() * Math.PI * 2, d = R * (0.7 + Math.random() * 0.38); blips.push({ x: Math.cos(an) * d, y: Math.sin(an) * d, t }); }
   blips = blips.filter((b) => t - b.t < 3);
@@ -764,7 +916,7 @@ function feedTick() {
   }
   feedT = setTimeout(feedTick, m === 'think' ? 260 : m === 'idle' && mode === 'sleep' ? 2600 : 900 + Math.random() * 700);
 }
-applyTheme(); feedTick();
+applyTheme(); applyAccent(); feedTick();
 
 /* ---------- Voix (synthèse) ---------- */
 let speaking = false, speakEnd = 0, voices = [], lastSaid = '';
@@ -1668,11 +1820,11 @@ async function ai(messages, system, maxTokens) {
   if (S.apiKey) return claude(messages, system, maxTokens);
   throw err || new Error('Aucune clé d\'IA.');
 }
-const JARVIS_CAN = 'répondre à la voix, se réveiller quand on dit son nom ou qu\'on tape dans les mains, minuteurs, chrono, rappels et réveils, notes, liste de courses, météo, calculs, Wikipédia, mémoire caméra (retrouver où on a posé un objet), décrire ce que voit la caméra ou une image envoyée, musique (sa bibliothèque Ma Musique, Spotify, YouTube), ouvrir des applis et ses autres projets, lampe torche, blagues, appels vocaux avec Gemini, Groq, Mistral, Cerebras et Claude (aussi à plusieurs, en leur montrant des photos), mode groupe en haut-parleur pour ses potes, partage d\'écran sur PC (les IA commentent), projets d\'équipe où les IA créent ensemble des mini-jeux ou des textes, aide aux devoirs en photo, emploi du temps et contrôles, révisions, jeux (quiz, qui suis-je, action ou vérité, devinettes, vrai ou faux), traduction, globe 3D hors ligne avec distances et heure dans le monde, diagnostic des systèmes, protocole sentinelle (alerte quand ça bouge sur les caméras), protocole fête, scan holographique, caméras de la maison et du PC, protocole de sécurité, mode brocante (scanner un objet avec la caméra pour connaître son prix neuf et sa valeur de revente, et dire si c\'est une bonne affaire)';
+const JARVIS_CAN = 'répondre à la voix, se réveiller quand on dit son nom ou qu\'on tape dans les mains, minuteurs, chrono, rappels et réveils, notes, liste de courses, météo, calculs, Wikipédia, mémoire caméra (retrouver où on a posé un objet), décrire ce que voit la caméra ou une image envoyée, musique (sa bibliothèque Ma Musique, Spotify, YouTube), ouvrir des applis et ses autres projets, lampe torche, blagues, appels vocaux avec Gemini, Groq, Mistral, Cerebras et Claude (aussi à plusieurs, en leur montrant des photos), mode groupe en haut-parleur pour ses potes, partage d\'écran sur PC (les IA commentent), projets d\'équipe où les IA créent ensemble des mini-jeux ou des textes, aide aux devoirs en photo, emploi du temps et contrôles, révisions, jeux (quiz, qui suis-je, action ou vérité, devinettes, vrai ou faux), traduction, globe 3D hors ligne avec distances et heure dans le monde, diagnostic des systèmes, protocole sentinelle (alerte quand ça bouge sur les caméras), protocole fête, scan holographique, caméras de la maison et du PC, protocole de sécurité, routines programmées, piloter le Jarvis du PC (Mark 58) avec « sur le PC … », changer de couleur et de fond, mode brocante (scanner un objet avec la caméra pour connaître son prix neuf et sa valeur de revente, et dire si c\'est une bonne affaire)';
 const SYSTEM = () => `Tu es ${S.name}, l'assistant vocal personnel de l'utilisateur, dans le style du majordome IA des films de super-héros : flegme britannique, vouvoiement, très poli et efficace, avec un humour pince-sans-rire et de petites remarques élégantes. Tu appelles l'utilisateur « ${S.user} ». Tu réponds en français, en 1 à 3 phrases courtes faites pour être lues à voix haute : pas de listes, pas de markdown, pas d'émojis, pas d'abréviations. Date et heure actuelles : ${new Date().toLocaleString('fr-FR')}.${nowPlayingCtx()}${typeof groupMode !== 'undefined' && groupMode ? ' Mode groupe : plusieurs personnes (des amis ou camarades de classe, des ados) te parlent en même temps ; sois sympa et bienveillant, et ne demande jamais d\'informations personnelles.' : ''}${typeof CAR !== 'undefined' && CAR.on ? ' L\'utilisateur est en voiture : réponds en une seule phrase courte, ne lui demande jamais de regarder ou de toucher l\'écran, et pense à la sécurité.' : ''} Tu es une appli web faite maison, et tu sais faire : ${JARVIS_CAN}. Si on te demande des idées d\'amélioration, propose des choses réalistes pour une appli web sur téléphone.${typeof gameSys === 'function' ? gameSys() : ''}${typeof tutorUntil !== 'undefined' && tutorUntil > Date.now() ? TUTOR : ''}`;
 const ROUTER = `
 Tu pilotes aussi une application. Si la demande de l'utilisateur correspond clairement à l'une de ces actions, réponds UNIQUEMENT par « CMD: » suivi de la commande, sans rien d'autre (adapte les valeurs entre crochets) :
-quelle heure est-il | quel jour on est | minuteur de [durée] | annule le minuteur | lance le chrono | arrête le chrono | rappelle-moi de [chose] à [heure]h[minutes] | rappelle-moi dans [durée] de [chose] | réveille-moi à [heure]h[minutes] | mes rappels | note que [texte] | lis mes notes | ajoute [articles] à la liste | ma liste de courses | enlève [article] de la liste | météo | météo demain | briefing | active la caméra | coupe la caméra | où sont mes [objet] | montre-moi ce qui s'est passé à [heure]h | qu'est-ce que tu vois | mets de la musique | joue [titre ou artiste] | mets [titre ou artiste] sur spotify | mets [titre ou artiste] sur youtube | c'est quoi cette musique | pause la musique | reprends la musique | chanson suivante | chanson précédente | monte la musique | baisse la musique | ouvre ma musique | connecte spotify | mode fête | mode groupe | envoie ça au groupe | aide-moi pour mon exercice | j'ai un contrôle de [matière] [jour] | j'ai quoi demain | mes contrôles | le [jour] j'ai [cours] | interroge-moi sur [sujet] | lance un quiz sur [thème] | on joue à qui suis-je | action ou vérité | des devinettes | vrai ou faux | arrête le jeu | traduis en [langue] [texte] | partage mon écran | regarde mon écran | commentez mon écran | créez ensemble [projet] | mes projets IA | écoute en permanence | appelle claude | appelle gemini | appelle groq | appelle gemini et groq | appelle mistral | appelle cerebras | ouvre [nom d'une appli] | mes projets | ouvre wikirésumé | ouvre le créateur de sonneries | ouvre la bibliothèque des poètes | ouvre les réglages | ferme | change de voix | voix d'homme | voix de femme | parle plus fort | parle moins fort | parle plus vite | parle plus lentement | appelle-moi [nom] | allume la lampe | batterie | raconte une blague | pile ou face | dors | diagnostic | protocole fête | fin de la fête | scanne ça | montre le globe | distance entre [lieu] et [lieu] | c'est loin [lieu] | quelle heure est-il à [ville] | montre les caméras | active la surveillance | désactive la surveillance | mode voiture | quitte le mode voiture | emmène-moi à [lieu] | à quelle vitesse je roule | météo à [ville] | où est la station spatiale | séismes | quiz des pays | quiz des capitales | mode brocante | combien ça vaut | il est à [prix] euros
+quelle heure est-il | quel jour on est | minuteur de [durée] | annule le minuteur | lance le chrono | arrête le chrono | rappelle-moi de [chose] à [heure]h[minutes] | rappelle-moi dans [durée] de [chose] | réveille-moi à [heure]h[minutes] | mes rappels | note que [texte] | lis mes notes | ajoute [articles] à la liste | ma liste de courses | enlève [article] de la liste | météo | météo demain | briefing | active la caméra | coupe la caméra | où sont mes [objet] | montre-moi ce qui s'est passé à [heure]h | qu'est-ce que tu vois | mets de la musique | joue [titre ou artiste] | mets [titre ou artiste] sur spotify | mets [titre ou artiste] sur youtube | c'est quoi cette musique | pause la musique | reprends la musique | chanson suivante | chanson précédente | monte la musique | baisse la musique | ouvre ma musique | connecte spotify | mode fête | mode groupe | envoie ça au groupe | aide-moi pour mon exercice | j'ai un contrôle de [matière] [jour] | j'ai quoi demain | mes contrôles | le [jour] j'ai [cours] | interroge-moi sur [sujet] | lance un quiz sur [thème] | on joue à qui suis-je | action ou vérité | des devinettes | vrai ou faux | arrête le jeu | traduis en [langue] [texte] | partage mon écran | regarde mon écran | commentez mon écran | créez ensemble [projet] | mes projets IA | écoute en permanence | appelle claude | appelle gemini | appelle groq | appelle gemini et groq | appelle mistral | appelle cerebras | ouvre [nom d'une appli] | mes projets | ouvre wikirésumé | ouvre le créateur de sonneries | ouvre la bibliothèque des poètes | ouvre les réglages | ferme | change de voix | voix d'homme | voix de femme | parle plus fort | parle moins fort | parle plus vite | parle plus lentement | appelle-moi [nom] | allume la lampe | batterie | raconte une blague | pile ou face | dors | diagnostic | protocole fête | fin de la fête | scanne ça | montre le globe | distance entre [lieu] et [lieu] | c'est loin [lieu] | quelle heure est-il à [ville] | montre les caméras | active la surveillance | désactive la surveillance | mode voiture | quitte le mode voiture | emmène-moi à [lieu] | à quelle vitesse je roule | météo à [ville] | où est la station spatiale | séismes | quiz des pays | quiz des capitales | mode brocante | combien ça vaut | il est à [prix] euros | tous les jours à [heure]h [action] | en semaine à [heure]h [action] | au démarrage [action] | mes routines | supprime la routine [numéro] | sur le PC [ordre] | le PC est en ligne | couleur [or/rouge/vert/violet/bleu] | fond [grille/hexagones/étoiles] | cœur classique | arc core
 Pour toute autre demande (question, discussion, conseil), réponds normalement.`;
 const blobB64 = b => new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result.split(',')[1]); fr.readAsDataURL(b); });
 
@@ -2275,6 +2427,9 @@ const HELP_HTML = `<b>Commandes</b><br>
 🌍 « Montre le globe » · « Où est le Japon » · « Distance entre Paris et Tokyo » · « C'est loin New York ? » · « Quelle heure est-il à Tokyo ? »<br>
 🛠 « Diagnostic » (état de tous les systèmes) · « Protocole de sécurité » · « Redémarre »<br>
 🎥 « Montre les caméras » · « Montre les caméras du PC » · « Active la surveillance » (alerte si ça bouge) · « Qu'est-ce que tu vois sur la caméra 2 ? »<br>
+⏰ « Tous les jours à 7h30, donne-moi la météo » · « En semaine à 16h, rappelle-moi mes devoirs » · « Au démarrage, fais le briefing » · « Mes routines »<br>
+🖥️ « Sur le PC, ouvre Chrome » · « Sur le PC, baisse le son » · « Le PC est en ligne ? » (avec Mark 58 sur ton ordi)<br>
+🎨 « Couleur or » · « Fond hexagones » · « Cœur classique » · « Arc core »<br>
 🔍 « Mode brocante » (bouton 🔍) · vise un objet → prix neuf, prix de revente et si c'est une affaire · « Il est à 3 euros » · « Garde-le »<br>
 🚗 « Mode voiture » (ou tout seul avec CarPlay) · « Emmène-moi à Lyon » · « Itinéraire vers la gare avec Waze » · « À quelle vitesse je roule ? » · « Quitte le mode voiture »<br>
 🗺 « Où est la Bretagne / le Texas / l'Ontario » · touche une région sur le globe · « Météo à Tokyo » · « Où est la station spatiale ? » · « Séismes » · « Quiz des pays » · « Quiz des capitales »<br>
@@ -2318,6 +2473,9 @@ async function command(raw, fromAI) {
     shareButton(lastAnswer); return say('Touche le bouton pour l\'envoyer dans ton groupe.');
   }
   if (await screenCommands(raw, n)) return;
+  if (routCommands(low, n)) return;
+  if (apparCommands(n)) return;
+  if (await pcCommands(low, n)) return;
   if (await lookCommands(raw, n)) return;
   if (await jarvisCommands(raw, n)) return;
   if (await mapCommands(raw, n)) return;
@@ -2386,6 +2544,162 @@ async function command(raw, fromAI) {
   return aiChat(raw, false);
 }
 
+/* ---------- Routines : « tous les jours à 7h30, donne-moi la météo » (idée reprise de Mark LVIII) ---------- */
+const ROUT = { startDone: false, boot: Date.now() };
+const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+const routList = () => { try { return JSON.parse(localStorage.getItem('jarvis-routines') || '[]'); } catch { return []; } };
+const routSave = (l) => localStorage.setItem('jarvis-routines', JSON.stringify(l));
+const ymd = (d = new Date()) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+function routWhen(r) {
+  if (r.start) return 'au démarrage';
+  const d = r.days.length === 7 ? 'tous les jours' : r.days.join() === '1,2,3,4,5' ? 'en semaine' : r.days.join() === '0,6' ? 'le week-end' : 'le ' + r.days.map((x) => JOURS[x]).join(' et le ');
+  return `${d} à ${r.h} heures${r.m ? ' ' + String(r.m).padStart(2, '0') : ''}`;
+}
+async function routRun(r) {
+  feedLine(`ROUTINE ▸ ${r.text.toUpperCase().slice(0, 40)}`, 'hi');
+  addLog('atlas', `⏰ Routine ${routWhen(r)} : ${r.text}`);
+  const rm = r.text.match(/^(?:rappelle|rappeler|dis) (?:moi|nous) (?:de |d'|qu'il faut |que )?(.+)$/i);
+  if (rm) return say(`Rappel : ${rm[1]}.`);
+  try { await command(r.text, true); } catch { }
+}
+function routTick() {
+  if (LOCKED || SEC.on || document.hidden && !window.__jarvisApp) return;
+  const l = routList(); if (!l.length) return;
+  const now = new Date(), today = ymd(now), mins = now.getHours() * 60 + now.getMinutes();
+  let changed = false;
+  if (!ROUT.startDone && Date.now() - ROUT.boot > 6000) {
+    ROUT.startDone = true;
+    l.filter((r) => r.start && r.on !== false).forEach((r, i) => setTimeout(() => routRun(r), 2500 + i * 6000));
+  }
+  for (const r of l) {
+    if (r.start || r.on === false || r.last === today || !r.days.includes(now.getDay())) continue;
+    const late = mins - (r.h * 60 + r.m);
+    if (late < 0) continue;
+    r.last = today; changed = true;
+    if (late <= 45) { if (!speaking && mode !== 'think') routRun(r); else setTimeout(() => routRun(r), 8000); }   // trop en retard : on saute
+  }
+  if (changed) routSave(l);
+}
+setInterval(routTick, 15000);
+function routCommands(low, n) {
+  let m;
+  if (/^(mes|liste (des|mes)|quelles sont mes) routines?$|^routines?$/.test(n)) {
+    const l = routList();
+    if (!l.length) return say('Vous n\'avez aucune routine. Dites par exemple : « tous les jours à 7 heures 30, donne-moi la météo ».'), true;
+    addLog('atlas', '⏰ Routines :<br>' + l.map((r, i) => `${i + 1}. ${esc(routWhen(r))} : ${esc(r.text)}${r.on === false ? ' (désactivée)' : ''}`).join('<br>'), true);
+    return say(`Vous avez ${l.length} routine${l.length > 1 ? 's' : ''}. ${l.slice(0, 3).map((r) => `${routWhen(r)} : ${r.text}`).join('. ')}.`, false), true;
+  }
+  if ((m = n.match(/\b(?:supprime|efface|enleve|annule)\s+(?:la\s+)?routine\s+(?:numero\s+)?(\d+)\b/))) {
+    const l = routList(), i = +m[1] - 1; if (!l[i]) return say('Cette routine n\'existe pas.'), true;
+    const [r] = l.splice(i, 1); routSave(l); return say(`Routine supprimée : ${r.text}.`), true;
+  }
+  if (/\b(?:supprime|efface|enleve|annule)\s+(?:toutes\s+)?(?:les|mes)\s+routines\b/.test(n)) { routSave([]); return say('Toutes les routines sont supprimées.'), true; }
+  const DAY = '(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?';
+  const re = new RegExp(`^(?:(?:cree|ajoute) une routine\\s*:?\\s*)?(tous les jours|chaque jour|chaque matin|tous les matins|chaque soir|tous les soirs|en semaine|du lundi au vendredi|les jours d'ecole|le week end|les week ends|chaque week end|(?:chaque|tous les|le|les) ${DAY}(?: et (?:le |les )?${DAY})?)\\s+(?:a\\s+)?(\\d{1,2})\\s*(?:heures?|h|:)\\s*(\\d{1,2})?\\s*,?\\s*(.+)$`);
+  if ((m = n.match(re))) {
+    const w = m[1]; let days;
+    if (/semaine|lundi au vendredi|ecole/.test(w)) days = [1, 2, 3, 4, 5];
+    else if (/week end/.test(w)) days = [0, 6];
+    else if (/jour|matin|soir/.test(w)) days = [0, 1, 2, 3, 4, 5, 6];
+    else days = [m[2], m[3]].filter(Boolean).map((d) => JOURS.indexOf(d)).sort();
+    const h = +m[4], mi = +(m[5] || 0);
+    if (h > 23 || mi > 59) return say('Cette heure n\'existe pas.'), true;
+    const text = low.slice(low.length - m[6].length).replace(/^(?:de |d'|que tu |qu'il faut )/, '').trim();
+    const l = routList(); l.push({ id: Date.now(), days, h, m: mi, text, last: '' });
+    if (h * 60 + mi <= new Date().getHours() * 60 + new Date().getMinutes()) l.at(-1).last = ymd();   // déjà passé aujourd'hui : à partir de demain
+    routSave(l);
+    return say(`C'est noté : ${routWhen(l.at(-1))}, je ferai : ${text}.`), true;
+  }
+  if ((m = n.match(/^(?:(?:au|a chaque) demarrage|quand (?:je lance|tu demarres|j'ouvre)[^,]*?|a chaque lancement)\s*,?\s*(.{3,})$/))) {
+    const text = low.slice(low.length - m[1].length).trim();
+    const l = routList(); l.push({ id: Date.now(), days: [], start: true, text }); routSave(l); ROUT.startDone = true;
+    return say(`C'est noté : à chaque démarrage, je ferai : ${text}.`), true;
+  }
+  return false;
+}
+/* ---------- Jauge en direct pendant le test du micro ---------- */
+async function micMeter() {
+  const box = $('#oMicMeter'); if (!box) return;
+  if (!micReady || !analyser) { box.textContent = ''; return; }   // la jauge utilise le micro déjà ouvert (pas de 2e flux)
+  box.innerHTML = 'Niveau du micro… <div style="height:12px;border-radius:6px;background:rgba(var(--rgb),.15);margin-top:6px;overflow:hidden"><i id="oMicBar" style="display:block;height:100%;width:0;background:var(--c);transition:width .08s"></i></div>';
+  const buf = new Float32Array(analyser.fftSize); let peak = 0, sum = 0, n = 0; const t0 = performance.now();
+  await new Promise((res) => { const step = () => {
+    analyser.getFloatTimeDomainData(buf); let s = 0; for (const v of buf) s += v * v; const rms = Math.sqrt(s / buf.length);
+    peak = Math.max(peak, rms); sum += rms; n++;
+    const bar = $('#oMicBar'); if (bar) bar.style.width = Math.min(100, rms * 600) + '%';
+    if (performance.now() - t0 < 4000) requestAnimationFrame(step); else res();
+  }; step(); });
+  const v = peak < 0.006 ? ['❌', 'Je n\'entends rien : vérifie que le micro n\'est pas coupé ou utilisé par une autre appli.'] : peak < 0.03 ? ['🟠', 'Je t\'entends très faiblement : rapproche-toi ou parle plus fort.'] : peak > 0.6 ? ['🟠', 'Le son sature : éloigne un peu le téléphone.'] : ['🟢', 'Le micro t\'entend bien.'];
+  box.innerHTML = `${v[0]} ${v[1]} <small style="opacity:.6">(pic ${Math.round(peak * 1000)} · moyenne ${Math.round(sum / n * 1000)})</small>`;
+}
+/* ---------- Pont PC : piloter le Jarvis du PC (Mark LVIII + plugin « Pont iPhone ») ---------- */
+const PC = { wait: {}, ping: null, seen: 0, name: '' };
+const PC_RE = /^(?:(?:et |alors )?sur (?:le |mon |l')(?:pc|ordi|ordinateur)|(?:demande|dis|ordonne) (?:au |a mon |a l')(?:pc|ordi|ordinateur)(?: de| d')?|(?:pc|ordi|ordinateur|jarvis pc|mark 58)\s*[,:])\s*,?\s*(.+)$/;
+function pcNeedLink() {
+  return say('Pour piloter le PC, relie d\'abord cet appareil avec un code dans Réglages, partie « Mes appareils ». Ensuite colle le même code dans le plugin « Pont iPhone » du Jarvis PC. Le guide est dans les réglages.');
+}
+function pcSend(text) {
+  if (!SYNC.key) return pcNeedLink();
+  const id = Math.random().toString(36).slice(2, 10);
+  PC.wait[id] = { text, t: Date.now(), got: 0 };
+  feedLine(`PC ▸ ORDRE TRANSMIS`, 'ok');
+  syncSend({ t: 'pc', id, text, ts: Date.now() }).then((ok) => { if (ok === false) { delete PC.wait[id]; say('Je n\'arrive pas à joindre le relais. Vérifie la connexion internet.'); } });
+  say('Je transmets au PC.', true);
+  setTimeout(() => { const w = PC.wait[id]; if (w && !w.got) { delete PC.wait[id]; say('Le PC ne répond pas. Vérifie que Mark 58 est lancé, avec le plugin Pont iPhone et le même code.'); } }, 35000);
+  setTimeout(() => { delete PC.wait[id]; }, 90000);
+}
+function pcPing(speak = true) {
+  if (!SYNC.key) return speak ? pcNeedLink() : null;
+  const id = Math.random().toString(36).slice(2, 10);
+  PC.ping = id; syncSend({ t: 'pcping', id, ts: Date.now() });
+  if (speak) say('Je vérifie si le PC est en ligne…', true);
+  setTimeout(() => { if (PC.ping === id) { PC.ping = null; if (speak) say('Je ne trouve pas le PC. Lance Mark 58 sur ton ordinateur, avec le plugin Pont iPhone.'); } }, 9000);
+}
+function pcReceive(o) {
+  if (o.t === 'pcpong') {
+    PC.seen = Date.now(); PC.name = o.name || 'Jarvis';
+    if (PC.ping === o.id) { PC.ping = null; say(o.ready ? 'Le PC est en ligne et prêt, Monsieur.' : 'Le PC est allumé, mais son Jarvis n\'est pas encore connecté.'); }
+    return true;
+  }
+  if (o.t === 'pcres') {
+    PC.seen = Date.now();
+    const w = PC.wait[o.id]; if (!w) return true;
+    w.got++; feedLine('PC ▸ RÉPONSE REÇUE', 'ok');
+    say(`${w.got === 1 ? 'Le PC répond : ' : ''}${String(o.text || '').slice(0, 600)}`);
+    return true;
+  }
+  if (o.t === 'pcmsg') {
+    PC.seen = Date.now();
+    say(`Message de votre PC : ${String(o.text || '').slice(0, 1200)}`);
+    return true;
+  }
+  return false;
+}
+function apparCommands(n) {
+  let m;
+  const done = (t) => { saveSettings(); applyAccent(); say(t); return true; };
+  if ((m = n.match(/\b(?:couleur|mets (?:toi )?en|passe en|change (?:la )?couleur (?:en|pour)?)\s+(bleu|or|dore|rouge|vert|violet|blanc)\b/))) { S.accent = m[1] === 'dore' ? 'or' : m[1]; return done(`Couleur ${S.accent} appliquée, Monsieur.`); }
+  if ((m = n.match(/\bfond (?:en )?(grille|hexagones?|etoiles?|etoile|aucun|vide|noir)\b/))) { S.bg = /^hex/.test(m[1]) ? 'hexagones' : /^etoile/.test(m[1]) ? 'etoiles' : m[1] === 'grille' ? 'grille' : 'aucun'; return done('Fond modifié.'); }
+  if (/\b(arc core|c(?:oe|œ)ur arc|nouveau c(?:oe|œ)ur)\b/.test(n) && !/\bclassique\b/.test(n)) { S.core = 'arc'; return done('Arc Core activé.'); }
+  if (/\b(c(?:oe|œ)ur|reacteur) classique\b|\bancien c(?:oe|œ)ur\b/.test(n)) { S.core = 'classique'; return done('Cœur classique.'); }
+  if (/\b(plus de|lueur forte|brille plus)\b.*\b(lueur|brillance)?\b/.test(n) && /\b(lueur|brille)\b/.test(n)) { S.glow = /moins|faible/.test(n) ? 'faible' : 'fort'; return done('Lueur réglée.'); }
+  if (/\b(animations?|mouvements?) (plus )?(calmes?|lentes?|douces?)\b/.test(n)) { S.motion = 'calme'; return done('Mouvements calmes.'); }
+  if (/\b(animations?|mouvements?) (plus )?(rapides?|vites?)\b/.test(n)) { S.motion = 'rapide'; return done('Mouvements rapides.'); }
+  return false;
+}
+async function pcCommands(low, n) {
+  if (/\b(le |mon )?(pc|ordi|ordinateur) (est (il )?)?(en ligne|allume|connecte|la)\b|\b(est ce que|tu vois|ping) (le |mon )?(pc|ordi|ordinateur)\b/.test(n) && !/\bcamera/.test(n)) return pcPing(), true;
+  if (/\b(guide|installer?|installation|configurer?) (de |du |le |pour le )?(mark 58|mark lviii|jarvis (du |sur le )?pc|pont (pc|iphone))\b/.test(n)) {
+    addLog('atlas', '🖥️ <a href="pc/" target="_blank" style="color:var(--c)">Ouvrir le guide d\'installation du Jarvis PC</a>', true);
+    return say('Voici le guide pour installer le Jarvis du PC et le relier à ton iPhone.', false), true;
+  }
+  const m = n.match(PC_RE);
+  if (!m) return false;
+  if (/\bcamera/.test(m[1]) && /\b(montre|affiche|regarde|vois)\b/.test(m[1])) return false;   // caméra du PC : gérée par le module caméras
+  const text = low.slice(low.length - m[1].length).trim();
+  if (!text) return say('Quel ordre dois-je donner au PC ?'), true;
+  pcSend(text); return true;
+}
 /* ---------- Mode brocante : scanner un objet et estimer son vrai prix ---------- */
 const LOOK = { on: false, stream: null, busy: false, last: null, price: null, quiet: localStorage.getItem('jarvis-look-quiet') !== '0' };
 const lookHist = () => { try { return JSON.parse(localStorage.getItem('jarvis-look-hist') || '[]'); } catch { return []; } };
@@ -3007,7 +3321,7 @@ $('#txt').addEventListener('keydown', e => {
 /* ---------- Réglages ---------- */
 function fillSettings() {
   $('#oName').value = S.name; $('#oUser').value = S.user; $('#oVoice').value = S.voice;
-  $('#oClap').checked = S.clap; $('#oClapSens').value = S.clapSens; $('#oHands').checked = S.handsFree; $('#oStandby').checked = !!S.standby; $('#oSyncCode').value = localStorage.getItem('jarvis-sync-code') || ''; $('#oSyncState').textContent = SYNC.key ? `🟢 Relié (cet appareil : ${DEVICE}).` : ''; $('#oTheme').value = S.theme || 'iron'; $('#oIntro').checked = S.intro !== false; $('#oLaunch').checked = S.launchLock !== false; $('#oCar').value = S.carAuto || 'car'; $('#oSec').checked = S.secAuto !== false; $('#oCamShare').checked = !!S.camShare; $('#oFeed').checked = S.feed !== false; $('#oBg').checked = !!S.bgApp; $('#oBgWrap').style.display = window.__jarvisApp ? '' : 'none'; $('#oEdt').value = edtLines();
+  $('#oClap').checked = S.clap; $('#oClapSens').value = S.clapSens; $('#oHands').checked = S.handsFree; $('#oStandby').checked = !!S.standby; $('#oSyncCode').value = localStorage.getItem('jarvis-sync-code') || ''; $('#oSyncState').textContent = SYNC.key ? `🟢 Relié (cet appareil : ${DEVICE}).` : ''; $('#oTheme').value = S.theme || 'iron'; $('#oCore').value = S.core || 'arc'; $('#oAccent').value = S.accent || 'bleu'; $('#oBgKind').value = S.bg || 'aucun'; $('#oMotion').value = S.motion || 'normal'; $('#oGlow').value = S.glow || 'normal'; $('#oIntro').checked = S.intro !== false; $('#oLaunch').checked = S.launchLock !== false; $('#oCar').value = S.carAuto || 'car'; $('#oSec').checked = S.secAuto !== false; $('#oCamShare').checked = !!S.camShare; $('#oFeed').checked = S.feed !== false; $('#oBg').checked = !!S.bgApp; $('#oBgWrap').style.display = window.__jarvisApp ? '' : 'none'; $('#oEdt').value = edtLines();
   $('#oFacing').value = S.facing; $('#oInterval').value = S.interval; $('#oHours').value = S.hours;
   $('#oCamAuto').checked = S.camAuto; $('#oKey').value = S.apiKey; $('#oGKey').value = S.geminiKey; $('#oQKey').value = S.groqKey || '';
   $('#oReal').checked = S.realVoice; $('#oGVoice').value = S.gVoice; $('#oVClaude').value = S.cVoices.claude; $('#oVGemini').value = S.cVoices.gemini; $('#oVGroq').value = S.cVoices.groq; $('#oVMistral').value = S.cVoices.mistral || 'Puck'; $('#oVCerebras').value = S.cVoices.cerebras || 'Orus'; $('#oMKey').value = S.mistralKey || ''; $('#oCKey').value = S.cerebrasKey || ''; $('#oFx').checked = S.fx; $('#oVol').value = S.vol ?? 1;
@@ -3072,7 +3386,7 @@ $('#oMicTest').onclick = () => {
   readMicForm(); const { g, q } = readKeys(); if (g) S.geminiKey = g; if (q) S.groqKey = q;
   stopSpeaking(); audioOut(); if (ptt) pttStop();
   micTest = true; sttCooldown = 0; $('#oMicResult').textContent = '🎙 Parle maintenant… (dis une phrase, puis tais-toi)';
-  pttStart(false);
+  pttStart(false); micMeter();
 };
 $('#setBtn').onclick = () => { fillSettings(); $('#settings').classList.remove('hidden'); };
 $('#oTest').onclick = () => {
@@ -3086,7 +3400,7 @@ $('#oSave').onclick = async () => {
   S.user = $('#oUser').value.trim() || 'Monsieur';
   S.voice = $('#oVoice').value;
   S.clap = $('#oClap').checked; S.clapSens = +$('#oClapSens').value;
-  S.handsFree = $('#oHands').checked && !!SR; S.standby = $('#oStandby').checked; S.theme = $('#oTheme').value; S.intro = $('#oIntro').checked; S.launchLock = $('#oLaunch').checked; S.carAuto = $('#oCar').value; carRouteCheck(); S.secAuto = $('#oSec').checked; S.camShare = $('#oCamShare').checked; if (!S.camShare) camShareStopAll(); S.feed = $('#oFeed').checked; applyTheme(); S.bgApp = $('#oBg').checked; appSync(); setEdtFromText($('#oEdt').value);
+  S.handsFree = $('#oHands').checked && !!SR; S.standby = $('#oStandby').checked; S.theme = $('#oTheme').value; S.core = $('#oCore').value; S.accent = $('#oAccent').value; S.bg = $('#oBgKind').value; S.motion = $('#oMotion').value; S.glow = $('#oGlow').value; applyAccent(); S.intro = $('#oIntro').checked; S.launchLock = $('#oLaunch').checked; S.carAuto = $('#oCar').value; carRouteCheck(); S.secAuto = $('#oSec').checked; S.camShare = $('#oCamShare').checked; if (!S.camShare) camShareStopAll(); S.feed = $('#oFeed').checked; applyTheme(); S.bgApp = $('#oBg').checked; appSync(); setEdtFromText($('#oEdt').value);
   S.facing = $('#oFacing').value;
   S.interval = Math.max(1, parseInt($('#oInterval').value, 10) || 5);
   S.hours = Math.max(1, parseInt($('#oHours').value, 10) || 24);
@@ -4071,6 +4385,7 @@ async function syncReceive(m) {
   if (!o || o.from === SYNC.me) return;
   syncing = true;
   try {
+    if (/^pc/.test(o.t)) { pcReceive(o); return; }
     if (o.t === 'msg') addLog(o.who === 'me' ? 'me' : 'atlas', `<span style="opacity:.6;font-size:11px">${esc(o.dev)} ▸ </span>${esc(o.text)}`, true);
     else if (o.t === 'settings') {
       addLog('atlas', `📥 Réglages reçus depuis ${esc(o.dev)}. <button class="sbtn" id="syncApply">Les appliquer ici</button>`, true);
@@ -4105,6 +4420,7 @@ $('#oSyncNew').onclick = () => {
   $('#oSyncCode').value = c; syncStart(c);
 };
 $('#oSyncOn').onclick = () => syncStart($('#oSyncCode').value);
+$('#oPcPing').onclick = () => pcPing();
 $('#oSyncOff').onclick = () => { syncStop(); localStorage.removeItem('jarvis-sync-code'); $('#oSyncState').textContent = 'Cet appareil n\'est plus relié.'; };
 $('#oSyncPush').onclick = async () => {
   if (!SYNC.key) { $('#oSyncState').textContent = 'Relie d\'abord cet appareil avec un code.'; return; }
