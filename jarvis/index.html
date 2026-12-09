@@ -388,7 +388,7 @@ try { if (localStorage.getItem('jarvis-ui') !== 'classic' && !navigator.webdrive
   <h2>PROTOCOLE DE SÉCURITÉ</h2><div class="why" id="secWhy"></div><div class="diag" id="secDiag"></div>
   <div class="row"><button class="sbtn" id="secRetry">🔁 Redémarrer maintenant</button><button class="sbtn" id="secStay">⏸ Rester en sécurité</button></div></div>
 <div id="mapPanel"><canvas id="mapCv"></canvas>
-  <div id="mapTop"><button class="rb" id="mapClose" title="Fermer">✕</button><input id="mapQ" placeholder="Chercher un pays ou une ville…" autocomplete="off" enterkeyhint="search"><button class="rb" id="mapMe" title="Ma position">📍</button></div>
+  <div id="mapTop"><button class="rb" id="mapClose" title="Fermer">✕</button><input id="mapQ" placeholder="Pays, ville, rue, adresse…" autocomplete="off" enterkeyhint="search"><button class="rb" id="mapMe" title="Ma position">📍</button></div>
   <div id="mapZoom"><button class="rb" id="mapIn">＋</button><button class="rb" id="mapOut">－</button><button class="rb" id="mapAll" title="Monde entier">🌍</button><button class="rb" id="mapIss" title="Station spatiale en direct">🛰</button><button class="rb" id="mapQuake" title="Séismes en direct">🌋</button><button class="rb" id="mapMode" title="Changer de vue" style="font-size:12px;font-weight:700">2D</button></div>
   <div id="mapInfo"></div></div>
 <div id="camsPanel">
@@ -558,7 +558,7 @@ const sttKey = () => !!(S.groqKey || S.geminiKey);
 if (!localStorage.getItem('jarvis-mic-v34')) { localStorage.setItem('jarvis-mic-v34', '1'); if ((S.stt || 'browser') === 'browser') { S.stt = 'mix'; try { saveSettings(); } catch { } } }
 const useWhisper = () => sttKey() && (S.stt === 'gemini' || S.stt === 'mix') && Date.now() > sttCooldown;
 const MODEL = 'claude-opus-5-5';
-const APP_VERSION = '41';
+const APP_VERSION = '42';
 const MUSIC_URL = 'https://debyfamille-cloud.github.io/Ma-music/';
 
 const $ = s => document.querySelector(s);
@@ -3568,7 +3568,8 @@ async function loadWorld() {
   MAP.data = d; return d;
 }
 function mapResize() { const dpr = Math.min(2, devicePixelRatio || 1); const bx = mcv.getBoundingClientRect(); MW = Math.round(bx.width) || innerWidth; MH = Math.round(bx.height) || innerHeight; mcv.width = MW * dpr; mcv.height = MH * dpr; mg.setTransform(dpr, 0, 0, dpr, 0, 0); }
-function mapClamp() { MAP.z = Math.max(1, Math.min(60, MAP.z)); const k = mapScale(); const hx = MW / 2 / k, hy = MH / 2 / k; MAP.cx = Math.max(Math.min(hx, 0.5), Math.min(Math.max(1 - hx, 0.5), MAP.cx)); MAP.cy = Math.max(Math.min(hy, 0.5), Math.min(Math.max(1 - hy, 0.5), MAP.cy)); }
+const mapZMax = () => 256 * 2 ** 19 / Math.max(MW || 400, (MH || 800) * 1.1);
+function mapClamp() { MAP.z = Math.max(1, Math.min(mapZMax(), MAP.z)); const k = mapScale(); const hx = MW / 2 / k, hy = MH / 2 / k; MAP.cx = Math.max(Math.min(hx, 0.5), Math.min(Math.max(1 - hx, 0.5), MAP.cx)); MAP.cy = Math.max(Math.min(hy, 0.5), Math.min(Math.max(1 - hy, 0.5), MAP.cy)); }
 let mapRaf = 0;
 function mapDraw() { cancelAnimationFrame(mapRaf); mapRaf = requestAnimationFrame(mapPaint); }
 function mapPaint() {
@@ -3581,15 +3582,18 @@ function mapPaint() {
   for (let lon = -180; lon <= 180; lon += 30) { const [x] = toScr(lon, 0); mg.beginPath(); mg.moveTo(x, 0); mg.lineTo(x, MH); mg.stroke(); }
   for (let lat = -60; lat <= 80; lat += 20) { const [, y] = toScr(0, lat); mg.beginPath(); mg.moveTo(0, y); mg.lineTo(MW, y); mg.stroke(); }
   const vis = (bb) => bb[2] * k + ox > 0 && bb[0] * k + ox < MW && bb[3] * k + oy > 0 && bb[1] * k + oy < MH;
+  const tiles = navigator.onLine !== false && S.mapTiles !== false && k >= 256 * 2 ** 5 && mapTiles(k, ox, oy);
   for (const c of d.pays) {
     if (!vis(c.bb)) continue;
+    if (tiles) { mg.beginPath(); for (const r of c.pr) { mg.moveTo(r[0] * k + ox, r[1] * k + oy); for (let i = 2; i < r.length; i += 2) mg.lineTo(r[i] * k + ox, r[i + 1] * k + oy); mg.closePath(); }
+      if (c === MAP.sel && k < 256 * 2 ** 8) { mg.fillStyle = `rgba(${rgb},.12)`; mg.fill(); } mg.strokeStyle = `rgba(${rgb},.5)`; mg.lineWidth = 1; mg.stroke(); continue; }
     mg.beginPath();
     for (const r of c.pr) { mg.moveTo(r[0] * k + ox, r[1] * k + oy); for (let i = 2; i < r.length; i += 2) mg.lineTo(r[i] * k + ox, r[i + 1] * k + oy); mg.closePath(); }
     mg.fillStyle = c === MAP.sel ? `rgba(${rgb},.45)` : 'rgba(18,52,70,.95)'; mg.fill();
     mg.strokeStyle = c === MAP.sel ? '#fff' : `rgba(${rgb},.55)`; mg.lineWidth = c === MAP.sel ? 1.6 : 0.8; mg.stroke();
   }
   mg.fillStyle = '#031421';
-  for (const r of d.lacsP) { mg.beginPath(); mg.moveTo(r[0] * k + ox, r[1] * k + oy); for (let i = 2; i < r.length; i += 2) mg.lineTo(r[i] * k + ox, r[i + 1] * k + oy); mg.closePath(); mg.fill(); }
+  if (!tiles) for (const r of d.lacsP) { mg.beginPath(); mg.moveTo(r[0] * k + ox, r[1] * k + oy); for (let i = 2; i < r.length; i += 2) mg.lineTo(r[i] * k + ox, r[i + 1] * k + oy); mg.closePath(); mg.fill(); }
   // provinces
   if (MAP.z >= 2.5 && !d.prov) loadProv();
   MAP.provVis = [];
@@ -3604,13 +3608,60 @@ function mapPaint() {
     mg.setLineDash([]);
   }
   const zl = MAP.z * Math.max(MW, MH * 1.1) / Math.min(MW, MH) / 2.6;
-  drawLabels((lo, la) => { const [x, y] = toScr(lo, la); return [x, y, 1]; }, zl, k / (2 * Math.PI));
+  if (!tiles || k < 256 * 2 ** 11) drawLabels((lo, la) => { const [x, y] = toScr(lo, la); return [x, y, 1]; }, zl, k / (2 * Math.PI));
   const mark = (p, col) => { const [x, y] = toScr(p.lo, p.la); mg.fillStyle = col; mg.beginPath(); mg.arc(x, y, 6, 0, 7); mg.fill(); mg.strokeStyle = '#fff'; mg.lineWidth = 2; mg.stroke(); mg.strokeStyle = col; mg.beginPath(); mg.arc(x, y, 14 + 4 * Math.sin(Date.now() / 300), 0, 7); mg.stroke(); };
   if (MAP.pin) mark(MAP.pin, '#ff4b3e');
   if (MAP.me) mark(MAP.me, '#3fd0ff');
   drawLive((lo, la) => { const [x, y] = toScr(lo, la); return [x, y, 1]; }, Date.now());
-  mg.font = '10px system-ui, sans-serif'; mg.textAlign = 'right'; mg.fillStyle = 'rgba(255,255,255,.4)'; mg.fillText('Natural Earth · hors ligne', MW - 8, MH - 8);
+  mg.font = '10px system-ui, sans-serif'; mg.textAlign = 'right'; mg.fillStyle = 'rgba(255,255,255,.4)'; mg.fillText(tiles ? '© OpenStreetMap · © CARTO' : 'Natural Earth · hors ligne', MW - 8, MH - 8);
   if (MAP.pin || MAP.me || LIVE.issOn || LIVE.qOn) mapDraw();
+}
+// Fond de carte détaillé (rues, quartiers) quand on zoome, avec Internet : tuiles OpenStreetMap, style sombre CARTO
+const TILES = new Map();
+function mapTiles(k, ox, oy) {
+  const tz = Math.max(0, Math.min(19, Math.round(Math.log2(k / 256)))), n = 2 ** tz, ts = k / n;
+  const x0 = Math.max(0, Math.floor(-ox / ts)), x1 = Math.min(n - 1, Math.floor((MW - ox) / ts)), y0 = Math.max(0, Math.floor(-oy / ts)), y1 = Math.min(n - 1, Math.floor((MH - oy) / ts));
+  if ((x1 - x0 + 1) * (y1 - y0 + 1) > 80) return false;
+  let any = false;
+  const get = (z, x, y) => {
+    const key = `${z}/${x}/${y}`; let t = TILES.get(key);
+    if (!t) {
+      t = new Image(); t.crossOrigin = 'anonymous'; t.onload = () => { t.ok = true; mapDraw(); }; t.onerror = () => { t.bad = true; };
+      t.src = `https://${'abcd'[(x + y) % 4]}.basemaps.cartocdn.com/dark_all/${z}/${x}/${y}${devicePixelRatio > 1 ? '@2x' : ''}.png`;
+      TILES.set(key, t); if (TILES.size > 400) TILES.delete(TILES.keys().next().value);
+    }
+    return t;
+  };
+  mg.imageSmoothingEnabled = true;
+  for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
+    const px = ox + x * ts, py = oy + y * ts, t = get(tz, x, y);
+    if (t.ok) { mg.drawImage(t, px, py, ts + 0.5, ts + 0.5); any = true; continue; }
+    // en attendant : la tuile du niveau au-dessus, agrandie
+    for (let up = 1; up <= 4 && tz - up >= 0; up++) { const f = 2 ** up, p = TILES.get(`${tz - up}/${x >> up}/${y >> up}`); if (p && p.ok) { const sw = p.naturalWidth / f, sx = (x % f) * sw, sy = (y % f) * sw; mg.drawImage(p, sx, sy, sw, sw, px, py, ts + 0.5, ts + 0.5); any = true; break; } }
+  }
+  if (any) { mg.fillStyle = 'rgba(0,30,50,.18)'; mg.fillRect(0, 0, MW, MH); }
+  return any || tz >= 6;
+}
+// Rue, adresse, quartier, monument : recherche en ligne (Nominatim / OpenStreetMap)
+const STREET_RE = /\b(rue|avenue|av|boulevard|bd|place|quai|chemin|allee|impasse|route|cours|square|parc|quartier|cite|residence|lycee|college|ecole|gare|stade|aeroport|musee|mairie|eglise|hopital|centre commercial|tour|pont|plage|rond point|numero|\d+ (bis )?(rue|avenue|bd|boulevard|place|chemin|allee))\b|^\d+[ ,]/;
+async function mapGeocode(q) {
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=fr&q=${encodeURIComponent(q)}${MAP.me ? `&viewbox=${MAP.me.lo - 1},${MAP.me.la + 1},${MAP.me.lo + 1},${MAP.me.la - 1}` : ''}`, { headers: { Accept: 'application/json' } });
+    const a = (await r.json())[0]; if (!a) return null;
+    return { n: a.name || q, full: a.display_name || '', lo: +a.lon, la: +a.lat, bb: a.boundingbox ? a.boundingbox.map(Number) : null, kind: a.type || '' };
+  } catch { return null; }
+}
+async function mapStreet(q, speak) {
+  const g = await mapGeocode(q); if (!g) return false;
+  if (MAP.mode === '3d') setMapMode('2d');
+  MAP.sel = null; MAP.selP = null; MAP.pin = { lo: g.lo, la: g.la };
+  let z = 256 * 2 ** 17 / Math.max(MW, MH * 1.1);
+  if (g.bb) { const [a, b] = [merc(g.bb[2], g.bb[1]), merc(g.bb[3], g.bb[0])], w = Math.abs(b[0] - a[0]), h = Math.abs(b[1] - a[1]); if (w > 0 && h > 0) z = 0.6 / Math.max(w * Math.max(MW, MH * 1.1) / MW, h * Math.max(MW, MH * 1.1) / MH); }
+  mapFly(g.lo, g.la, Math.min(z, 256 * 2 ** 18 / Math.max(MW, MH * 1.1)));
+  const parts = g.full.split(', '), where = parts.filter((x) => x !== g.n && !/^\d{4,5}$/.test(x)).slice(0, 3).join(', ');
+  $('#mapInfo').innerHTML = `<b style="font-size:17px;color:#fff">${esc(g.n)}</b><br>${esc(where)}`; $('#mapInfo').classList.add('on');
+  if (speak) say(`${g.n}${parts[2] ? ', ' + parts.slice(1, 3).filter((x) => !/^\d/.test(x)).join(', ') : ''}.`, false);
+  return true;
 }
 function mapFly(lon, lat, z) { const [x, y] = merc(lon, lat); MAP.cx = x; MAP.cy = y; MAP.z = z; mapClamp(); mapDraw(); }
 function pip(r, x, y) { let inside = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { const xi = r[i], yi = r[i + 1], xj = r[j], yj = r[j + 1]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside; } return inside; }
@@ -3643,8 +3694,9 @@ async function openMap(q, speak) {
   if (!q) { if (!MAP.sel) { MAP.z = 1; MAP.cx = 0.5; MAP.cy = 0.42; } mapClamp(); mapDraw(); return true; }
   G.arc = null; MAP.selP = null;
   await Promise.race([Promise.all([loadMore(), loadProv()]), new Promise((r) => setTimeout(r, 8000))]);
+  if (STREET_RE.test(noAcc(q.toLowerCase())) && await mapStreet(q, speak)) return true;
   const r = mapFind(q);
-  if (!r) { mapClamp(); mapDraw(); if (speak) say(`Je ne trouve pas « ${q} » sur ma carte.`); return true; }
+  if (!r) { if (await mapStreet(q, speak)) return true; mapClamp(); mapDraw(); if (speak) say(`Je ne trouve pas « ${q} » sur ma carte.`); return true; }
   if (r.p) { MAP.pin = null; provFocus(r.p); showProv(r.p, speak, r.reg); return true; }
   if (r.c) { const c = r.c, w = c.bb[2] - c.bb[0], h = c.bb[3] - c.bb[1]; MAP.cx = (c.bb[0] + c.bb[2]) / 2; MAP.cy = (c.bb[1] + c.bb[3]) / 2; MAP.z = Math.max(1, Math.min(30, 0.55 / Math.max(w * Math.max(MW, MH * 1.1) / MW, h * Math.max(MW, MH * 1.1) / MH))); MAP.pin = null; mapClamp(); showCountry(c, speak); if (MAP.mode === '3d') gFocusCountry(c); }
   else { const v = r.v; MAP.pin = { lo: v.lo, la: v.la }; mapFly(v.lo, v.la, 8); if (MAP.mode === '3d') gFly(v.lo, v.la, 14); MAP.sel = MAP.data.pays.find((c) => noAcc(c.e.toLowerCase()) === noAcc(v.pays.toLowerCase())) || null;
@@ -3654,6 +3706,10 @@ async function openMap(q, speak) {
 }
 function closeMap() { $('#mapPanel').classList.remove('on'); MAP.pin = null; G.arc = null; MAP.selP = null; if (GEOQ) GEOQ = null; if (EMBED) toParent({ close: 1 }); }
 async function mapCommands(raw, n) {
+  if ($('#mapPanel').classList.contains('on')) {
+    if (/^(zoome?|zoom|rapproche( toi)?|plus pres|encore|zoome? (encore|plus)|agrandis)$/.test(n)) { for (let i = 0; i < 2; i++) $('#mapIn').click(); return true; }
+    if (/^(dezoome?|dezoom|recule|eloigne( toi)?|plus loin|moins pres)$/.test(n)) { for (let i = 0; i < 2; i++) $('#mapOut').click(); return true; }
+  }
   if ($('#mapPanel').classList.contains('on') && /\b(ferme|quitte|cache|enleve)\b.*\bcarte\b/.test(n)) { closeMap(); say('Carte fermée.'); return true; }
   let m = n.match(/\b(?:ou (?:est|se trouve|c'est)|montre(?: moi)?|trouve(?: moi)?|situe|localise)\s+(.+?)\s+(?:sur|dans) (?:la|une) carte\b/) || n.match(/\bou (?:est|se trouve|se situe)\s+(.+?)\s*\??$/);
   if (m && !/\b(mon|ma|mes|telephone|cle|fichier|la musique)\b/.test(m[1])) { await openMap(m[1].replace(/[?.!]/g, ''), true); return true; }
@@ -3683,7 +3739,7 @@ const mapUp = (e) => { const was = MAP.pts.size; MAP.pts.delete(e.pointerId); if
     const c = MAP.mode === '3d' ? gCountryAt(e.clientX, e.clientY) : countryAt(e.clientX, e.clientY); if (c) { MAP.selP = null; showCountry(c, false); } } };
 mcv.addEventListener('pointerup', mapUp); mcv.addEventListener('pointercancel', mapUp);
 mcv.addEventListener('wheel', (e) => { e.preventDefault(); if (MAP.mode === '3d') { G.touched = Date.now(); G.z = Math.max(0.7, Math.min(40, G.z * (e.deltaY < 0 ? 1.15 : 1 / 1.15))); return; } const before = toGeo(e.clientX, e.clientY); MAP.z *= e.deltaY < 0 ? 1.18 : 1 / 1.18; mapClamp(); const [x1, y1] = merc(...before), k = mapScale(); MAP.cx = x1 - (e.clientX - MW / 2) / k; MAP.cy = y1 - (e.clientY - MH / 2) / k; mapClamp(); mapDraw(); }, { passive: false });
-$('#mapIn').onclick = () => { if (MAP.mode === '3d') { G.touched = Date.now(); return gFly(G.lon, G.lat, Math.min(40, G.z * 1.6), 500); } MAP.z *= 1.6; mapClamp(); mapDraw(); };
+$('#mapIn').onclick = () => { if (MAP.mode === '3d') { G.touched = Date.now(); if (G.z >= 30) { const [x, y] = merc(G.lon, G.lat); MAP.cx = x; MAP.cy = y; MAP.z = 40; setMapMode('2d'); return; } return gFly(G.lon, G.lat, Math.min(40, G.z * 1.6), 500); } MAP.z *= 1.6; mapClamp(); mapDraw(); };
 $('#mapOut').onclick = () => { if (MAP.mode === '3d') { G.touched = Date.now(); return gFly(G.lon, G.lat, Math.max(0.7, G.z / 1.6), 500); } MAP.z /= 1.6; mapClamp(); mapDraw(); };
 $('#mapAll').onclick = () => { G.arc = null; if (MAP.mode === '3d') gFly(G.lon, 25, 1); MAP.z = 1; MAP.cx = 0.5; MAP.cy = 0.42; MAP.sel = null; MAP.pin = null; $('#mapInfo').classList.remove('on'); mapClamp(); mapDraw(); };
 $('#mapClose').onclick = closeMap;
