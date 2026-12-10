@@ -401,7 +401,7 @@ try { if (localStorage.getItem('jarvis-ui') !== 'classic' && !navigator.webdrive
   <div id="carState">Je vous écoute</div><div id="carSay"></div>
   <div class="cBtns"><button id="carTalk">🎤<span>Parler</span></button><button id="carMusic">🎵<span>Musique</span></button><button id="carNav">🧭<span>Itinéraire</span></button><button id="carExit">✕<span>Quitter</span></button></div></div>
 <div id="lookPanel"><video id="lookVid" playsinline muted autoplay></video><div id="lookFrame"></div>
-  <div id="lookTop"><button class="rb" id="lookClose" title="Fermer">✕</button><span class="t mono">MODE BROCANTE</span><button class="rb" id="lookPick" title="Choisir une photo">🖼</button><button class="rb" id="lookQuiet" title="Mode discret">🤫</button></div>
+  <div id="lookTop"><button class="rb" id="lookClose" title="Fermer">✕</button><span class="t mono">MODE BROCANTE</span><button class="rb" id="lookPick" title="Choisir une photo">🖼</button><button class="rb" id="lookSell" title="Le bon prix pour MON annonce">💰</button><button class="rb" id="lookQuiet" title="Mode discret">🤫</button></div>
   <input type="file" id="lookIn" accept="image/*" style="display:none">
   <div id="lookHint"></div><div id="lookRes"></div><div id="lookHist"></div><button id="lookShot" title="Scanner l'objet">🔍</button></div>
 <div id="scanFx"><i></i><i></i><i></i><i></i><b></b><span>ANALYSE HOLOGRAPHIQUE…</span></div>
@@ -558,7 +558,7 @@ const sttKey = () => !!(S.groqKey || S.geminiKey);
 if (!localStorage.getItem('jarvis-mic-v34')) { localStorage.setItem('jarvis-mic-v34', '1'); if ((S.stt || 'browser') === 'browser') { S.stt = 'mix'; try { saveSettings(); } catch { } } }
 const useWhisper = () => sttKey() && (S.stt === 'gemini' || S.stt === 'mix') && Date.now() > sttCooldown;
 const MODEL = 'claude-opus-5-5';
-const APP_VERSION = '42';
+const APP_VERSION = '43';
 const MUSIC_URL = 'https://debyfamille-cloud.github.io/Ma-music/';
 
 const $ = s => document.querySelector(s);
@@ -2473,6 +2473,7 @@ async function command(raw, fromAI) {
     feedLine('ACCÈS REFUSÉ ▸ PROTOCOLE DE LANCEMENT REQUIS', 'warn');
     return say('Veuillez lancer le protocole de lancement.');
   }
+  if (!fromAI && await sellCommands(raw, n)) return;
 
   // « Gemini et Grok, rejoignez l'appel » : mode groupe + appel en une seule phrase
   if (isJoinCall(n)) {
@@ -2818,6 +2819,76 @@ function lookPriceIn(n) {
   const m = n.match(/(\d+(?:[.,]\d+)?)\s*(?:€|euros?|balles)/) || n.match(/\b(?:il est a|elle est a|c'est|il coute|elle coute|il vaut|le prix est(?: de)?|vendu|affiche|marque)\s+(\d+(?:[.,]\d+)?)\b/);
   return m ? parseFloat(m[1].replace(',', '.')) : null;
 }
+/* ---------- Mode vendeur : le bon prix pour MON annonce (Vinted, Leboncoin, eBay…) ---------- */
+const SELL = { busy: false, await: 0, last: null };
+const SELL_URL_RE = /https?:\/\/[^\s]*(vinted\.[a-z.]+|leboncoin\.fr|ebay\.[a-z.]+|backmarket\.[a-z.]+|rakuten\.[a-z.]+|facebook\.com\/marketplace|depop\.com|wallapop\.com)[^\s]*/i;
+const SELL_ASK_RE = /\b(estime|evalue|analyse|regarde|verifie)\b.*\b(mon|mes|cette|l)\s*annonces?\b|\b(bon|meilleur|juste|quel|combien de|a quel) prix\b.*\b(annonce|vendre|vends|revendre)\b|\ba (quel prix|combien) (je )?(vend|vends|mettre|mets|revend)|\bcombien (je peux|puis je|je dois) (le |la |les )?(vendre|mettre|revendre)|\bmode vendeur\b|\bprix de (mon|mes) annonces?\b/;
+// Le titre est souvent dans le lien lui-même (…/items/123-xbox-one-fat-avec-sept-jeux) : utile si la page ne s'ouvre pas
+function sellSlug(url) { try { const u = new URL(url), seg = u.pathname.split('/').filter(Boolean).pop() || ''; return decodeURIComponent(seg).replace(/^\d+-?/, '').replace(/\.html?$/, '').replace(/[-_]+/g, ' ').trim(); } catch { return ''; } }
+async function sellAsk(parts, tools) {
+  const body = { contents: [{ role: 'user', parts }], ...(tools.length ? { tools } : {}), generationConfig: { temperature: 0.3 } };
+  const r = await gTry('okText', body);
+  return (r.data.candidates?.[0]?.content?.parts || []).filter((p) => p.text && !p.thought).map((p) => p.text).join('').trim();
+}
+async function sellEstimate({ url = '', text = '', img = null } = {}) {
+  if (SELL.busy) return;
+  if (!S.geminiKey) return say('Pour estimer ton annonce, il me faut une clé Gemini (gratuite) : elle cherche les prix sur Internet. Ajoute-la dans les réglages.');
+  SELL.busy = true; SELL.await = 0; setMode('think');
+  say(pickOne(['Je compare avec les annonces similaires…', 'Je regarde ce que ça vaut en ce moment…', 'J\'étudie le marché, un instant…']));
+  const slug = url ? sellSlug(url) : '';
+  const ask = `Tu es un expert de la revente d'occasion en France (Vinted, Leboncoin, eBay, Back Market). L'utilisateur VEND cet objet et veut le BON PRIX : assez haut pour ne pas perdre d'argent, assez bas pour vendre vite.
+${url ? `Son annonce : ${url}\nLis-la si tu peux (titre, état, contenu, photos décrites, prix actuel).${slug ? ` Si la page ne s'ouvre pas, le titre est : « ${slug} ».` : ''}` : ''}
+${text ? `Ce qu'il dit de l'objet : « ${text} ».` : ''}${img ? '\nL\'image jointe montre l\'annonce ou l\'objet : lis tout ce qui est écrit dessus (titre, prix, description).' : ''}
+Cherche avec Google les prix RÉELS d'objets identiques ou très proches en ce moment (annonces Vinted/Leboncoin/eBay, ventes réussies si possible). Pour un lot (console + jeux + manettes…), estime chaque élément puis le lot (un lot se vend en général un peu moins cher que la somme).
+Réponds UNIQUEMENT avec ce JSON, sans rien autour :
+{"objet":"nom court","etat":"état supposé","prix_actuel":prix de l'annonce en euros ou null,"prix_rapide":prix pour vendre en quelques jours,"prix_conseille":le bon prix à afficher,"prix_haut":prix maximum réaliste si on n'est pas pressé,"detail":[{"element":"…","valeur":euros}],"comparables":[{"ou":"site","prix":euros,"quoi":"description courte"}],"verdict":"trop_cher|bon|trop_bas|inconnu","conseils":["3 conseils courts : titre, photos, description, négociation, frais de port"],"titre_conseille":"un titre d'annonce efficace","phrase":"2 phrases à dire à voix haute en tutoyant : le bon prix et pourquoi${S.user ? ', en appelant l\'utilisateur ' + S.user : ''}"}`;
+  const parts = [...(img ? [{ inline_data: { mime_type: 'image/jpeg', data: img } }] : []), { text: ask }];
+  try {
+    let t = '';
+    for (const tools of [url ? [{ url_context: {} }, { google_search: {} }] : [{ google_search: {} }], [{ google_search: {} }], []]) {
+      try { t = await sellAsk(parts, tools); if (/\{[\s\S]*\}/.test(t)) break; } catch (e) { if (e.status !== 400) throw e; }
+    }
+    const j = t.match(/\{[\s\S]*\}/); if (!j) throw new Error('réponse illisible');
+    const r = JSON.parse(j[0]), num = (v) => v == null || v === '' ? null : parseFloat(String(v).replace(',', '.').replace(/[^\d.]/g, '')) || null;
+    for (const k of ['prix_actuel', 'prix_rapide', 'prix_conseille', 'prix_haut']) r[k] = num(r[k]);
+    r.detail = (r.detail || []).map((d) => ({ ...d, valeur: num(d.valeur) })); r.comparables = (r.comparables || []).map((c) => ({ ...c, prix: num(c.prix) }));
+    if (!r.prix_conseille) throw new Error('pas de prix');
+    r.url = url; r.t = Date.now(); SELL.last = r;
+    sellRender(r);
+    setMode(awake ? 'idle' : 'sleep');
+    const v = r.prix_actuel && { trop_cher: ` Ton prix de ${euro(r.prix_actuel)} est un peu haut.`, trop_bas: ` À ${euro(r.prix_actuel)}, tu le vends trop peu cher.`, bon: ` Ton prix de ${euro(r.prix_actuel)} est correct.` }[r.verdict] || '';
+    await say((r.phrase || `Je te conseille ${euro(r.prix_conseille)}. Pour vendre vite, ${euro(r.prix_rapide || r.prix_conseille * 0.85)}.`) + (r.phrase && /\d/.test(r.phrase) ? '' : v), false, true);
+  } catch (e) {
+    setMode(awake ? 'idle' : 'sleep');
+    say(/limite|surcharg|clé|refus/i.test(e.message || '') ? e.message : 'Je n\'ai pas réussi à lire ton annonce. Envoie-moi une capture d\'écran de l\'annonce avec 📎, ou décris l\'objet (par exemple : « à combien je vends ma Xbox One avec 7 jeux et 3 manettes »).');
+  } finally { SELL.busy = false; }
+}
+function sellRender(r) {
+  const row = (a, b, c) => `<tr><td style="opacity:.75;padding:2px 10px 2px 0">${a}</td><td style="text-align:right;font-weight:700;${c || ''}">${b}</td></tr>`;
+  const vcol = { trop_cher: '#ffb347', trop_bas: '#ff6b6b', bon: '#4dff9a' }[r.verdict];
+  const html = `<div style="min-width:220px"><div style="font-size:11px;letter-spacing:.18em;opacity:.7">💰 PRIX DE TON ANNONCE</div>
+    <div style="font-size:16px;font-weight:700;margin:4px 0 6px;color:#fff">${esc(r.objet || 'Ton objet')}${r.etat ? ` <span style="font-weight:400;opacity:.7;font-size:13px">· ${esc(r.etat)}</span>` : ''}</div>
+    <div style="font-size:30px;font-weight:800;color:var(--c)">${euro(r.prix_conseille)}<span style="font-size:12px;font-weight:400;opacity:.7"> conseillé</span></div>
+    <table style="font-size:13px;margin:6px 0;border-collapse:collapse">${r.prix_rapide ? row('⚡ Vendre vite', euro(r.prix_rapide)) : ''}${r.prix_haut ? row('⏳ Si tu n\'es pas pressé', euro(r.prix_haut)) : ''}${r.prix_actuel ? row('🏷 Ton prix actuel', euro(r.prix_actuel), vcol ? 'color:' + vcol : '') : ''}</table>
+    ${r.detail.length ? `<details style="margin:4px 0"><summary style="cursor:pointer;font-size:13px">Détail du lot</summary><table style="font-size:12.5px">${r.detail.map((d) => row(esc(d.element || ''), d.valeur ? euro(d.valeur) : '—')).join('')}</table></details>` : ''}
+    ${r.comparables.length ? `<details style="margin:4px 0"><summary style="cursor:pointer;font-size:13px">Annonces comparables (${r.comparables.length})</summary><table style="font-size:12.5px">${r.comparables.slice(0, 8).map((c) => row(esc(`${c.ou || ''} · ${c.quoi || ''}`), c.prix ? euro(c.prix) : '—')).join('')}</table></details>` : ''}
+    ${(r.conseils || []).length ? `<div style="font-size:12.5px;margin-top:6px">${r.conseils.slice(0, 4).map((c) => '💡 ' + esc(c)).join('<br>')}</div>` : ''}
+    ${r.titre_conseille ? `<div style="font-size:12.5px;margin-top:6px">✏️ Titre conseillé : <b>${esc(r.titre_conseille)}</b></div>` : ''}
+    <div style="font-size:10.5px;opacity:.55;margin-top:6px">Estimation par IA d'après des annonces trouvées sur Internet : vérifie avant de changer ton prix.</div></div>`;
+  addLog('atlas', html, true);
+  if (EMBED) toParent({ sell: r });
+}
+async function sellCommands(raw, n) {
+  const u = String(raw).match(SELL_URL_RE);
+  if (u) { const rest = String(raw).replace(u[0], '').trim(); return sellEstimate({ url: u[0].replace(/[).,;]+$/, ''), text: rest.length > 3 ? rest : '' }), true; }
+  if (!SELL_ASK_RE.test(n)) return false;
+  // « à combien je vends ma Xbox One avec 7 jeux » : la description est dans la phrase
+  const d = String(raw).replace(/^.*?\b(vends?|vendre|revendre|mettre|mets|annonce|pour)\b\s*/i, '').replace(/^(ma|mon|mes|la|le|les|une|un)\s+annonces?\s*/i, '').trim();
+  if (d.split(/\s+/).length >= 2 && !/^(mon|ma|mes|cette|l)?\s*annonces?\s*\??$/i.test(d)) return sellEstimate({ text: d }), true;
+  SELL.await = Date.now();
+  say('Colle le lien de ton annonce (Vinted, Leboncoin…) dans la barre en bas, ou envoie une capture d\'écran de l\'annonce avec 📎. Je te dis le bon prix.');
+  return true;
+}
 async function lookCommands(raw, n) {
   if (/^(ouvre |montre )?(la |ma )?memoire (de la )?camera$|^ouvre (la|ma) memoire$/.test(n)) { $('#memBtn').click(); say('Voici la mémoire caméra.'); return true; }
   if (/\b(ferme|quitte|arrete|stop|sors|desactive)\b/.test(n) && (/\b(brocante|vide grenier|scanner|loupe)\b/.test(n) || (LOOK.on && /^(ferme|quitte|stop|ferme tout)$/.test(n)))) { if (LOOK.on) closeLook(); say('Mode brocante fermé.'); return true; }
@@ -2843,6 +2914,10 @@ $('#lookClose').onclick = closeLook;
 $('#lookShot').onclick = () => lookScan();
 $('#lookQuiet').onclick = () => lookQuiet();
 $('#lookPick').onclick = () => $('#lookIn').click();
+$('#lookSell').onclick = () => {
+  const v = prompt('💰 Le bon prix pour ton annonce\nColle le lien de ton annonce (Vinted, Leboncoin…) ou décris l\'objet :', ''); if (!v || !v.trim()) return;
+  if (!EMBED) closeLook(); command(v.trim());
+};
 $('#lookIn').onchange = (e) => {
   const f = e.target.files?.[0]; if (!f) return; e.target.value = '';
   const im = new Image(); im.onload = () => { const k = Math.min(1, 1280 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = im.width * k; c.height = im.height * k; c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(im.src); lookScan(c.toDataURL('image/jpeg', 0.82).split(',')[1]); };
@@ -3121,6 +3196,10 @@ async function sendImage(file, question) {
   const b64 = await blobB64(blob);
   lastImg = { b64, t: Date.now(), label: 'une photo' };
   question = (question || '').trim();
+  if (Date.now() - SELL.await < 300000 || SELL_ASK_RE.test(noAcc(question.toLowerCase())) || SELL_URL_RE.test(question)) {
+    addLog('me', `<img src="data:image/jpeg;base64,${b64}" style="max-width:160px;max-height:160px;border-radius:8px;display:block">${question ? esc(question) : ''}`, true);
+    const u = question.match(SELL_URL_RE); return sellEstimate({ img: b64, url: u ? u[0] : '', text: question.replace(SELL_URL_RE, '').trim() });
+  }
   addLog('me', `<img src="data:image/jpeg;base64,${b64}" style="max-width:160px;max-height:160px;border-radius:8px;display:block">${question ? esc(question) : ''}`, true);
   if (inCall) {   // en appel : la photo est montrée à toutes les IA en ligne
     conf.push({ who: 'user', text: question || 'Regardez cette photo, vous en pensez quoi ?', img: b64, label: 'une photo' });
