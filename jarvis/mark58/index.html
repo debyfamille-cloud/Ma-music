@@ -849,7 +849,7 @@ async function camStart() {
 function camStop() { clearInterval(camT); if (camStream) camStream.getTracks().forEach((t) => t.stop()); camStream = null; $('#camBox').classList.remove('on'); $('#bCam').classList.remove('on'); }
 
 /* ---------- Le bon prix pour MON annonce (Gemini avec lecture du lien + recherche Google) ---------- */
-const TEXT_MODELS = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite'];
+const TEXT_MODELS = ['gemini-2.5-flash', 'gemini-3-flash-preview', 'gemini-2.5-flash-lite', 'gemini-flash-latest', 'gemini-2.0-flash'];   // chaque modèle a son propre quota gratuit
 async function gText(parts, tools) {
   let last = '';
   for (const m of TEXT_MODELS) {
@@ -857,7 +857,7 @@ async function gText(parts, tools) {
       body: JSON.stringify({ contents: [{ role: 'user', parts }], ...(tools.length ? { tools } : {}), generationConfig: { temperature: 0.3 } }) });
     const d = await r.json().catch(() => ({}));
     if (r.ok) return (d.candidates?.[0]?.content?.parts || []).filter((p) => p.text && !p.thought).map((p) => p.text).join('').trim();
-    last = `${r.status} ${d.error?.message || ''}`; if (![404, 429, 500, 503].includes(r.status)) break;
+    last = `${r.status} ${/PerDay|per day/i.test(JSON.stringify(d)) ? '[quota du jour] ' : r.status === 429 ? '[quota minute] ' : ''}${d.error?.message || ''}`; if (![404, 429, 500, 503].includes(r.status)) break;
   }
   throw new Error(last);
 }
@@ -869,10 +869,13 @@ async function priceListing(url, desc) {
 ${url ? `Listing: ${url} — read it if you can (title, condition, contents, current price).${slug ? ` If it does not open, its title is "${slug}".` : ''}` : ''}${desc ? `\nThe user says: "${desc}".` : ''}
 Search Google for REAL current prices of identical or very close items (Vinted / Leboncoin / eBay listings, sold items if possible). For a bundle (console + games + controllers), price each part, then the bundle (a bundle usually sells a bit below the sum).
 Answer in French, plain text, max 12 lines: object and condition; current listing price if known; QUICK-SALE price; RECOMMENDED price; MAX realistic price; the 2-4 comparables you used (site + price); 2 short tips (title, photos, negotiation, shipping).`;
-  for (const tools of [url ? [{ url_context: {} }, { google_search: {} }] : [{ google_search: {} }], [{ google_search: {} }]]) {
-    try { const t = await gText([{ text: ask }], tools); if (t) { logLine('s', t); return `price study (an AI estimate from listings found online, say so briefly):\n${t}`; } }
-    catch (e) { if (!/^400/.test(e.message)) return 'error: ' + e.message; }
+  let err = '';
+  for (const tools of [url ? [{ url_context: {} }, { google_search: {} }] : null, [{ google_search: {} }], []]) {
+    if (!tools) continue;
+    try { const t = await gText([{ text: tools.length ? ask : ask.replace(/Search Google[^\n]*\n/, 'Use what you know of usual Vinted / Leboncoin prices.\n') }], tools); if (t) { logLine('s', t); return `price study (an AI estimate${tools.length ? ' from listings found online' : ' WITHOUT web search, less precise'}, say so briefly):\n${t}`; } }
+    catch (e) { err = e.message; if (/quota du jour/.test(err)) break; if (!/^(400|429)/.test(err)) return 'error: ' + err; }
   }
+  if (/^429/.test(err)) { logLine('e', /quota du jour/.test(err) ? 'Limite du jour de la clé Gemini atteinte (remise à zéro vers 9 h).' : 'Trop de demandes à Gemini en une minute : réessaie dans une minute.'); return `the text-model quota is reached (${/quota du jour/.test(err) ? 'daily limit' : 'per-minute limit'}), but YOUR OWN Google Search still works: search the web yourself right now for similar listings${slug ? ' of "' + slug + '"' : desc ? ' of "' + desc + '"' : ''} on Vinted / Leboncoin / eBay, then give the user a quick-sale price, a recommended price and a maximum, saying it is an estimate`; }
   return 'could not read the listing: ask the user to describe the object (contents, condition) or paste the text of the listing';
 }
 

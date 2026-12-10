@@ -558,7 +558,7 @@ const sttKey = () => !!(S.groqKey || S.geminiKey);
 if (!localStorage.getItem('jarvis-mic-v34')) { localStorage.setItem('jarvis-mic-v34', '1'); if ((S.stt || 'browser') === 'browser') { S.stt = 'mix'; try { saveSettings(); } catch { } } }
 const useWhisper = () => sttKey() && (S.stt === 'gemini' || S.stt === 'mix') && Date.now() > sttCooldown;
 const MODEL = 'claude-opus-5-5';
-const APP_VERSION = '43';
+const APP_VERSION = '44';
 const MUSIC_URL = 'https://debyfamille-cloud.github.io/Ma-music/';
 
 const $ = s => document.querySelector(s);
@@ -1711,12 +1711,17 @@ async function gTry(kind, body) {
     last = { res, data, model };
     if (!RETRY.includes(res.status)) break;
   }
-  const e = new Error(gError(last.res, last.data)); e.status = last.res.status; e.detail = `${last.model} : ${last.data?.error?.message || ''}`; throw e;
+  const e = new Error(gError(last.res, last.data)); e.status = last.res.status; e.quota = last.res.status === 429 ? gQuota(last.data) : ''; e.detail = `${last.model} : ${last.data?.error?.message || ''}`; throw e;
 }
+// Quelle limite ? « day » (quota du jour) ou « minute » (trop de demandes d'un coup)
+function gQuota(data) { const t = JSON.stringify(data || {}); return /PerDay|per day|daily/i.test(t) ? 'day' : /PerMinute|per minute|RetryInfo|retryDelay/i.test(t) ? 'minute' : ''; }
 function gError(res, data) {
   const m = data?.error?.message || '';
   if (res.status === 503 || res.status === 500 || res.status === 502 || res.status === 504) return 'Les serveurs de Gemini sont surchargés en ce moment. Réessaie dans un instant.';
-  if (res.status === 429) return 'J\'ai atteint la limite gratuite de Gemini pour le moment. Réessaie un peu plus tard.';
+  if (res.status === 429) { const q = gQuota(data);
+    if (q === 'day') return 'Ta clé Gemini gratuite a atteint sa limite du jour. Elle se remet à zéro vers 9 heures du matin.';
+    if (q === 'minute') return 'Trop de demandes à Gemini en une minute. Réessaie dans une minute.';
+    return 'J\'ai atteint la limite gratuite de Gemini pour le moment. Réessaie un peu plus tard.'; }
   if (res.status === 400 && /api key/i.test(m)) return 'Ma clé Gemini est refusée. Vérifie-la dans les réglages.';
   if (res.status === 401 || res.status === 403) return 'Ma clé Gemini n\'a pas accès à ce service. Vérifie dans AI Studio qu\'elle est bien active.';
   return 'Gemini ne répond pas (' + res.status + ').';
@@ -2830,11 +2835,11 @@ async function sellAsk(parts, tools) {
   const r = await gTry('okText', body);
   return (r.data.candidates?.[0]?.content?.parts || []).filter((p) => p.text && !p.thought).map((p) => p.text).join('').trim();
 }
-async function sellEstimate({ url = '', text = '', img = null } = {}) {
+async function sellEstimate({ url = '', text = '', img = null } = {}, retried) {
   if (SELL.busy) return;
-  if (!S.geminiKey) return say('Pour estimer ton annonce, il me faut une clé Gemini (gratuite) : elle cherche les prix sur Internet. Ajoute-la dans les réglages.');
+  if (!hasAI()) return say('Pour estimer ton annonce, il me faut une clé d\'IA, de préférence Gemini (gratuite) : elle cherche les prix sur Internet. Ajoute-la dans les réglages.');
   SELL.busy = true; SELL.await = 0; setMode('think');
-  say(pickOne(['Je compare avec les annonces similaires…', 'Je regarde ce que ça vaut en ce moment…', 'J\'étudie le marché, un instant…']));
+  if (!retried) say(pickOne(['Je compare avec les annonces similaires…', 'Je regarde ce que ça vaut en ce moment…', 'J\'étudie le marché, un instant…']), true);
   const slug = url ? sellSlug(url) : '';
   const ask = `Tu es un expert de la revente d'occasion en France (Vinted, Leboncoin, eBay, Back Market). L'utilisateur VEND cet objet et veut le BON PRIX : assez haut pour ne pas perdre d'argent, assez bas pour vendre vite.
 ${url ? `Son annonce : ${url}\nLis-la si tu peux (titre, état, contenu, photos décrites, prix actuel).${slug ? ` Si la page ne s'ouvre pas, le titre est : « ${slug} ».` : ''}` : ''}
@@ -2843,24 +2848,40 @@ Cherche avec Google les prix RÉELS d'objets identiques ou très proches en ce m
 Réponds UNIQUEMENT avec ce JSON, sans rien autour :
 {"objet":"nom court","etat":"état supposé","prix_actuel":prix de l'annonce en euros ou null,"prix_rapide":prix pour vendre en quelques jours,"prix_conseille":le bon prix à afficher,"prix_haut":prix maximum réaliste si on n'est pas pressé,"detail":[{"element":"…","valeur":euros}],"comparables":[{"ou":"site","prix":euros,"quoi":"description courte"}],"verdict":"trop_cher|bon|trop_bas|inconnu","conseils":["3 conseils courts : titre, photos, description, négociation, frais de port"],"titre_conseille":"un titre d'annonce efficace","phrase":"2 phrases à dire à voix haute en tutoyant : le bon prix et pourquoi${S.user ? ', en appelant l\'utilisateur ' + S.user : ''}"}`;
   const parts = [...(img ? [{ inline_data: { mime_type: 'image/jpeg', data: img } }] : []), { text: ask }];
+  let lastErr = null, web = true;
   try {
     let t = '';
-    for (const tools of [url ? [{ url_context: {} }, { google_search: {} }] : [{ google_search: {} }], [{ google_search: {} }], []]) {
-      try { t = await sellAsk(parts, tools); if (/\{[\s\S]*\}/.test(t)) break; } catch (e) { if (e.status !== 400) throw e; }
+    // 1) Gemini qui lit le lien et cherche sur Google ; 2) Gemini avec Google seulement ; 3) Gemini sans recherche
+    if (S.geminiKey) for (const tools of [url ? [{ url_context: {} }, { google_search: {} }] : null, [{ google_search: {} }], []]) {
+      if (!tools) continue;
+      try { t = await sellAsk(parts, tools); web = tools.length > 0; if (/\{[\s\S]*\}/.test(t)) break; }
+      catch (e) { lastErr = e; if (e.status === 429 && e.quota === 'day') break; if (![400, 429].includes(e.status)) throw e; }
     }
+    // 4) les autres IA gratuites (Groq, Mistral, Cerebras), sans recherche Internet
+    if (!/\{[\s\S]*\}/.test(t)) {
+      const msg = [{ role: 'user', parts: [...(img ? [{ img }] : []), { text: ask.replace(/Cherche avec Google[^\n]*\n/, 'Sers-toi de ce que tu sais des prix habituels sur Vinted et Leboncoin.\n') }] }];
+      const others = [S.groqKey && Date.now() > qCooldown && (() => groq(msg, 'Tu es un expert de la revente d\'occasion.', 1500)), ...['mistral', 'cerebras'].map((id) => OAI[id].key() && Date.now() > oaiCool[id] && (() => oai(id, msg, 'Tu es un expert de la revente d\'occasion.', 1500)))].filter(Boolean);
+      for (const f of others) { try { t = await f(); web = false; if (/\{[\s\S]*\}/.test(t)) break; } catch (e) { lastErr = lastErr || e; } }
+    }
+    if (!/\{[\s\S]*\}/.test(t) && lastErr) throw lastErr;
     const j = t.match(/\{[\s\S]*\}/); if (!j) throw new Error('réponse illisible');
     const r = JSON.parse(j[0]), num = (v) => v == null || v === '' ? null : parseFloat(String(v).replace(',', '.').replace(/[^\d.]/g, '')) || null;
     for (const k of ['prix_actuel', 'prix_rapide', 'prix_conseille', 'prix_haut']) r[k] = num(r[k]);
     r.detail = (r.detail || []).map((d) => ({ ...d, valeur: num(d.valeur) })); r.comparables = (r.comparables || []).map((c) => ({ ...c, prix: num(c.prix) }));
     if (!r.prix_conseille) throw new Error('pas de prix');
-    r.url = url; r.t = Date.now(); SELL.last = r;
+    r.url = url; r.t = Date.now(); r.web = web; SELL.last = r;
     sellRender(r);
     setMode(awake ? 'idle' : 'sleep');
     const v = r.prix_actuel && { trop_cher: ` Ton prix de ${euro(r.prix_actuel)} est un peu haut.`, trop_bas: ` À ${euro(r.prix_actuel)}, tu le vends trop peu cher.`, bon: ` Ton prix de ${euro(r.prix_actuel)} est correct.` }[r.verdict] || '';
     await say((r.phrase || `Je te conseille ${euro(r.prix_conseille)}. Pour vendre vite, ${euro(r.prix_rapide || r.prix_conseille * 0.85)}.`) + (r.phrase && /\d/.test(r.phrase) ? '' : v), false, true);
   } catch (e) {
     setMode(awake ? 'idle' : 'sleep');
-    say(/limite|surcharg|clé|refus/i.test(e.message || '') ? e.message : 'Je n\'ai pas réussi à lire ton annonce. Envoie-moi une capture d\'écran de l\'annonce avec 📎, ou décris l\'objet (par exemple : « à combien je vends ma Xbox One avec 7 jeux et 3 manettes »).');
+    if (e.status === 429 && e.quota !== 'day' && !retried) {   // limite à la minute : on réessaie tout seul
+      say('Gemini me demande de patienter un peu. Je réessaie dans 40 secondes.');
+      SELL.busy = false; setTimeout(() => sellEstimate({ url, text, img }, true), 40000); return;
+    }
+    if (e.detail) addLog('atlas', `<span style="opacity:.55;font-size:11px">Détail : ${esc(String(e.detail).slice(0, 220))}</span>`, true);
+    say(e.status === 429 ? e.message + (S.groqKey ? '' : ' Astuce : ajoute aussi une clé Groq gratuite dans les réglages, je l\'utiliserai en secours.') : /limite|surcharg|clé|refus/i.test(e.message || '') ? e.message : 'Je n\'ai pas réussi à lire ton annonce. Envoie-moi une capture d\'écran de l\'annonce avec 📎, ou décris l\'objet (par exemple : « à combien je vends ma Xbox One avec 7 jeux et 3 manettes »).');
   } finally { SELL.busy = false; }
 }
 function sellRender(r) {
@@ -2874,7 +2895,7 @@ function sellRender(r) {
     ${r.comparables.length ? `<details style="margin:4px 0"><summary style="cursor:pointer;font-size:13px">Annonces comparables (${r.comparables.length})</summary><table style="font-size:12.5px">${r.comparables.slice(0, 8).map((c) => row(esc(`${c.ou || ''} · ${c.quoi || ''}`), c.prix ? euro(c.prix) : '—')).join('')}</table></details>` : ''}
     ${(r.conseils || []).length ? `<div style="font-size:12.5px;margin-top:6px">${r.conseils.slice(0, 4).map((c) => '💡 ' + esc(c)).join('<br>')}</div>` : ''}
     ${r.titre_conseille ? `<div style="font-size:12.5px;margin-top:6px">✏️ Titre conseillé : <b>${esc(r.titre_conseille)}</b></div>` : ''}
-    <div style="font-size:10.5px;opacity:.55;margin-top:6px">Estimation par IA d'après des annonces trouvées sur Internet : vérifie avant de changer ton prix.</div></div>`;
+    <div style="font-size:10.5px;opacity:.55;margin-top:6px">${r.web === false ? 'Estimation par IA sans recherche Internet (limite de Gemini atteinte) : moins précise, vérifie sur Vinted avant de changer ton prix.' : 'Estimation par IA d\'après des annonces trouvées sur Internet : vérifie avant de changer ton prix.'}</div></div>`;
   addLog('atlas', html, true);
   if (EMBED) toParent({ sell: r });
 }
