@@ -79,6 +79,7 @@ button:disabled{opacity:.35;cursor:default}
   <p id="modeTxt"></p>
   <div class="row seg" id="diffRow"></div>
   <button id="play">JOUER</button>
+  <button id="go3d" style="margin-top:8px;background:linear-gradient(135deg,#7b3dff,#2fb8ff);color:#fff;border:0;border-radius:14px;padding:10px 20px;font-weight:900;font-size:17px;box-shadow:0 4px 0 #0006">🎮 ZOMBLOC 3D · Battle-construction</button>
   <p id="bestLine">Record : <span id="best">0</span></p>
   <p class="stats" id="statsTxt"></p>
   <div class="row seg"><button id="sndBtn">🔊 Sons</button><button id="musBtn">🎵 Musique</button><button id="v3Btn">🧊 3D</button></div>
@@ -1450,5 +1451,6 @@ menuUI();
 requestAnimationFrame(loop);
 window.__zombloc = { get S() { return S; }, start, spawnZombie, nextWave, showUpgrades, LEVELS, STORY_CH, CREA, creaApply, selectWeapon, talkNext, get HB() { return HB; } };
 </script>
+<script>document.getElementById('go3d').onclick=()=>{location.href='3d/'+(location.search.includes('app=1')?'?app=1':'');};</script>
 </body>
 </html>
