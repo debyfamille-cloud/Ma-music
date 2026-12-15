@@ -18,6 +18,10 @@ import base64, json, os, re, socket, ssl, struct, threading, time, urllib.reques
 NS = "samsung_tv"
 NAME = "Jarvis"
 _LOCK = threading.Lock()
+VERSION = "2026.12.15"
+PLUGIN_ID = "samsung_tv"
+PLUGIN_FILE = "samsung_tv.py"
+PLUGIN_TITLE = "Télé Samsung"
 
 # Identifiants d'applis Tizen les plus courants
 APPS = {
@@ -314,6 +318,66 @@ def _test(values: dict):
     return True, f"Relié à {name} ({ip})."
 
 
+
+# ── mise à jour automatique ─────────────────────────────────────────────────
+# Au lancement (puis toutes les 12 h), le plugin regarde s'il existe une version
+# plus récente sur le dépôt GitHub de Ma Musique. Si oui, il vérifie qu'elle est
+# complète et sans erreur, garde l'ancienne en .bak, puis la remplace.
+# Elle est active au prochain lancement de Jarvis. Désactivable dans les réglages.
+UPDATE_URL = "https://raw.githubusercontent.com/debyfamille-cloud/Ma-music/main/jarvis/pc/" + PLUGIN_FILE
+UPDATE_STATUS = ""
+
+
+def _remote_version(src: str) -> str:
+    for line in src.splitlines()[:80]:
+        if line.startswith("VERSION = "):
+            return line.split("=", 1)[1].strip().strip("\"'")
+    return ""
+
+
+def _update_once() -> str:
+    import urllib.request
+    me = os.path.abspath(__file__)
+    req = urllib.request.Request(UPDATE_URL + "?t=" + str(int(time.time())), headers={"User-Agent": "MarkLVIII-plugin", "Cache-Control": "no-cache"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        data = r.read(1_000_001)
+    if len(data) > 1_000_000:
+        return "fichier distant trop gros, ignoré"
+    src = data.decode("utf-8")
+    new = _remote_version(src)
+    if not new or new <= VERSION:
+        return f"à jour (version {VERSION})"
+    if f'PLUGIN_ID = "{PLUGIN_ID}"' not in src or "PLUGIN = {" not in src or "def run(" not in src:
+        return "fichier distant invalide, ignoré"
+    compile(src, me, "exec")          # refuse un fichier avec une erreur de syntaxe
+    with open(me, "rb") as f:
+        old = f.read()
+    with open(me + ".bak", "wb") as f:
+        f.write(old)
+    tmp = me + ".tmp"
+    with open(tmp, "wb") as f:
+        f.write(data)
+    os.replace(tmp, me)
+    return f"mis à jour {VERSION} → {new} : relance Jarvis pour l'activer"
+
+
+def _auto_update_loop():
+    global UPDATE_STATUS
+    time.sleep(15)
+    while True:
+        if _cfg().get("auto_update", True) is not False and not os.environ.get("JARVIS_NO_AUTOUPDATE"):
+            try:
+                UPDATE_STATUS = _update_once()
+            except Exception as e:
+                UPDATE_STATUS = f"vérification impossible ({type(e).__name__})"
+            print(f"[{PLUGIN_TITLE}] mise à jour : {UPDATE_STATUS}", flush=True)
+            if UPDATE_STATUS.startswith("mis à jour"):
+                return
+        time.sleep(12 * 3600)
+
+
+threading.Thread(target=_auto_update_loop, name=PLUGIN_ID + "-update", daemon=True).start()
+
 PLUGIN = {
     "name": "samsung_tv",
     "description": (
@@ -336,6 +400,7 @@ PLUGIN_SETTINGS = {
     "title": "Télé Samsung",
     "fields": [
         {"key": "ip", "label": "Adresse IP de la télé (vide = la chercher toute seule)", "type": "text", "placeholder": "192.168.1.42"},
+        {"key": "auto_update", "label": "Mises à jour automatiques du plugin", "type": "toggle", "default": True},
     ],
     "action": {"label": "CHERCHER / TESTER", "run": _test},
 }
