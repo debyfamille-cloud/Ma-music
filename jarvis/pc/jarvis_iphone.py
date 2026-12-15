@@ -27,7 +27,7 @@ NTFY = "https://ntfy.sh/"
 ME = "pc-" + secrets.token_hex(4)
 DEV = "PC (Mark LVIII)"
 MAX_AGE = 90               # un ordre plus vieux que ça est ignoré (pas de rejeu)
-VERSION = "2026.12.15"
+VERSION = "2026.12.16"
 PLUGIN_ID = "jarvis_iphone"
 PLUGIN_FILE = "jarvis_iphone.py"
 PLUGIN_TITLE = "Pont iPhone"
@@ -345,6 +345,31 @@ def _auto_update_loop():
 
 threading.Thread(target=_auto_update_loop, name=PLUGIN_ID + "-update", daemon=True).start()
 
+
+# ── Anti-sommeil ─────────────────────────────────────────────────────────
+# Mark LVIII s'endort tout seul après 2 min sans parole (mode « Hey Jarvis »).
+# Ce réglage enlève ce délai : une fois réveillé, Jarvis reste réveillé
+# (le bouton « SLEEP NOW » marche toujours si on veut l'endormir à la main).
+def _no_sleep_loop():
+    default = None
+    while True:
+        try:
+            j = _BRIDGE.jarvis()
+            if j is not None and hasattr(j, "_wake_sleep_timeout"):
+                if default is None:
+                    t = j._wake_sleep_timeout
+                    default = t if t != float("inf") else 120.0
+                want = float("inf") if _cfg().get("no_sleep", True) is not False else default
+                if j._wake_sleep_timeout != want:
+                    j._wake_sleep_timeout = want
+                    print(f"[{PLUGIN_TITLE}] mise en veille auto : {'désactivée' if want == float('inf') else 'réactivée'}", flush=True)
+        except Exception:
+            pass
+        time.sleep(5)
+
+
+threading.Thread(target=_no_sleep_loop, name=PLUGIN_ID + "-nosleep", daemon=True).start()
+
 PLUGIN = {
     "name": "send_to_iphone",
     "description": (
@@ -365,6 +390,7 @@ PLUGIN_SETTINGS = {
     "fields": [
         {"key": "code", "label": "Code de synchro (le même que sur l'iPhone)", "type": "password", "placeholder": "JRV-XXXX-XXXX-XXXX"},
         {"key": "allow_commands", "label": "Accepter les ordres venant de l'iPhone", "type": "toggle", "default": True},
+        {"key": "no_sleep", "label": "Empêcher Jarvis de s'endormir tout seul", "type": "toggle", "default": True},
         {"key": "auto_update", "label": "Mises à jour automatiques du plugin", "type": "toggle", "default": True},
     ],
     "action": {"label": "TESTER", "run": _test},
