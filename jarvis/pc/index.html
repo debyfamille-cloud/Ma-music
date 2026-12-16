@@ -82,6 +82,11 @@ La télé n'a souvent pas de micro : elle se met alors en <b>mode écran</b>. Da
 <div class="step"><b class="n">😴</b>En mode « Hey Jarvis », Mark LVIII s'endort après 2 minutes sans parole. Le plugin <b>Pont iPhone</b> enlève ce délai : une fois réveillé, Jarvis <b>reste réveillé</b>. Le bouton « SLEEP NOW » marche toujours pour l'endormir à la main.<br>
 <small>Réglage : SETUP → PLUGIN SETTINGS → « Empêcher Jarvis de s'endormir tout seul » (activé de base).</small></div>
 
+<h2>7 · Réveil par claps 👏👏</h2>
+<div class="step"><b class="n">1</b>Télécharge le plugin :<br><a class="btn" href="clap_wake.py" download>⬇ clap_wake.py</a><br>Mets-le dans <code>Mark-LVIII-main\plugins\</code>, puis relance Mark LVIII.</div>
+<div class="step"><b class="n">2</b>Tape <b>2 fois dans tes mains</b> (2 claps secs) :<br>• Jarvis ouvert mais endormi → il se <b>réveille</b>.<br>• Jarvis <b>fermé</b> → il se <b>lance tout seul</b>. Un petit « guetteur » démarre avec Windows et écoute les claps ; dès que Jarvis est ouvert, il lui laisse le micro.<br>
+<small>Ça ne marche pas quand le PC est éteint ou en veille (le micro est coupé). Réglages, sensibilité et bouton TESTER : SETUP → PLUGIN SETTINGS → « Réveil par claps ». Le son est analysé en direct et jamais enregistré.</small></div>
+
 <h2>Sécurité</h2>
 <div class="step"><b class="n">🔒</b>Les ordres passent par le relais gratuit ntfy.sh, chiffrés avec ton code (AES-256). Sans le code, personne ne peut les lire ni en envoyer.<br>
 Un ordre vieux de plus de 90 secondes est ignoré, et le même ordre n'est jamais exécuté deux fois.<br>
