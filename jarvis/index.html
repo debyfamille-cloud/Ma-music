@@ -2691,6 +2691,21 @@ function pcReceive(o) {
     say(`Message de votre PC : ${String(o.text || '').slice(0, 1200)}`);
     return true;
   }
+  if (o.t === 'pcphone') {
+    // Ordre « fais ça sur le téléphone » envoyé par le Jarvis du PC (plugin iphone_control).
+    PC.seen = Date.now();
+    if (Math.abs(Date.now() - (o.ts || 0)) > 120000) return true;      // vieux message rejoué : ignoré
+    const url = String(o.url || '');
+    const web = /^https?:\/\//i.test(url);
+    const ok = web || /^(tel|sms|facetime|facetime-audio|shortcuts|whatsapp|spotify|music|maps|comgooglemaps|waze|youtube|instagram|snapchat|snssdk1233|fb|fb-messenger|tg|discord|nflx|twitter|uber|deezer|shazam|calshow|mobilenotes|clock-alarm|photos-redirect|message|googlechrome|x-web-search|x-apple-reminderkit|App-prefs|camera):/i.test(url);
+    if (!ok) return true;                                               // lien non prévu : refusé
+    const label = String(o.text || 'action').slice(0, 120);
+    feedLine('PC ▸ ACTION TÉLÉPHONE', 'ok');
+    addLog('atlas', `📱 Le PC demande : ${esc(label)} <a class="sbtn" href="${esc(url)}"${web ? ' target="_blank" rel="noopener"' : ''}>Lancer</a>`, true);
+    say(`Le PC me demande : ${label}.`, false);
+    if (!document.hidden) setTimeout(() => { try { if (web) window.open(url, '_blank'); else location.href = url; } catch {} }, 900);
+    return true;
+  }
   return false;
 }
 function apparCommands(n) {
